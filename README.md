@@ -21,7 +21,7 @@
     <a href="#performance">Performance</a> &middot;
     <a href="#packages-and-installation">Packages</a> &middot;
     <a href="#quick-start">Quick Start</a> &middot;
-    <a href="#architecture-and-how-it-works">Architecture</a> &middot;
+    <a href="#architecture">Architecture</a> &middot;
     <a href="#documentation">Docs</a>
   </p>
 </div>
@@ -208,17 +208,11 @@ dotnet publish -c Release -p:PublishAot=true
 
 See [Getting Started](docs/getting-started.md) for `global.json` setup and `[Simulation]` examples, and [Writing and Organizing Tests](docs/writing-and-organizing-tests.md) for structuring suites beyond legacy AAA.
 
-## Architecture and How It Works
+## Architecture
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Litenova-Solutions/LiteVerify/main/assets/readme/architecture-on-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Litenova-Solutions/LiteVerify/main/assets/readme/architecture-on-light.png">
-  <img src="https://raw.githubusercontent.com/Litenova-Solutions/LiteVerify/main/assets/readme/architecture-on-light.png" alt="LiteVerify compile-time source generation, core runner, and opt-in package architecture diagram" width="100%">
-</picture>
+At compile time, `LiteVerify.SourceGen` emits sorted static `IVerificationManifest` delegates with ECMA-335 identities and enforces `LV1001`-`LV1004` before any test executes. At runtime, `LiteVerify` runs deterministic FNV-1a / `--seed` sweeps, binary and `ddmin` shrinking, virtual clocks, and atomic JSON reporting behind `Microsoft.Testing.Platform`, while optional packages depend strictly inward on `LiteVerify.Abstractions`.
 
-At compile time, `LiteVerify.SourceGen` emits sorted static `IVerificationManifest` delegates with ECMA-335 identities and enforces `LV1001`-`LV1004` before a single test executes. At runtime, `LiteVerify` drives deterministic FNV-1a / `--seed` sweeps, binary and `ddmin` shrinking, virtual clocks, and atomic JSON reporting behind `Microsoft.Testing.Platform`, while optional packages plug cleanly into `LiteVerify.Abstractions`.
-
-Read the full walkthrough in [How LiteVerify Works](docs/internals.md) and [Architecture and Canonical Vocabulary](docs/architecture.md).
+For the full package dependency graph, execution pipeline, database template internals, and NativeAOT `libz3` interop details, read [How LiteVerify Works](docs/internals.md) and [Architecture and Canonical Vocabulary](docs/architecture.md).
 
 ## Documentation
 

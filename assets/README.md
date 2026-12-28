@@ -79,12 +79,11 @@ In `litenova/`, horizontal lockups for [LiteNova Solutions](https://www.litenova
 
 ## README Visuals
 
-In `readme/`, dark and light 2x PNG charts and diagrams are provided for GitHub and NuGet.org README rendering:
+In `readme/`, dark and light 2x PNG charts are provided for GitHub and NuGet.org README rendering:
 
 | File | Use |
 |---|---|
-| `readme/performance-on-dark.png`, `readme/performance-on-light.png` | JIT vs. NativeAOT and 150-table PostgreSQL 18 measured benchmark charts |
-| `readme/architecture-on-dark.png`, `readme/architecture-on-light.png` | Compile-time manifest, core runner, and opt-in adapter architecture diagram |
+| `readme/performance-on-dark.png`, `readme/performance-on-light.png` | JIT vs. NativeAOT and 150-table PostgreSQL 18 measured benchmark chart |
 
 ## Source Assets
 
