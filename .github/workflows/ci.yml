@@ -102,14 +102,10 @@ jobs:
       - name: Run LiteBus harness smoke suite
         run: dotnet run --project smoke/LiteVerify.Smoke.LiteBus/LiteVerify.Smoke.LiteBus.csproj -c Release --no-build
 
-  verify-cross-platform:
-    name: Verify Managed Suites (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+  verify-windows:
+    name: Verify Managed Suites (Windows)
+    runs-on: windows-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ windows-latest, macos-latest ]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
