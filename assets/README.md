@@ -77,6 +77,15 @@ In `litenova/`, horizontal lockups for [LiteNova Solutions](https://www.litenova
 | `litenova/lockup-on-dark-480h.png` | LiteNova Solutions horizontal lockup for dark backgrounds |
 | `litenova/lockup-on-light-480h.png` | LiteNova Solutions horizontal lockup for light backgrounds |
 
+## README Visuals
+
+In `readme/`, dark and light 2x PNG charts and diagrams are provided for GitHub and NuGet.org README rendering:
+
+| File | Use |
+|---|---|
+| `readme/performance-on-dark.png`, `readme/performance-on-light.png` | JIT vs. NativeAOT and 150-table PostgreSQL 18 measured benchmark charts |
+| `readme/architecture-on-dark.png`, `readme/architecture-on-light.png` | Compile-time manifest, core runner, and opt-in adapter architecture diagram |
+
 ## Source Assets
 
 The canonical SVG files under `logo/` are the sources for the PNG renders, `favicon.ico`, and social banners. Keep all derived assets synchronized whenever the mark changes.

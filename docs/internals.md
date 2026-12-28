@@ -4,33 +4,41 @@ LiteVerify achieves sub-50 ms NativeAOT test runs, zero-reflection discovery, de
 
 ## End-to-End Pipeline
 
-```text
-  [Compile Time: dotnet build]
-    LiteVerify.SourceGen
-      |-- VerificationManifestGenerator (IIncrementalGenerator)
-      |     -> emits LiteVerify.Generated.<Assembly>Manifest (sorted TestDescriptors + static delegates)
-      `-- VerificationRulesAnalyzer (LV1001, LV1002, LV1003, LV1004)
+```mermaid
+flowchart TB
+    subgraph Build["1. Compile Time (dotnet build)"]
+        Gen["VerificationManifestGenerator (static IVerificationManifest + delegates)"]
+        Rules["VerificationRulesAnalyzer (LV1001 - LV1004)"]
+    end
 
-  [Startup & Host Bridge]
-    LiteVerifyApplication.RunAsync (LiteVerify.TestingPlatform)
-      |-- Parses LiteVerify CLI flags (--seed, --filter, --tag, --kind, --slowest, --report-json)
-      |-- Registers TRX provider + MtpTestFramework (ITestFramework / IDataProducer)
-      `-- Builds VerificationRunner via LiteVerifyBuilder
+    subgraph Host["2. Host and Execution Engine"]
+        App["LiteVerifyApplication + MtpTestFramework (CLI, MTP, TRX)"]
+        Runner["VerificationRunner (SemaphoreSlim pool + FixtureRegistry)"]
+        Exec["TestExecutor (FNV-1a / --seed PRNG + binary / ddmin shrinkers)"]
+    end
 
-  [Execution Engine: LiteVerify]
-    VerificationRunner (SemaphoreSlim bounded concurrency + lazy FixtureRegistry + session resources)
-      `-- TestExecutor (FNV-1a default seed / --seed override)
-            |-- [Test]       -> direct delegate invocation
-            |-- [Property]   -> parallel PCG64 sweep (>= 64 cases) + binary Size shrinking
-            |-- [Simulation] -> parallel universes (>= 8 runs) + FaultProfileSampler + binary / ddmin shrinking
-            `-- [Theorem]    -> fresh SmtSolver per test -> UNSAT (Passed) / SAT (Refuted + counterexample)
+    subgraph Primitives["3. Execution Modes and Adapters"]
+        T["[Test] + Fixtures.PostgreSql / Fixtures.Sqlite"]
+        P["[Property] (parallel PCG64 sweep + Size shrinking)"]
+        S["[Simulation] (DeterministicClock, Scheduler, StateMachine, Harnesses.LiteBus)"]
+        Th["[Theorem] (Theorems.Z3 LibraryImport libz3 UNSAT/SAT)"]
+    end
 
-  [Adapters & Reporting]
-    |-- Fixtures.PostgreSql (shared PG 18 + pg_advisory_lock cache + FILE_COPY + Channel savepoint pool)
-    |-- Fixtures.Sqlite     (quiesced WAL snapshot + /dev/shm File.Copy + Channel BEGIN IMMEDIATE pool)
-    |-- Theorems.Z3         (direct [LibraryImport("libz3")] P/Invoke over nint handles)
-    |-- Harnesses.LiteBus   (per-call AsyncServiceScope + synchronous OutboxDriver + RecurringJobDriver)
-    `-- MtpNodeMapper + VerificationReportWriter (ECMA-335 TestNodes, TRX, atomic Utf8JsonWriter JSON)
+    subgraph Output["4. Reporting"]
+        Nodes["MtpNodeMapper (ECMA-335 TestNodes + IDE spans + TRX)"]
+        Json["VerificationReportWriter (atomic Utf8JsonWriter JSON)"]
+    end
+
+    Gen --> App
+    Rules -. "build gate" .-> App
+    App --> Runner
+    Runner --> Exec
+    Exec --> T
+    Exec --> P
+    Exec --> S
+    Exec --> Th
+    Exec --> Nodes
+    Exec --> Json
 ```
 
 ## Compile-Time Discovery and Analysis (`LiteVerify.SourceGen`)

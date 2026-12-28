@@ -4,25 +4,33 @@ LiteVerify is structured as nine single-responsibility packages whose dependenci
 
 ## Package Graph
 
-```text
-                           LiteVerify.Abstractions
-       (Attributes, Expect, Verify.RaceAsync, SimulatedClock, Seed,
-        TestOutcome, ITestFixture<TState>, FixtureLease<TState>,
-        ITraceSink, TestDescriptor; zero NuGet dependencies)
-              /            |                 \
-             v             v                  v
-        LiteVerify   LiteVerify.SourceGen   LiteVerify.Extensions.Microsoft.DependencyInjection
-     (Runner, Pool,  (Roslyn incremental    (UseLiteVerifyClock, AddLiteVerifyClock)
-      PCG64, ddmin,   manifest generator +          |
-      Scheduler,      LV1001-LV1004                 v
-      JSON reports)   analyzers)            LiteVerify.Harnesses.LiteBus
-       /     |     \       \                (LiteBusVerificationHost, OutboxDriver,
-      v      v      v       v                RecurringJobDriver, FaultInjectingOutboxDispatcher)
-  Testing   Fixtures.  Fixtures.  Theorems.
-  Platform  PostgreSql  Sqlite      Z3
-  (MTP ITest (PG 18     (WAL snap-  (NativeAOT
-   Framework  tmpfs +    shots +     [LibraryImport]
-   + CLI)     FILE_COPY) /dev/shm)   libz3 solver)
+```mermaid
+flowchart TB
+    Abs["LiteVerify.Abstractions (zero NuGet deps)"]
+    Core["LiteVerify (Runner, PCG64, Scheduler, StateMachine, JSON Reports)"]
+    SG["LiteVerify.SourceGen (Manifest Generator + LV1001-LV1004)"]
+    MTP["LiteVerify.TestingPlatform (MTP ITestFramework + CLI + TRX)"]
+    DI["LiteVerify.Extensions.Microsoft.DependencyInjection"]
+    PG["LiteVerify.Fixtures.PostgreSql (PG 18 FILE_COPY + Savepoints)"]
+    SQ["LiteVerify.Fixtures.Sqlite (WAL Snapshots + /dev/shm)"]
+    Z3["LiteVerify.Theorems.Z3 (NativeAOT libz3 SMT Solver)"]
+    LB["LiteVerify.Harnesses.LiteBus (Host, OutboxDriver, RecurringJobDriver)"]
+
+    Core --> Abs
+    SG -. "analyzes / emits" .-> Abs
+    MTP --> Core
+    MTP --> Abs
+    DI --> Core
+    DI --> Abs
+    PG --> Core
+    PG --> Abs
+    SQ --> Core
+    SQ --> Abs
+    Z3 --> Core
+    Z3 --> Abs
+    LB --> DI
+    LB --> Core
+    LB --> Abs
 ```
 
 ## Package Inventory
