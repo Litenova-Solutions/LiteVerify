@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="LiteVerify">
+  <title>LiteVerify</title>
+  <rect width="240" height="240" rx="53" fill="#0F1B33"/>
+  <g transform="translate(30 30) scale(0.75)">
+    <path fill="#F6F7FA" fill-rule="evenodd" d="M14 0H226A14 14 0 0 1 240 14V226A14 14 0 0 1 226 240H14A14 14 0 0 1 0 226V14A14 14 0 0 1 14 0ZM23 20A3 3 0 0 0 20 23V217A3 3 0 0 0 23 220H217A3 3 0 0 0 220 217V23A3 3 0 0 0 217 20Z"/><path fill="#F6F7FA" d="M36 60H56V160H78V180H36Z"/><path fill="#EFA73A" fill-rule="evenodd" d="M98 60H200A4 4 0 0 1 204 64V136L149 180L94 136V64A4 4 0 0 1 98 60ZM107.28 120.72L140.56 153.99L193.23 92.16L178.77 79.84L139.44 126.01L120.72 107.28Z"/>
+  </g>
+</svg>

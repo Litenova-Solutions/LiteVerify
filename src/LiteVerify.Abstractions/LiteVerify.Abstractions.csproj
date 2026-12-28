@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Pure, zero-dependency contracts, attributes, caller-argument assertions, determinism primitives, and fixture abstractions for LiteVerify.</Description>
+    <PackageTags>liteverify;testing;abstractions;assertions;determinism;nativeaot</PackageTags>
+  </PropertyGroup>
+</Project>

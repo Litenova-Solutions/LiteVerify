@@ -1,0 +1,36 @@
+name: Bug Report
+description: Report a defect in a LiteVerify package, analyzer, fixture, solver, or harness.
+labels: ["bug"]
+body:
+  - type: input
+    id: packages
+    attributes:
+      label: Affected Packages and Version
+      placeholder: "e.g. LiteVerify 0.1.0, LiteVerify.Fixtures.PostgreSql 0.1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: ".NET SDK version, OS, JIT vs NativeAOT, and database/Z3 version if applicable."
+      placeholder: "e.g. .NET 11.0.101, Ubuntu 24.04 x64, PublishAot=true, libz3 4.13"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Expected vs Actual Behavior
+      description: Describe what happened and what you expected.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction and Seed
+      description: Include minimal code, failing `--seed` value (if applicable), and exact compiler or runner output.
+    validations:
+      required: true

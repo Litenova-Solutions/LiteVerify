@@ -1,0 +1,201 @@
+name: CI
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-pack:
+    name: Build, Audit, and Validate NuGet Packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'src/**/*.csproj', 'smoke/**/*.csproj', 'tests/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore solution
+        run: dotnet restore LiteVerify.slnx
+
+      - name: Audit NuGet packages for vulnerabilities
+        run: |
+          OUTPUT="$(dotnet list LiteVerify.slnx package --vulnerable --include-transitive)"
+          echo "${OUTPUT}"
+          if echo "${OUTPUT}" | grep -q "has the following vulnerable packages"; then
+            echo "::error::Vulnerable NuGet package detected."
+            exit 1
+          fi
+
+      - name: Build, pack, and verify packages
+        env:
+          CI_VERSION: 0.1.0-ci.${{ github.run_number }}
+        run: bash scripts/verify-packages.sh --version "${CI_VERSION}" --output artifacts/packages
+
+      - name: Upload packed packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nuget-packages
+          path: |
+            artifacts/packages/*.nupkg
+            artifacts/packages/*.snupkg
+
+  verify-linux:
+    name: Verify Managed Suites (Linux, Z3, SQLite, LiteBus)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install native libz3
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libz3-dev
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'src/**/*.csproj', 'smoke/**/*.csproj', 'tests/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Build solution
+        run: dotnet build LiteVerify.slnx -c Release
+
+      - name: Run Roslyn analyzer verification suite
+        run: dotnet run --project tests/LiteVerify.Analyzers.Verify/LiteVerify.Analyzers.Verify.csproj -c Release --no-build
+
+      - name: Run core and Z3 theorem smoke suite
+        run: |
+          dotnet run --project smoke/LiteVerify.Smoke/LiteVerify.Smoke.csproj -c Release --no-build -- --report-json TestResults/smoke.json --slowest 5
+          test -s TestResults/smoke.json
+
+      - name: Run SQLite fixture smoke suite
+        run: dotnet run --project smoke/LiteVerify.Smoke.Sqlite/LiteVerify.Smoke.Sqlite.csproj -c Release --no-build
+
+      - name: Run LiteBus harness smoke suite
+        run: dotnet run --project smoke/LiteVerify.Smoke.LiteBus/LiteVerify.Smoke.LiteBus.csproj -c Release --no-build
+
+  verify-cross-platform:
+    name: Verify Managed Suites (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ windows-latest, macos-latest ]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Build solution
+        run: dotnet build LiteVerify.slnx -c Release
+
+      - name: Run Roslyn analyzer verification suite
+        run: dotnet run --project tests/LiteVerify.Analyzers.Verify/LiteVerify.Analyzers.Verify.csproj -c Release --no-build
+
+      - name: Run SQLite fixture smoke suite
+        run: dotnet run --project smoke/LiteVerify.Smoke.Sqlite/LiteVerify.Smoke.Sqlite.csproj -c Release --no-build
+
+      - name: Run LiteBus harness smoke suite
+        run: dotnet run --project smoke/LiteVerify.Smoke.LiteBus/LiteVerify.Smoke.LiteBus.csproj -c Release --no-build
+
+  verify-nativeaot:
+    name: Verify NativeAOT Publish and Run (linux-x64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install NativeAOT and Z3 dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang zlib1g-dev libz3-dev
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-aot-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'src/**/*.csproj', 'smoke/**/*.csproj') }}
+          restore-keys: nuget-aot-${{ runner.os }}-
+
+      - name: Publish and execute NativeAOT core + Z3 smoke suite
+        run: |
+          dotnet publish smoke/LiteVerify.Smoke/LiteVerify.Smoke.csproj -c Release -r linux-x64 -p:SmokeAot=true -o publish/smoke-core
+          ./publish/smoke-core/LiteVerify.Smoke --list-tests
+          ./publish/smoke-core/LiteVerify.Smoke --report-json TestResults/aot-core.json
+          test -s TestResults/aot-core.json
+
+      - name: Publish and execute NativeAOT SQLite smoke suite
+        run: |
+          dotnet publish smoke/LiteVerify.Smoke.Sqlite/LiteVerify.Smoke.Sqlite.csproj -c Release -r linux-x64 -p:SmokeAot=true -o publish/smoke-sqlite
+          ./publish/smoke-sqlite/LiteVerify.Smoke.Sqlite --report-json TestResults/aot-sqlite.json
+          test -s TestResults/aot-sqlite.json
+
+      - name: Write NativeAOT size summary
+        run: |
+          {
+            echo "### NativeAOT Smoke Binaries (linux-x64)"
+            echo "- \`LiteVerify.Smoke\`: **$(du -h publish/smoke-core/LiteVerify.Smoke | awk '{print $1}')**"
+            echo "- \`LiteVerify.Smoke.Sqlite\`: **$(du -h publish/smoke-sqlite/LiteVerify.Smoke.Sqlite | awk '{print $1}')**"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+  verify-postgresql:
+    name: Verify PostgreSQL 18 Fixtures (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'src/**/*.csproj', 'smoke/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Run PostgreSQL 18 smoke suite
+        run: dotnet run --project smoke/LiteVerify.Smoke.PostgreSql/LiteVerify.Smoke.PostgreSql.csproj -c Release

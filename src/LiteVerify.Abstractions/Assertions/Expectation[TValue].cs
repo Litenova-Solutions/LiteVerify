@@ -1,0 +1,243 @@
+using System.Globalization;
+
+namespace LiteVerify.Abstractions.Assertions;
+
+/// <summary>
+///     Zero-allocation expectation wrapper over an observed value and its captured caller expression.
+/// </summary>
+/// <remarks>
+///     When created through <see cref="Expect.That{TValue}(TValue, string)" />, a failed check immediately throws
+///     <see cref="AssertionException" />. When created through <see cref="AssertionGroup.That{TValue}(TValue, string)" />,
+///     failures accumulate until <see cref="Expect.All(Action{AssertionGroup})" /> finishes.
+/// </remarks>
+/// <typeparam name="TValue">The type of the observed value.</typeparam>
+public readonly ref struct Expectation<TValue>
+{
+    /// <summary>
+    ///     The observed value.
+    /// </summary>
+    private readonly TValue _actual;
+
+    /// <summary>
+    ///     The captured C# source expression.
+    /// </summary>
+    private readonly string _expression;
+
+    /// <summary>
+    ///     The optional grouping scope collecting multiple failures.
+    /// </summary>
+    private readonly AssertionGroup? _group;
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="Expectation{TValue}" /> struct.
+    /// </summary>
+    /// <param name="actual">The observed value.</param>
+    /// <param name="expression">The captured caller expression.</param>
+    /// <param name="group">The optional grouping scope.</param>
+    internal Expectation(TValue actual, string expression, AssertionGroup? group)
+    {
+        _actual = actual;
+        _expression = expression;
+        _group = group;
+    }
+
+    /// <summary>
+    ///     Asserts that the observed value equals <paramref name="expected" />.
+    /// </summary>
+    /// <param name="expected">The expected value.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    public void IsEqualTo(TValue expected, string? because = null)
+    {
+        if (!EqualityComparer<TValue>.Default.Equals(_actual, expected))
+        {
+            Fail(because ?? "Expected values to be equal.", FormatValue(_actual), FormatValue(expected));
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that the observed value does not equal <paramref name="unexpected" />.
+    /// </summary>
+    /// <param name="unexpected">The disallowed value.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    public void IsNotEqualTo(TValue unexpected, string? because = null)
+    {
+        if (EqualityComparer<TValue>.Default.Equals(_actual, unexpected))
+        {
+            Fail(because ?? "Expected values to differ.", FormatValue(_actual), $"not {FormatValue(unexpected)}");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that the observed value is <see langword="null" />.
+    /// </summary>
+    /// <param name="because">An optional diagnostic reason.</param>
+    public void IsNull(string? because = null)
+    {
+        if (_actual is not null)
+        {
+            Fail(because ?? "Expected null.", FormatValue(_actual), "<null>");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that the observed value is not <see langword="null" />.
+    /// </summary>
+    /// <param name="because">An optional diagnostic reason.</param>
+    public void IsNotNull(string? because = null)
+    {
+        if (_actual is null)
+        {
+            Fail(because ?? "Expected a non-null value.", "<null>", "<not null>");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that the observed value satisfies <paramref name="predicate" />.
+    /// </summary>
+    /// <param name="predicate">The predicate that must return <see langword="true" />.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    public void Satisfies(Func<TValue, bool> predicate, string? because = null)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        if (!predicate(_actual))
+        {
+            Fail(because ?? "Expected value to satisfy predicate.", FormatValue(_actual), null);
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that a boolean observed value is <see langword="true" />.
+    /// </summary>
+    /// <param name="because">An optional diagnostic reason.</param>
+    public void IsTrue(string? because = null)
+    {
+        if (_actual is not bool flag || !flag)
+        {
+            Fail(because ?? "Expected true.", FormatValue(_actual), "True");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that a boolean observed value is <see langword="false" />.
+    /// </summary>
+    /// <param name="because">An optional diagnostic reason.</param>
+    public void IsFalse(string? because = null)
+    {
+        if (_actual is not bool flag || flag)
+        {
+            Fail(because ?? "Expected false.", FormatValue(_actual), "False");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that a comparable observed value is strictly greater than <paramref name="bound" />.
+    /// </summary>
+    /// <param name="bound">The exclusive lower bound.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    public void IsGreaterThan(TValue bound, string? because = null)
+    {
+        if (Comparer<TValue>.Default.Compare(_actual, bound) <= 0)
+        {
+            Fail(because ?? "Expected value to be greater than bound.", FormatValue(_actual), $"> {FormatValue(bound)}");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that a comparable observed value is greater than or equal to <paramref name="bound" />.
+    /// </summary>
+    /// <param name="bound">The inclusive lower bound.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    public void IsAtLeast(TValue bound, string? because = null)
+    {
+        if (Comparer<TValue>.Default.Compare(_actual, bound) < 0)
+        {
+            Fail(because ?? "Expected value to be at least bound.", FormatValue(_actual), $">= {FormatValue(bound)}");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that a comparable observed value is strictly less than <paramref name="bound" />.
+    /// </summary>
+    /// <param name="bound">The exclusive upper bound.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    public void IsLessThan(TValue bound, string? because = null)
+    {
+        if (Comparer<TValue>.Default.Compare(_actual, bound) >= 0)
+        {
+            Fail(because ?? "Expected value to be less than bound.", FormatValue(_actual), $"< {FormatValue(bound)}");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that a comparable observed value is less than or equal to <paramref name="bound" />.
+    /// </summary>
+    /// <param name="bound">The inclusive upper bound.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    public void IsAtMost(TValue bound, string? because = null)
+    {
+        if (Comparer<TValue>.Default.Compare(_actual, bound) > 0)
+        {
+            Fail(because ?? "Expected value to be at most bound.", FormatValue(_actual), $"<= {FormatValue(bound)}");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that a string observed value contains <paramref name="substring" />.
+    /// </summary>
+    /// <param name="substring">The expected substring.</param>
+    /// <param name="comparison">The string comparison mode.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    public void Contains(string substring, StringComparison comparison = StringComparison.Ordinal, string? because = null)
+    {
+        ArgumentNullException.ThrowIfNull(substring);
+        if (_actual is not string text || !text.Contains(substring, comparison))
+        {
+            Fail(because ?? "Expected text to contain substring.", FormatValue(_actual), $"contains \"{substring}\"");
+        }
+    }
+
+    /// <summary>
+    ///     Records or throws an assertion failure.
+    /// </summary>
+    /// <param name="message">The diagnostic message.</param>
+    /// <param name="actual">The formatted actual value.</param>
+    /// <param name="expected">The formatted expected value.</param>
+    private void Fail(string message, string? actual, string? expected)
+    {
+        var failure = new AssertionFailure
+        {
+            Expression = _expression,
+            Message = message,
+            Actual = actual,
+            Expected = expected,
+        };
+
+        if (_group is not null)
+        {
+            _group.Record(failure);
+            return;
+        }
+
+        throw new AssertionException(failure);
+    }
+
+    /// <summary>
+    ///     Formats a value safely using invariant culture.
+    /// </summary>
+    /// <param name="value">The value to format.</param>
+    /// <returns>The formatted representation.</returns>
+    private static string FormatValue(TValue? value)
+    {
+        if (value is null)
+        {
+            return "<null>";
+        }
+
+        if (value is IFormattable formattable)
+        {
+            return formattable.ToString(null, CultureInfo.InvariantCulture);
+        }
+
+        return value.ToString() ?? string.Empty;
+    }
+}

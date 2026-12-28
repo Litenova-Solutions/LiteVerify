@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Microsoft.Extensions.DependencyInjection helpers for wiring LiteVerify deterministic clocks into .NET service collections without pulling in framework-specific harnesses.</Description>
+    <PackageTags>liteverify;testing;dependency-injection;timeprovider;determinism;nativeaot</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LiteVerify.Abstractions\LiteVerify.Abstractions.csproj" />
+    <ProjectReference Include="..\LiteVerify\LiteVerify.csproj" />
+  </ItemGroup>
+</Project>

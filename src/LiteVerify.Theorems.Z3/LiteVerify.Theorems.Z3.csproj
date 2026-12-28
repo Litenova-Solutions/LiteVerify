@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>NativeAOT-compatible SMT theorem solver for LiteVerify using direct [LibraryImport] P/Invoke bindings to libz3.</Description>
+    <PackageTags>liteverify;testing;smt;z3;formal-verification;theorem-proving;nativeaot</PackageTags>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LiteVerify.Abstractions\LiteVerify.Abstractions.csproj" />
+    <ProjectReference Include="..\LiteVerify\LiteVerify.csproj" />
+  </ItemGroup>
+</Project>

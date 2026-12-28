@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Pre-baked real SQLite test fixture and database isolation for LiteVerify: quiesced WAL-checkpointed template snapshots, /dev/shm tmpfs file clones, pooled savepoint leases, and read-only leases.</Description>
+    <PackageTags>liteverify;testing;fixtures;sqlite;isolation;nativeaot</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LiteVerify.Abstractions\LiteVerify.Abstractions.csproj" />
+    <ProjectReference Include="..\LiteVerify\LiteVerify.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+</Project>

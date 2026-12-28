@@ -1,0 +1,130 @@
+using LiteVerify.Abstractions.Fixtures;
+
+namespace LiteVerify.Fixtures;
+
+/// <summary>
+///     Manages lazy, thread-safe initialization and disposal of registered <see cref="ITestFixture{TState}" /> instances.
+/// </summary>
+internal sealed class FixtureRegistry : IFixtureRegistry
+{
+    /// <summary>
+    ///     Stores registered fixture factories keyed by concrete fixture type.
+    /// </summary>
+    private readonly IReadOnlyDictionary<Type, Func<IAsyncDisposable>> _factories;
+
+    /// <summary>
+    ///     Stores initialized fixture instances keyed by concrete fixture type.
+    /// </summary>
+    private readonly Dictionary<Type, IAsyncDisposable> _instances = [];
+
+    /// <summary>
+    ///     Serializes lazy fixture instantiation and initialization.
+    /// </summary>
+    private readonly SemaphoreSlim _initGate = new(1, 1);
+
+    /// <summary>
+    ///     Tracks whether disposal has already executed.
+    /// </summary>
+    private int _disposed;
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="FixtureRegistry" /> class.
+    /// </summary>
+    /// <param name="factories">Registered fixture factories.</param>
+    public FixtureRegistry(IReadOnlyDictionary<Type, Func<IAsyncDisposable>> factories)
+    {
+        _factories = factories ?? throw new ArgumentNullException(nameof(factories));
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<FixtureLease<TState>> LeaseAsync<TFixture, TState>(
+        IsolationMode isolation,
+        CancellationToken cancellationToken)
+        where TFixture : ITestFixture<TState>
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        var fixture = await GetOrInitializeAsync<TFixture, TState>(cancellationToken).ConfigureAwait(false);
+        return await fixture.LeaseAsync(isolation, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    ///     Disposes every initialized fixture instance created during this session.
+    /// </summary>
+    /// <returns>A task representing cleanup completion.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        IAsyncDisposable[] created;
+        await _initGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            created = [.. _instances.Values];
+            _instances.Clear();
+        }
+        finally
+        {
+            _initGate.Release();
+        }
+
+        foreach (var instance in created)
+        {
+            await instance.DisposeAsync().ConfigureAwait(false);
+        }
+
+        _initGate.Dispose();
+    }
+
+    /// <summary>
+    ///     Returns an already-initialized fixture or creates and initializes it once.
+    /// </summary>
+    /// <typeparam name="TFixture">The fixture implementation type.</typeparam>
+    /// <typeparam name="TState">The fixture state type.</typeparam>
+    /// <param name="cancellationToken">Cancels initialization.</param>
+    /// <returns>The initialized fixture.</returns>
+    private async ValueTask<TFixture> GetOrInitializeAsync<TFixture, TState>(CancellationToken cancellationToken)
+        where TFixture : ITestFixture<TState>
+    {
+        var key = typeof(TFixture);
+
+        await _initGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_instances.TryGetValue(key, out var existing))
+            {
+                return (TFixture)existing;
+            }
+
+            if (!_factories.TryGetValue(key, out var factory))
+            {
+                throw new InvalidOperationException(
+                    $"Fixture '{key.FullName}' is not registered. Call builder.RegisterFixture<{key.Name}>(...) during startup.");
+            }
+
+            var created = (TFixture)factory();
+            var initialized = false;
+            try
+            {
+                await created.InitializeAsync(cancellationToken).ConfigureAwait(false);
+                initialized = true;
+            }
+            finally
+            {
+                if (!initialized)
+                {
+                    await created.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+
+            _instances[key] = created;
+            return created;
+        }
+        finally
+        {
+            _initGate.Release();
+        }
+    }
+}

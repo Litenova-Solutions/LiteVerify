@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Zero-reflection NativeAOT verification runner, PCG64 property generator and shrinker, deterministic scheduler, state-machine runner, and fixture pool for LiteVerify.</Description>
+    <PackageTags>liteverify;testing;property-testing;simulation;deterministic;nativeaot</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LiteVerify.Abstractions\LiteVerify.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+bin/
+obj/
+artifacts/
+TestResults/
+.vs/
+.idea/
+.fuse/
+.agents/
+*.user
+*.suo
+*.log
+*.nupkg
+*.snupkg

@@ -1,0 +1,68 @@
+# Architecture and Canonical Vocabulary
+
+LiteVerify is structured as nine single-responsibility packages whose dependencies point strictly inward toward `LiteVerify.Abstractions`. Optional packages use a role-explicit naming grammar (`Fixtures.*`, `Theorems.*`, `Harnesses.*`, and `Extensions.*`) so each package's purpose is clear from its name alone.
+
+## Package Graph
+
+```text
+                           LiteVerify.Abstractions
+       (Attributes, Expect, Verify.RaceAsync, SimulatedClock, Seed,
+        TestOutcome, ITestFixture<TState>, FixtureLease<TState>,
+        ITraceSink, TestDescriptor; zero NuGet dependencies)
+              /            |                 \
+             v             v                  v
+        LiteVerify   LiteVerify.SourceGen   LiteVerify.Extensions.Microsoft.DependencyInjection
+     (Runner, Pool,  (Roslyn incremental    (UseLiteVerifyClock, AddLiteVerifyClock)
+      PCG64, ddmin,   manifest generator +          |
+      Scheduler,      LV1001-LV1004                 v
+      JSON reports)   analyzers)            LiteVerify.Harnesses.LiteBus
+       /     |     \       \                (LiteBusVerificationHost, OutboxDriver,
+      v      v      v       v                RecurringJobDriver, FaultInjectingOutboxDispatcher)
+  Testing   Fixtures.  Fixtures.  Theorems.
+  Platform  PostgreSql  Sqlite      Z3
+  (MTP ITest (PG 18     (WAL snap-  (NativeAOT
+   Framework  tmpfs +    shots +     [LibraryImport]
+   + CLI)     FILE_COPY) /dev/shm)   libz3 solver)
+```
+
+## Package Inventory
+
+| Package | Role | External NuGet Dependencies |
+| :--- | :--- | :--- |
+| `LiteVerify.Abstractions` | Contracts, attributes, assertions, determinism interfaces, fixture interfaces, and outcomes | None |
+| `LiteVerify` | Runner, parallel executor, PCG64 generator, `StateMachine<TState>`, scheduler, fixture pool, and JSON report writer | None |
+| `LiteVerify.SourceGen` | Compile-time manifest generator (`IVerificationManifest`) and `LV1001`-`LV1004` analyzers | `Microsoft.CodeAnalysis.CSharp` (`PrivateAssets=all`) |
+| `LiteVerify.TestingPlatform` | `Microsoft.Testing.Platform` `ITestFramework` adapter, CLI argument parser, and TRX support | `Microsoft.Testing.Platform`, `Microsoft.Testing.Extensions.TrxReport` |
+| `LiteVerify.Extensions.Microsoft.DependencyInjection` | `IServiceCollection` extensions wiring `SimulatedClock` as `TimeProvider` | None (uses .NET 11 built-in DI abstractions) |
+| `LiteVerify.Fixtures.PostgreSql` | Shared PostgreSQL 18 server, schema-hash cached `FILE_COPY` templates, warm savepoint pools, and isolated clones | `Npgsql`, `Testcontainers.PostgreSql` |
+| `LiteVerify.Fixtures.Sqlite` | Quiesced WAL SQLite template snapshots, `/dev/shm` `tmpfs` clones, savepoint pools, and read-only leases | `Microsoft.Data.Sqlite` |
+| `LiteVerify.Theorems.Z3` | NativeAOT `[LibraryImport("libz3")]` SMT solver and typed term DSL | None (loads native `libz3` at runtime) |
+| `LiteVerify.Harnesses.LiteBus` | Deterministic in-process LiteBus 8.3 host, outbox driver, recurring job driver, and fault-injecting dispatcher | `LiteBus.*` abstractions and `LiteBus.Commands.Recurring` |
+
+## Canonical Vocabulary
+
+| Concept | Canonical Name | Role |
+| :--- | :--- | :--- |
+| Deterministic check | `[Test]` and `[Case(...)]` | Verifies one scenario or explicit tabular row |
+| Randomized invariant | `[Property]` | Verifies an invariant across generated inputs with shrinking |
+| Deterministic simulation | `[Simulation]` | Runs code under virtual clock, cooperative scheduler, and fault profile |
+| Mathematical SMT proof | `[Theorem]` | Proves constraints hold for all inputs via Z3 (`UNSAT`) or returns a counterexample |
+| Assertion entry point | `Expect.That(value)` | Zero-allocation `readonly ref struct` capturing the caller expression |
+| Grouped assertions | `Expect.All(all => ...)` | Collects and reports every failed expectation in one group |
+| Synchronized concurrency race | `Verify.RaceAsync` | Barrier-synchronized simultaneous release of `N` async participants |
+| Action-space state machine | `StateMachine<TState>` | Explores actions and checks invariants with automatic `ddmin` shrinking |
+| Classification and selection | `[Tag("...")]`, `--filter`, `--tag`, `--kind` | Consumer-agnostic test selection |
+| Reusable baseline state | `ITestFixture<TState>` and `[UseFixture<TFixture>]` | Prepares reusable state once per session and leases isolated copies |
+| Borrowed fixture handle | `FixtureLease<TState>` | `IAsyncDisposable` scoped access to an isolated fixture state |
+| Fixture isolation strategy | `IsolationMode` | `Savepoint`, `ClonedDatabase`, `TableReset`, `ReadOnly`, `IsolatedInstance` |
+| Virtual clock | `SimulatedClock : TimeProvider` | Deterministic virtual clock (`DeterministicClock` implementation) |
+| Fault injection config | `FaultProfile` | Per-seed probabilities for duplicates, drops, transient errors, reordering, and lease expiry |
+| Terminal test verdict | `TestOutcome` | Closed hierarchy: `Passed`, `Skipped`, `Failed`, `Falsified`, `Refuted` |
+| SMT solver | `SmtSolver` and `ProofOutcome` | Closed hierarchy: `Proved`, `Counterexample`, `Unknown` |
+
+## Extensibility Seams
+
+1. **`ITestFixture<TState>` and `IsolationMode`:** Any external dependency (databases, queues, offscreen surfaces, in-memory stores) integrates with the session fixture registry by implementing `ITestFixture<TState>`.
+2. **`SimulatedClock : TimeProvider` and `IDeterministicScheduler`:** Integrates directly with any .NET component that accepts `TimeProvider`, including `LiteBus` and `ASP.NET Core` services wired through `LiteVerify.Extensions.Microsoft.DependencyInjection`.
+3. **`ITraceSink`:** Records chronological `TraceEvent` entries during simulations for failure reproducers and external trace analysis.
+4. **`IVerificationManifest`:** Emitted by `LiteVerify.SourceGen` and composable across multiple test assemblies via `LiteVerifyBuilder.AddManifest(...)`.

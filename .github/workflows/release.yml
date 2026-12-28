@@ -1,0 +1,225 @@
+name: Release
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+
+jobs:
+  verify:
+    name: Verify Tag, Changelog, and CI Status
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      changelog_heading: ${{ steps.version.outputs.changelog_heading }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.ref }}
+
+      - name: Validate semantic tag and CHANGELOG.md entry
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if [[ ! "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release tag '${tag}' is not a valid semantic version tag."
+            exit 1
+          fi
+
+          version="${tag#v}"
+          base_tag="v${version%%-*}"
+          if [[ "${base_tag}" == "${tag}" ]]; then
+            prerelease=false
+          else
+            prerelease=true
+          fi
+
+          heading="$(grep -E "^## ${tag}($| )" CHANGELOG.md | head -n 1 || true)"
+          if [[ -z "${heading}" && "${prerelease}" == "true" ]]; then
+            heading="$(grep -E "^## ${base_tag}($| )" CHANGELOG.md | head -n 1 || true)"
+          fi
+
+          if [[ -z "${heading}" ]]; then
+            echo "::error::CHANGELOG.md does not contain a '## ${tag}' release heading."
+            exit 1
+          fi
+
+          {
+            echo "version=${version}"
+            echo "prerelease=${prerelease}"
+            echo "changelog_heading=${heading}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Verify stable release tag is reachable from main
+        env:
+          IS_PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          tag_sha="$(git rev-parse "${GITHUB_REF_NAME}^{commit}")"
+          if [[ "${IS_PRERELEASE}" != "true" ]] && ! git merge-base --is-ancestor "${tag_sha}" origin/main; then
+            echo "::error::Stable tag '${GITHUB_REF_NAME}' must be reachable from main."
+            exit 1
+          fi
+
+      - name: Require green CI run on tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag_sha="$(git rev-parse "${GITHUB_REF_NAME}^{commit}")"
+          deadline=$(( $(date +%s) + 35 * 60 ))
+          while true; do
+            runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${tag_sha}&per_page=50" \
+              --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")]')"
+            if [[ "$(jq '[.[] | select(.conclusion == "success")] | length' <<< "${runs}")" -gt 0 ]]; then
+              url="$(jq -r '[.[] | select(.conclusion == "success")][0].html_url' <<< "${runs}")"
+              echo "CI passed on ${tag_sha}: ${url}"
+              echo "- CI run: ${url}" >> "${GITHUB_STEP_SUMMARY}"
+              exit 0
+            fi
+            pending="$(jq '[.[] | select(.status != "completed")] | length' <<< "${runs}")"
+            total="$(jq 'length' <<< "${runs}")"
+            if [[ "${total}" -gt 0 && "${pending}" -eq 0 ]]; then
+              echo "::error::CI failed on ${tag_sha}. Fix the failure, push, and tag the new commit."
+              exit 1
+            fi
+            if [[ "$(date +%s)" -ge "${deadline}" ]]; then
+              echo "::error::Timed out waiting for a green CI push/dispatch run on ${tag_sha}."
+              exit 1
+            fi
+            echo "Waiting for CI on ${tag_sha} (${pending} running of ${total})..."
+            sleep 30
+          done
+
+  publish:
+    name: Pack, Publish Packages, and Create GitHub Release
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Build solution with release version
+        run: dotnet build LiteVerify.slnx -c Release "/p:Version=${{ needs.verify.outputs.version }}" /p:ContinuousIntegrationBuild=true
+
+      - name: Pack, validate, and smoke-test NuGet packages
+        run: bash scripts/verify-packages.sh --version "${{ needs.verify.outputs.version }}" --output artifacts/packages --skip-build
+
+      - name: Upload package artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nuget-packages-${{ needs.verify.outputs.version }}
+          path: |
+            artifacts/packages/*.nupkg
+            artifacts/packages/*.snupkg
+
+      - name: Authenticate to NuGet.org via OIDC
+        id: nuget-login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: lite_nova
+
+      - name: Publish to NuGet.org
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: |
+          for pkg in artifacts/packages/*.nupkg; do
+            dotnet nuget push "${pkg}" \
+              --api-key "${NUGET_API_KEY}" \
+              --source https://api.nuget.org/v3/index.json \
+              --skip-duplicate
+          done
+
+      - name: Publish to GitHub Packages
+        env:
+          GH_PACKAGES_TOKEN: ${{ github.token }}
+        run: |
+          for pkg in artifacts/packages/*.nupkg; do
+            dotnet nuget push "${pkg}" \
+              --api-key "${GH_PACKAGES_TOKEN}" \
+              --source "https://nuget.pkg.github.com/${GITHUB_REPOSITORY_OWNER}/index.json" \
+              --skip-duplicate
+          done
+
+      - name: Bundle release archive and checksums
+        env:
+          RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          rm -rf release-assets
+          mkdir -p release-assets
+          archive="LiteVerify-${RELEASE_VERSION}-packages.zip"
+          (
+            cd artifacts/packages
+            LC_ALL=C sha256sum *.nupkg *.snupkg > ../../release-assets/SHA256SUMS.txt
+            zip -q "../../release-assets/${archive}" *.nupkg *.snupkg
+          )
+          zip -q -j "release-assets/${archive}" release-assets/SHA256SUMS.txt
+          rm -f release-assets/SHA256SUMS.txt
+          (
+            cd release-assets
+            LC_ALL=C sha256sum "${archive}" > "${archive}.sha256"
+          )
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release-assets/*
+
+      - name: Extract release notes from CHANGELOG.md
+        env:
+          HEADING: ${{ needs.verify.outputs.changelog_heading }}
+        run: |
+          awk -v heading="${HEADING}" '
+            $0 == heading { found=1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [[ ! -s release-notes.md ]]; then
+            echo "LiteVerify ${GITHUB_REF_NAME}." > release-notes.md
+          fi
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IS_PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+          RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          if [[ "${IS_PRERELEASE}" == "true" ]]; then
+            release_flag="--prerelease"
+          else
+            release_flag="--latest"
+          fi
+
+          gh release create "${GITHUB_REF_NAME}" \
+            "release-assets/LiteVerify-${RELEASE_VERSION}-packages.zip" \
+            "release-assets/LiteVerify-${RELEASE_VERSION}-packages.zip.sha256" \
+            --verify-tag \
+            --title "LiteVerify ${GITHUB_REF_NAME}" \
+            "${release_flag}" \
+            --notes-file release-notes.md

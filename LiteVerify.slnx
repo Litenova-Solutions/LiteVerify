@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LiteVerify.Abstractions/LiteVerify.Abstractions.csproj" />
+    <Project Path="src/LiteVerify/LiteVerify.csproj" />
+    <Project Path="src/LiteVerify.SourceGen/LiteVerify.SourceGen.csproj" />
+    <Project Path="src/LiteVerify.TestingPlatform/LiteVerify.TestingPlatform.csproj" />
+    <Project Path="src/LiteVerify.Extensions.Microsoft.DependencyInjection/LiteVerify.Extensions.Microsoft.DependencyInjection.csproj" />
+    <Project Path="src/LiteVerify.Fixtures.PostgreSql/LiteVerify.Fixtures.PostgreSql.csproj" />
+    <Project Path="src/LiteVerify.Fixtures.Sqlite/LiteVerify.Fixtures.Sqlite.csproj" />
+    <Project Path="src/LiteVerify.Theorems.Z3/LiteVerify.Theorems.Z3.csproj" />
+    <Project Path="src/LiteVerify.Harnesses.LiteBus/LiteVerify.Harnesses.LiteBus.csproj" />
+  </Folder>
+  <Folder Name="/smoke/">
+    <Project Path="smoke/LiteVerify.Smoke/LiteVerify.Smoke.csproj" />
+    <Project Path="smoke/LiteVerify.Smoke.LiteBus/LiteVerify.Smoke.LiteBus.csproj" />
+    <Project Path="smoke/LiteVerify.Smoke.PostgreSql/LiteVerify.Smoke.PostgreSql.csproj" />
+    <Project Path="smoke/LiteVerify.Smoke.Sqlite/LiteVerify.Smoke.Sqlite.csproj" />
+    <Project Path="smoke/LiteVerify.Bench.HeavyPostgres/LiteVerify.Bench.HeavyPostgres.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LiteVerify.Analyzers.Verify/LiteVerify.Analyzers.Verify.csproj" />
+  </Folder>
+</Solution>

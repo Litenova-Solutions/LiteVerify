@@ -1,0 +1,52 @@
+<Project>
+  <PropertyGroup>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <AnalysisMode>Recommended</AnalysisMode>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <TargetFramework>net11.0</TargetFramework>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <LangVersion>latest</LangVersion>
+    <Product>LiteVerify</Product>
+    <Authors>LiteNova Solutions</Authors>
+    <Company>LiteNova Solutions</Company>
+    <Copyright>Copyright (c) 2026 LiteNova Solutions</Copyright>
+    <PackageProjectUrl>https://github.com/Litenova-Solutions/LiteVerify</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Litenova-Solutions/LiteVerify</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReleaseNotes Condition="'$(Version)' != ''">https://github.com/Litenova-Solutions/LiteVerify/releases/tag/v$(Version)</PackageReleaseNotes>
+    <PackageReleaseNotes Condition="'$(Version)' == ''">https://github.com/Litenova-Solutions/LiteVerify/blob/main/CHANGELOG.md</PackageReleaseNotes>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Deterministic>true</Deterministic>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>$(MSBuildThisFileDirectory)..\LiteVerify.snk</AssemblyOriginatorKeyFile>
+    <!-- SA1623 is intentionally suppressed so property summaries use direct domain prose instead of "Gets or sets..." boilerplate. -->
+    <NoWarn>$(NoWarn);SA1200;SA1633;SA1101;SA1309;SA1413;SA1516;SA1201;SA1202;SA1204;SA1503;SA1118;SA1512;SA1515;SA1623;SA1649</NoWarn>
+    <IsAotCompatible>true</IsAotCompatible>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\assets\logo\png\icon-128.png" Pack="true" PackagePath="icon.png" Visible="false" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)..\stylecop.json" Link="stylecop.json" />
+    <PackageReference Include="StyleCop.Analyzers">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>
