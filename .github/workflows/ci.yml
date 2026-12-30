@@ -254,9 +254,9 @@ jobs:
           EOF
           cat > "${WORK_DIR}/Program.cs" <<'EOF'
           using LiteVerify.Abstractions.Assertions;
+          using LiteVerify.Abstractions.Determinism;
           using LiteVerify.Extensions.Microsoft.DependencyInjection;
           using LiteVerify.Fixtures.Workspace.Directories;
-          using LiteVerify.Simulation;
           using LiteVerify.Snapshots;
           using Microsoft.Extensions.DependencyInjection;
 
