@@ -70,4 +70,4 @@ Expect.That(outcomes.Count(ok => ok)).IsEqualTo(1);
 
 ## Compile-Time Determinism Guard (`LV1001`)
 
-`LiteVerify.SourceGen` enforces determinism inside every `[Simulation]` method at compile time via diagnostic `LV1001`, rejecting direct calls to `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `Task.Delay`, `Thread.Sleep`, `Random.Shared`, `Guid.NewGuid`, and `Guid.CreateVersion7`. See [Compile-Time Analyzers](analyzers.md#lv1001).
+`LiteVerify.SourceGen` enforces determinism inside every `[Simulation]` method (including lambdas, local functions, and `using static` imports) at compile time via diagnostic `LV1001`, rejecting `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `DateTimeOffset.Today`, `Task.Delay`, `Thread.Sleep`, `Random.Shared`, `new Random(...)`, `RandomNumberGenerator.*`, `Stopwatch.GetTimestamp`, `Stopwatch.StartNew`, `Environment.TickCount`, `Environment.TickCount64`, `TimeProvider.System`, `Guid.NewGuid`, and `Guid.CreateVersion7`. See [Compile-Time Analyzers](analyzers.md#lv1001).

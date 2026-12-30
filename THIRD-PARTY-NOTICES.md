@@ -22,7 +22,7 @@ LiteVerify is licensed under the [MIT License](LICENSE). Published LiteVerify pa
 | `Confluent.Kafka` | `LiteVerify.Fixtures.Kafka` | Apache-2.0 | [confluentinc/confluent-kafka-dotnet](https://github.com/confluentinc/confluent-kafka-dotnet) |
 | `Testcontainers.Kafka` | `LiteVerify.Fixtures.Kafka` | MIT | [testcontainers/testcontainers-dotnet](https://github.com/testcontainers/testcontainers-dotnet) |
 | `Testcontainers.Redpanda` | `LiteVerify.Fixtures.Kafka` | MIT | [testcontainers/testcontainers-dotnet](https://github.com/testcontainers/testcontainers-dotnet) |
-| `LiteBus.*` (`Commands`, `Events`, `Queries`, `Messaging`, `Outbox`, `Recurring`) | `LiteVerify.Harnesses.LiteBus` | MIT | [litenova/LiteBus](https://github.com/litenova/LiteBus) |
+| `LiteBus.Commands.Abstractions`, `LiteBus.Commands.Recurring`, `LiteBus.Events.Abstractions`, `LiteBus.Messaging.Abstractions`, `LiteBus.Outbox.Abstractions`, `LiteBus.Queries.Abstractions` | `LiteVerify.Harnesses.LiteBus` | MIT | [litenova/LiteBus](https://github.com/litenova/LiteBus) |
 
 ## Notable Transitive NuGet Dependencies
 

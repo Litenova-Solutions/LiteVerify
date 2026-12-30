@@ -28,6 +28,7 @@ return await LiteVerifyApplication.RunAsync(args, builder =>
 Bind a test to `RabbitMqFixture` and receive an isolated `RabbitMqLease`:
 
 ```csharp
+using LiteVerify.Abstractions.Assertions;
 using LiteVerify.Abstractions.Attributes;
 using LiteVerify.Abstractions.Fixtures;
 using LiteVerify.Fixtures.RabbitMq.Host;
@@ -41,6 +42,7 @@ public sealed class MessagingVerification
     {
         // Use lease.State.ConnectionString, lease.State.ConnectionUri, and lease.State.Prefix.
         await Task.CompletedTask;
+        Expect.That(lease.State.Prefix).IsNotNullOrWhiteSpace();
     }
 }
 ```

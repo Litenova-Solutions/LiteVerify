@@ -33,7 +33,8 @@ await RoslynVerifier.VerifyAnalyzerAsync(
 - `RoslynVerifier`: Runs diagnostic analyzers and incremental source generators (`GetAnalyzerDiagnosticsAsync`, `VerifyAnalyzerAsync`, `VerifyGeneratorIncremental`, and generator verification helpers).
 - `ExpectedDiagnostic`: Specifies expected diagnostic ID, severity, message, or location assertions.
 - `GeneratorRunSummary`: Captures generated source outputs and diagnostics from an incremental generator run.
-- `RoslynSourceFile`, `RoslynVerificationOptions`, `InMemoryAnalyzerConfigOptionsProvider`: Multi-file and `.editorconfig` compilation inputs.
+- `IncrementalGeneratorCachingSummary`: Captures step-level caching comparisons from incremental generator runs.
+- `RoslynSourceFile` and `RoslynVerificationOptions`: Multi-file and `.editorconfig` compilation inputs.
 
 ## Compatibility
 

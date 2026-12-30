@@ -10,20 +10,24 @@
 | `LV1002` | `LiteVerify.Integrity` | Error | Rejects verification methods that perform no assertion, `[AssertionMethod]` helper call, state-machine run, outbox check, or theorem proof. |
 | `LV1003` | `LiteVerify.Integrity` | Error | Rejects proof assemblies that opt into `LiteVerifyRequireProductionReference` without referencing a production assembly. |
 | `LV1004` | `LiteVerify.Integrity` | Error | Rejects compile-time tautological `Expect.That(...)` assertions that can never fail. |
-| `LV1005` | `LiteVerify.Integrity` | Error | Rejects verification methods returning `Task<T>` or `ValueTask<T>`. |
-| `LV1006` | `LiteVerify.Discovery` | Warning | Warns on non-public or open-generic verification methods and types that cannot be discovered. |
+| `LV1005` | `LiteVerify.Integrity` | Error | Enforces a strict allowlist of non-async `void`, `Task`, or `ValueTask` return types on verification methods. |
+| `LV1006` | `LiteVerify.Discovery` | Warning | Warns on inaccessible, `file`-local, or open-generic verification methods and types that cannot be discovered. |
 | `LV1007` | `LiteVerify.Discovery` | Error | Rejects `FixtureLease<TState>` parameters with no matching `[UseFixture<TFixture>]` attribute providing `TState`. |
 
 ## LV1001
 
 **Title:** Non-deterministic API used inside `[Simulation]`
 
-Triggered when a method decorated with `[Simulation]` directly accesses any of the following non-deterministic members:
+Triggered when a method decorated with `[Simulation]` accesses any of the following non-deterministic APIs (including inside lambdas, local functions, and `using static` imports):
 
 - `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`
-- `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`
+- `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `DateTimeOffset.Today`
 - `Task.Delay`, `Thread.Sleep`
-- `Random.Shared`
+- `Random.Shared`, `new Random(...)`
+- `RandomNumberGenerator.*`
+- `Stopwatch.GetTimestamp`, `Stopwatch.StartNew`
+- `Environment.TickCount`, `Environment.TickCount64`
+- `TimeProvider.System`
 - `Guid.NewGuid`, `Guid.CreateVersion7`
 
 **How to fix:** Replace wall-clock reads, sleeps, and unseeded randomness with `SimulationContext.Clock`, `SimulationContext.Scheduler`, and `SimulationContext.Random`.
@@ -36,13 +40,14 @@ Triggered when a method decorated with `[Test]`, `[Case]`, `[Property]`, `[Simul
 
 Recognized proof primitives:
 
-- Any terminal method on `Expect`, `Expectation<TValue>`, or `AssertionGroup`
-- Any method decorated with `[AssertionMethod]` (`LiteVerify.Abstractions.Assertions`)
+- Any terminal method on `Expect`, `Expectation<TValue>`, or `AssertionGroup` (excluding `Expect.That`, `Expect.Sequence`, and `Expect.CollectAsync`)
+- Any method decorated with `[AssertionMethod]` (`LiteVerify.Abstractions.Assertions`), including the stepping and assertion methods on `OutboxDriver` (`LiteVerify.Harnesses.LiteBus`)
 - `SmtSolver.Prove` or `SmtSolver.Check` (`LiteVerify.Theorems.Z3`)
 - `StateMachine<TState>.RunAsync` (`LiteVerify`)
-- `OutboxDriver.AssertNoDeadLettersAsync`, `RequeueDeadLetterAsync`, `DeliverOneHopAsync`, or `DrainToSettledAsync` (`LiteVerify.Harnesses.LiteBus`)
 
-**How to fix:** Add an explicit `Expect.That(...)` assertion, `[AssertionMethod]` helper call, `StateMachine<TState>.RunAsync(...)` call, `OutboxDriver` check, or `SmtSolver.Prove(...)` / `Check(...)` call. Annotate custom assertion helpers with `[AssertionMethod]` so `LV1002` recognizes them without hardcoding library-specific method names.
+`LV1002` skips uninvoked lambdas and local functions so only assertions executed along the verification method body satisfy the rule.
+
+**How to fix:** Add an explicit `Expect.That(...)` terminal assertion, `[AssertionMethod]` helper call, `StateMachine<TState>.RunAsync(...)` call, or `SmtSolver.Prove(...)` / `Check(...)` call. Annotate custom assertion helpers with `[AssertionMethod]` so `LV1002` recognizes them without hardcoding library-specific method names.
 
 ## LV1003
 
@@ -71,17 +76,17 @@ Triggered when an `Expect.That(...)` check can never fail regardless of producti
 
 **Title:** Verification method has unsupported return type
 
-Triggered when a method decorated with `[Test]`, `[Case]`, `[Property]`, `[Simulation]`, or `[Theorem]` returns `Task<T>` or `ValueTask<T>`.
+Triggered when a method decorated with `[Test]`, `[Case]`, `[Property]`, `[Simulation]`, or `[Theorem]` uses any return type outside the strict allowlist of non-async `void`, `Task`, or `ValueTask`. This rejects `async void` and all other return types (including `Task<T>`, `ValueTask<T>`, `int`, and custom awaitables).
 
-**How to fix:** Change the method return type to `void`, `Task`, or `ValueTask`.
+**How to fix:** Change the method return type to non-async `void`, `Task`, or `ValueTask`.
 
 ## LV1006
 
 **Title:** Verification method cannot be discovered
 
-Default severity is Warning. Triggered when a verification attribute is applied to a non-public method, a generic method, or a method inside an open-generic or non-public type that `LiteVerify.SourceGen` cannot emit into a zero-reflection manifest.
+Default severity is Warning. Triggered when a verification attribute is applied to a non-public method, a generic method, or a method inside an open-generic, `file`-local, or inaccessible containing type that `LiteVerify.SourceGen` cannot emit into a zero-reflection manifest. Containing types may be `public`, `internal`, or `protected internal`.
 
-**How to fix:** Make the verification method and its containing type `public` and non-generic (or bind open-generic contract suites with `[ContractSuite<TContract>]`).
+**How to fix:** Make the verification method `public` and non-generic, and place it inside a non-generic `public`, `internal`, or `protected internal` containing type (or bind open-generic contract suites with `[ContractSuite<TContract>]`).
 
 ## LV1007
 

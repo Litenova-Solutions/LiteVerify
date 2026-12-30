@@ -31,11 +31,11 @@ using LiteVerify.Simulation;
 
 public sealed class CounterSimulation
 {
-    [Simulation(Steps = 100)]
+    [Simulation(MaxSteps = 100)]
     public Task Counter_NeverNegative(SimulationContext context)
     {
         var machine = new StateMachine<int>(
-            initialState: 0,
+            createInitialState: () => 0,
             actions: [/* StateAction<int> definitions */],
             invariants: [/* StateInvariant<int> checks */]);
 
@@ -47,10 +47,10 @@ public sealed class CounterSimulation
 ## Key APIs
 
 - Hosting and runner: `LiteVerifyBuilder`, `VerificationRunner`, `RunOptions`, `VerificationReportWriter`.
-- Deterministic simulation: `DeterministicClock`, `DeterministicScheduler`, `FaultProfileSampler`, `SimulationTrace`.
-- Stateful model testing: `StateMachine<TState>`, `StateAction<TState>`, `StateInvariant<TState>`.
-- Randomness and fault injection: `PcgRandom`, `ShrinkableRandom`, `FaultInjectingDuplexStream`, `StreamFaultOptions`.
+- Deterministic simulation and stateful model testing: `DeterministicClock`, `StateMachine<TState>`, `StateAction<TState>`, `StateInvariant<TState>`.
+- Diagnostics and streams: `ScopedActivityCapture`, `ScopedMetricCapture`, `FaultInjectingDuplexStream`, `StreamFaultOptions`.
 - Process scoping: `EnvScope`.
+- Shared contracts (from `LiteVerify.Abstractions`): `IDeterministicScheduler`, `FaultProfile`, `ITraceSink`, and `IRandomGenerator`.
 
 ## Compatibility
 

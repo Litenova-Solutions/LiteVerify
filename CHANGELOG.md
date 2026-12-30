@@ -8,12 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 Expands LiteVerify to 17 packages with richer zero-reflection assertions, contract-suite composition, deterministic diagnostics, `Microsoft.Testing.Platform` extensibility, unified container/database/broker hosts with single-seed template cloning, Roslyn incremental caching checks, Z3 timeout/interrupt support, and three new analyzers (`LV1005`-`LV1007`).
 
-If you are upgrading from `v0.1.0`, review the breaking changes below before building: users of `LiteVerify.Fixtures.PostgreSql`, `FixtureRegistry`, `DeterministicClock`, `Expectation<TValue>.Contains`, and `ScopedMetricCapture.EnterScope` need targeted source updates.
+If you are upgrading from `v0.1.0`, review the breaking changes below before building: users of `LiteVerify.Fixtures.PostgreSql`, `DeterministicClock`, `Expectation<TValue>.Contains`, and `ScopedMetricCapture.EnterScope` need targeted source updates.
 
 ### Breaking Changes
 
 - **PostgreSQL Host Unification (`LiteVerify.Fixtures.PostgreSql`):** `PostgresServer` is renamed to `PostgresHost` and derives from `SharedContainerHost<PostgreSqlContainer>`. `PostgresHostMode` is retired in favor of `ContainerHostMode` from `LiteVerify.Fixtures.Containers`. `ExternalUrlEnvironmentVariable` is replaced by `DefaultExternalEndpointEnvironmentVariable` (with `PostgresHostOptions.ExternalEndpointEnvironmentVariable`). `PostgresLeaseContext.MaintenanceConnectionString` is now non-nullable (`string`), and `PostgresHostOptions.StartupTimeout` configures container startup wait time. Update custom `PostgresTemplate<TState>` constructors and registrations from `PostgresServer` to `PostgresHost`.
-- **`FixtureRegistry` Constructor (`LiteVerify`):** The factory delegate passed to `FixtureRegistry` now accepts `Func<IFixtureRegistry, IAsyncDisposable>` (instead of a parameterless factory) to support re-entrant composite fixture initialization and cycle detection. Update direct callers constructing `FixtureRegistry` manually.
 - **`DeterministicClock` Constructor (`LiteVerify`):** Added an optional `TimeZoneInfo? localTimeZone = null` parameter. Source callers omitting the parameter compile unchanged; update reflection/binary consumers or delegate signatures compiled against `v0.1.0`.
 - **String Containment Assertion (`LiteVerify.Abstractions`):** `Expectation<TValue>.Contains(string, ...)` moved to `StringExpectations.Contains<TString>(...)`. Existing `Expect.That(str).Contains(...)` calls keep working when `LiteVerify.Abstractions.Assertions` is imported, while callers binding directly to `Expectation<TValue>` must update.
 - **`ScopedMetricCapture.EnterScope` (`LiteVerify`):** Changed from a `static` method to an instance method for per-capture scope isolation. Update `ScopedMetricCapture.EnterScope(...)` calls to `capture.EnterScope(...)`.
@@ -35,7 +34,7 @@ If you are upgrading from `v0.1.0`, review the breaking changes below before bui
 
 ### Changed
 
-- **Lock-Free Fixture Lookups (`LiteVerify`):** `FixtureRegistry` now serves initialized fixture cache hits without taking a lock, initializes independent fixtures in parallel, and supports re-entrant composite fixtures with cycle detection.
+- **Lock-Free Fixture Lookups (`LiteVerify`):** `FixtureRegistry` now serves initialized fixture cache hits without taking a lock, initializes independent fixtures in parallel, and supports re-entrant composite fixtures with cycle detection. `FixtureRegistry` is internal (its constructor delegate now accepts `Func<IFixtureRegistry, IAsyncDisposable>`); the public `LiteVerifyBuilder.RegisterFixture<TFixture, TState>` keeps its existing `Func<TFixture>` overload alongside the new `Func<IFixtureRegistry, TFixture>` overload for composite fixtures.
 - **SQLite Default Cache Mode (`LiteVerify.Fixtures.Sqlite`):** `SqliteTemplateOptions.CacheMode` now defaults to `SqliteCacheMode.Private`.
 - **PostgreSQL Availability Probe (`LiteVerify.Fixtures.PostgreSql`):** `PostgresHost` and `PostgresTemplate<TState>` now share `DockerAvailabilityProbe` from `LiteVerify.Fixtures.Containers` for fast `IFixtureAvailability` probing.
 - **LiteBus Harness (`LiteVerify.Harnesses.LiteBus`):** Annotated harness assertion helpers with `[AssertionMethod]` and added single-type-parameter `SendAsync` and `QueryAsync` overloads.

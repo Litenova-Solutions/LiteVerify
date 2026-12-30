@@ -241,7 +241,7 @@ Browse the complete documentation index in **[docs/README.md](docs/README.md)**:
 | Start and Concepts | [Vision and Design Philosophy](docs/vision.md) | Why LiteVerify separates protocol verification from boundary fidelity |
 | Architecture | [How LiteVerify Works](docs/internals.md) | Internals of Roslyn codegen, shrinking, DB template pools, `libz3` P/Invoke, and MTP |
 | Architecture | [Architecture and Canonical Vocabulary](docs/architecture.md) | Package graph, dependency boundaries, canonical types, and extensibility seams |
-| Capabilities | [Determinism and Simulation](docs/determinism.md) | `Seed`, `SimulatedClock`, `DeterministicScheduler`, `FaultProfile`, `StateMachine<TState>`, `Verify.RaceAsync` |
+| Capabilities | [Determinism and Simulation](docs/determinism.md) | `Seed`, `SimulatedClock`, `IDeterministicScheduler`, `FaultProfile`, `StateMachine<TState>`, `Verify.RaceAsync` |
 | Capabilities | [Database Isolation](docs/database-isolation.md) | Pre-baked PostgreSQL 18 (`FILE_COPY`, warm pools) and SQLite (quiesced WAL, `/dev/shm`) fixtures |
 | Capabilities | [Formal Verification](docs/formal-verification.md) | Installing `libz3` per OS and proving theorems with `SmtSolver` and `ProofOutcome` |
 | Capabilities | [LiteBus Verification Harness](docs/litebus.md) | `LiteBusVerificationHost`, `OutboxDriver`, `RecurringJobDriver`, and `UseLiteVerifyClock` |

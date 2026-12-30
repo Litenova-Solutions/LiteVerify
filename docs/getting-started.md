@@ -1,6 +1,6 @@
 # Getting Started
 
-LiteVerify runs compiled verification suites on `Microsoft.Testing.Platform` with zero runtime reflection and full NativeAOT support. This guide walks through creating a .NET 11 verification project that exercises `[Test]`, `[Case]`, `[Property]`, `[Simulation]`, and `[Theorem]`.
+LiteVerify runs compiled verification suites on `Microsoft.Testing.Platform` with zero runtime reflection. The core runtime, TestingPlatform, DI, SQLite, Workspace, Snapshots, and Z3 packages are NativeAOT-verified; container, relational Docker database, broker, Roslyn, and LiteBus adapter packages target JIT hosts. This guide walks through creating a .NET 11 verification project that exercises `[Test]`, `[Case]`, `[Property]`, `[Simulation]`, and `[Theorem]`.
 
 ## Prerequisites
 
@@ -168,7 +168,7 @@ public sealed class PricingVerification
 
 ## Run and Publish
 
-Run the suite through `dotnet test`, direct execution, or NativeAOT:
+Run the suite through `dotnet test`, direct execution, or NativeAOT (when using only the NativeAOT-verified core, TestingPlatform, DI, SQLite, Workspace, Snapshots, and Z3 packages):
 
 ```bash
 dotnet test -c Release

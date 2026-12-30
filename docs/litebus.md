@@ -49,15 +49,16 @@ Every call to `host.SendAsync`, `host.QueryAsync`, and `host.PublishAsync` creat
 `host.Outbox` exposes explicit, deterministic outbox stepping:
 
 - `GetCountsAsync()`: Reads `Pending`, `Publishing`, `Published`, `Failed`, and `DeadLettered` envelope counts without mutating storage.
-- `ReadEnvelopesAsync(status, contractName, tenantId)`: Queries stored `OutboxEnvelope` entries.
+- `ReadEnvelopesAsync(status, contractName, tenantId)`: Queries stored `OutboxEnvelope` entries, paginating automatically across all pages beyond 200 rows.
 - `DeliverOneHopAsync()`: Executes one synchronous outbox processor pass.
-- `DrainToSettledAsync(maxPasses, retryAdvance)`: Loops delivery passes, advancing `SimulatedClock` by `retryAdvance` between retry passes until no deliverable envelopes remain.
+- `DrainToSettledAsync(maxPasses = 50, allowDeadLetters = false, cancellationToken = default)`: Loops synchronous delivery passes without advancing time until no deliverable envelopes remain.
+- `AdvanceAndExhaustRetriesAsync(stepAdvance, maxSteps = 20, cancellationToken = default)`: Advances `SimulatedClock` by `stepAdvance` between retry passes until retries settle or `maxSteps` is reached.
 - `RedeliverAsync(envelopeId)`: Re-dispatches a real captured envelope to prove consumer idempotency.
-- `RequeueDeadLetterAsync(envelopeId)` and `AssertNoDeadLettersAsync()`: Requeues dead-lettered envelopes or fails immediately when unexpected dead letters exist.
+- `RequeueDeadLetterAsync(envelopeId)` and `AssertNoDeadLettersAsync()`: Requeues dead-lettered envelopes or fails immediately when unexpected dead letters exist (paginating across all pages beyond 200 rows).
 
 ### Virtual-Clock Recurring Commands (`RecurringJobDriver`)
 
 `host.Recurring` drives registered `LiteBus.Commands.Recurring` jobs without live timers:
 
 - `AdvanceAndRunDueAsync(delta, drainOutbox)`: Advances `SimulatedClock` by `delta`, evaluates every due recurring schedule, and optionally drains staged outbox envelopes.
-- `RunDueAsync(drainOutbox)`: Evaluates schedules due at the current virtual instant without advancing the clock.
+- `RunDueOnceAsync(drainOutbox = true, cancellationToken = default)`: Evaluates schedules due at the current virtual instant without advancing the clock.

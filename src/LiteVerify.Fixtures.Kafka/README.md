@@ -28,6 +28,7 @@ return await LiteVerifyApplication.RunAsync(args, builder =>
 Bind a test to `KafkaFixture` and receive an isolated `KafkaLease`:
 
 ```csharp
+using LiteVerify.Abstractions.Assertions;
 using LiteVerify.Abstractions.Attributes;
 using LiteVerify.Abstractions.Fixtures;
 using LiteVerify.Fixtures.Kafka.Host;
@@ -41,6 +42,7 @@ public sealed class StreamVerification
     {
         // Use lease.State.BootstrapServers, lease.State.TopicName, and lease.State.ConsumerGroupId.
         await Task.CompletedTask;
+        Expect.That(lease.State.TopicName).IsNotNullOrWhiteSpace();
     }
 }
 ```

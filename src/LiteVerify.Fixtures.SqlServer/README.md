@@ -41,7 +41,7 @@ Inject `FixtureLease<SqlServerLeaseContext>` (or your `TState`) into tests decor
 
 - `LiteVerifySqlServerExtensions.UseSqlServer`: Wires a shared `SqlServerHost` and registers `SqlServerDatabaseFixture` or custom templates.
 - `SqlServerHost`: Manages the session-shared SQL Server 2022 host (`LITEVERIFY_SQLSERVER_URL` or managed container), inheriting from `SharedContainerHost<MsSqlContainer>`.
-- `SqlServerHostOptions`: Configures external connection strings (`DefaultExternalEndpointEnvironmentVariable`), container image, `StartupTimeout`, and `ContainerHostMode`.
+- `SqlServerHostOptions`: Configures `ExternalEndpointEnvironmentVariable` (defaulting to `SqlServerHost.DefaultExternalEndpointEnvironmentVariable`), `Mode` (`ContainerHostMode`), container image, and `StartupTimeout`.
 - `SqlServerTemplate<TState>`: Abstract base for single-seed backup/restore cloning, `SavepointDatabasePool` pools, `BackgroundDatabaseDropper` cleanup, isolated per-lease databases, and read-only leases.
 - `SqlServerDatabaseFixture`: Ready-to-use fixture leasing empty isolated databases.
 

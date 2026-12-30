@@ -41,7 +41,7 @@ Inject `FixtureLease<MySqlLeaseContext>` (or your `TState`) into tests decorated
 
 - `LiteVerifyMySqlExtensions.UseMySql`: Wires a shared `MySqlHost` and registers `MySqlDatabaseFixture` or custom templates.
 - `MySqlHost`: Manages the session-shared MySQL 8.4 host (`LITEVERIFY_MYSQL_URL` or managed container), inheriting from `SharedContainerHost<MySqlContainer>`.
-- `MySqlHostOptions`: Configures external connection strings (`DefaultExternalEndpointEnvironmentVariable`), container image, `StartupTimeout`, and `ContainerHostMode`.
+- `MySqlHostOptions`: Configures `ExternalEndpointEnvironmentVariable` (defaulting to `MySqlHost.DefaultExternalEndpointEnvironmentVariable`), `Mode` (`ContainerHostMode`), container image, and `StartupTimeout`.
 - `MySqlTemplate<TState>`: Abstract base for single-seed DDL/row cloning, `SavepointDatabasePool` pools, `BackgroundDatabaseDropper` cleanup, isolated per-lease databases, and read-only leases.
 - `MySqlDatabaseFixture`: Ready-to-use fixture leasing empty isolated databases.
 

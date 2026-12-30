@@ -41,7 +41,7 @@ Inject `FixtureLease<PostgresLeaseContext>` (or your `TState`) into tests decora
 
 - `LiteVerifyPostgresExtensions.UsePostgreSql`: Wires a shared `PostgresHost` and registers `PostgresDatabaseFixture` or custom templates.
 - `PostgresHost`: Manages the session-shared PostgreSQL 18 host (`LITEVERIFY_POSTGRES_URL` or managed `tmpfs` container), inheriting from `SharedContainerHost<PostgreSqlContainer>`.
-- `PostgresHostOptions`: Configures external endpoints (`DefaultExternalEndpointEnvironmentVariable`), container image, `StartupTimeout`, and `ContainerHostMode`.
+- `PostgresHostOptions`: Configures `ExternalEndpointEnvironmentVariable` (defaulting to `PostgresHost.DefaultExternalEndpointEnvironmentVariable`), `Mode` (`ContainerHostMode`), container image, and `StartupTimeout`.
 - `PostgresTemplate<TState>`: Abstract base for schema-hash cached `FILE_COPY` templates, `SavepointDatabasePool` pools, `BackgroundDatabaseDropper` cleanup, isolated clones, and shared `ReadOnly` leases.
 - `PostgresDatabaseFixture`: Ready-to-use fixture leasing empty isolated databases.
 
