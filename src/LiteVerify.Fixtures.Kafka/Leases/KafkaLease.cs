@@ -132,12 +132,18 @@ public sealed class KafkaLease
     /// <param name="replicationFactor">Replication factor for the topic.</param>
     /// <param name="cancellationToken">Cancels waiting for topic creation.</param>
     /// <returns>The created or existing topic name.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="numPartitions" /> or <paramref name="replicationFactor" /> is less than or equal to zero.
+    /// </exception>
     public async Task<string> CreateTopicAsync(
         string? topicName = null,
         int numPartitions = 1,
         short replicationFactor = 1,
         CancellationToken cancellationToken = default)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(numPartitions, 0);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(replicationFactor, (short)0);
+
         var resolvedTopic = string.IsNullOrWhiteSpace(topicName) ? TopicName : topicName;
         using var admin = new AdminClientBuilder(new AdminClientConfig
         {

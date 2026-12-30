@@ -291,29 +291,50 @@ internal sealed class MtpTestFramework : ITestFramework, IDataProducer
     }
 
     /// <summary>
-    ///     Performs simple zero-regex case-insensitive substring or <c>*</c> wildcard matching.
+    ///     Performs zero-allocation, zero-regex case-insensitive substring or <c>*</c> wildcard matching.
     /// </summary>
     /// <param name="text">The haystack text.</param>
     /// <param name="pattern">The pattern (substring when no wildcard is present).</param>
     /// <returns><see langword="true" /> when matched.</returns>
     private static bool MatchesWildcard(string text, string pattern)
     {
-        if (!pattern.Contains('*', StringComparison.Ordinal))
+        var textSpan = text.AsSpan();
+        var patternSpan = pattern.AsSpan();
+
+        if (!patternSpan.Contains('*'))
         {
-            return text.Contains(pattern, StringComparison.OrdinalIgnoreCase);
+            return textSpan.Contains(patternSpan, StringComparison.OrdinalIgnoreCase);
         }
 
-        var segments = pattern.Split('*', StringSplitOptions.RemoveEmptyEntries);
-        var position = 0;
-        foreach (var segment in segments)
+        var textIndex = 0;
+        var patternIndex = 0;
+
+        while (patternIndex < patternSpan.Length)
         {
-            var found = text.IndexOf(segment, position, StringComparison.OrdinalIgnoreCase);
+            while (patternIndex < patternSpan.Length && patternSpan[patternIndex] == '*')
+            {
+                patternIndex++;
+            }
+
+            if (patternIndex >= patternSpan.Length)
+            {
+                return true;
+            }
+
+            var segmentStart = patternIndex;
+            while (patternIndex < patternSpan.Length && patternSpan[patternIndex] != '*')
+            {
+                patternIndex++;
+            }
+
+            var segment = patternSpan[segmentStart..patternIndex];
+            var found = textSpan[textIndex..].IndexOf(segment, StringComparison.OrdinalIgnoreCase);
             if (found < 0)
             {
                 return false;
             }
 
-            position = found + segment.Length;
+            textIndex += found + segment.Length;
         }
 
         return true;
@@ -347,7 +368,9 @@ internal sealed class MtpTestFramework : ITestFramework, IDataProducer
             foreach (var d in descriptors)
             {
                 var asm = string.IsNullOrEmpty(d.AssemblyName) ? d.AssemblyFullName : d.AssemblyName;
-                var path = $"/{asm}/{d.Namespace}/{d.TypeName}/{d.MethodName}";
+                var path = string.IsNullOrEmpty(d.Namespace)
+                    ? $"/{asm}/{d.TypeName}/{d.MethodName}"
+                    : $"/{asm}/{d.Namespace}/{d.TypeName}/{d.MethodName}";
                 var bag = new PropertyBag();
                 foreach (var tag in d.Tags)
                 {

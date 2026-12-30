@@ -31,7 +31,7 @@ Or register a custom pre-baked `PostgresTemplate<TState>` subclass:
 builder.UsePostgreSql(options: null, registration =>
 {
     registration.RegisterTemplate<MySchemaTemplate, MyLeaseState>(
-        server => new MySchemaTemplate(server));
+        host => new MySchemaTemplate(host));
 });
 ```
 
@@ -39,10 +39,10 @@ Inject `FixtureLease<PostgresLeaseContext>` (or your `TState`) into tests decora
 
 ## Key APIs
 
-- `LiteVerifyPostgresExtensions.UsePostgreSql`: Wires a shared `PostgresServer` and registers `PostgresDatabaseFixture` or custom templates.
-- `PostgresServer`: Manages the session-shared PostgreSQL 18 host (`LITEVERIFY_POSTGRES_URL` or managed `tmpfs` container).
-- `PostgresHostOptions` and `PostgresHostMode`: Configure external endpoints, container image, and provisioning mode.
-- `PostgresTemplate<TState>`: Abstract base for schema-hash cached `FILE_COPY` templates, savepoint pools, and isolated clones.
+- `LiteVerifyPostgresExtensions.UsePostgreSql`: Wires a shared `PostgresHost` and registers `PostgresDatabaseFixture` or custom templates.
+- `PostgresHost`: Manages the session-shared PostgreSQL 18 host (`LITEVERIFY_POSTGRES_URL` or managed `tmpfs` container), inheriting from `SharedContainerHost<PostgreSqlContainer>`.
+- `PostgresHostOptions`: Configures external endpoints (`DefaultExternalEndpointEnvironmentVariable`), container image, `StartupTimeout`, and `ContainerHostMode`.
+- `PostgresTemplate<TState>`: Abstract base for schema-hash cached `FILE_COPY` templates, `SavepointDatabasePool` pools, `BackgroundDatabaseDropper` cleanup, isolated clones, and shared `ReadOnly` leases.
 - `PostgresDatabaseFixture`: Ready-to-use fixture leasing empty isolated databases.
 
 ## Compatibility

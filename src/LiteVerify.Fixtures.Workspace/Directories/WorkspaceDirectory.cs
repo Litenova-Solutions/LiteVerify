@@ -78,7 +78,10 @@ public sealed class WorkspaceDirectory : IAsyncDisposable, IDisposable
     ///     Combines <see cref="RootPath" /> with one or more relative path segments.
     /// </summary>
     /// <param name="segments">The relative path segments to append to <see cref="RootPath" />.</param>
-    /// <returns>The combined path.</returns>
+    /// <returns>The normalized absolute path inside <see cref="RootPath" />.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when any segment is rooted or the combined path resolves outside <see cref="RootPath" />.
+    /// </exception>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="segments" /> or any element inside it is <see langword="null" />.
     /// </exception>
@@ -86,13 +89,24 @@ public sealed class WorkspaceDirectory : IAsyncDisposable, IDisposable
     {
         ArgumentNullException.ThrowIfNull(segments);
 
-        var current = RootPath;
-        foreach (var segment in segments)
+        if (segments.Length == 0)
         {
-            current = Path.Combine(current, segment);
+            return RootPath;
         }
 
-        return current;
+        var relativePath = string.Empty;
+        foreach (var segment in segments)
+        {
+            ArgumentNullException.ThrowIfNull(segment);
+            if (Path.IsPathRooted(segment))
+            {
+                throw new ArgumentException($"Path segment '{segment}' must be relative to the workspace root.", nameof(segments));
+            }
+
+            relativePath = relativePath.Length == 0 ? segment : Path.Combine(relativePath, segment);
+        }
+
+        return relativePath.Length == 0 ? RootPath : ResolveContainedPath(RootPath, relativePath);
     }
 
     /// <summary>
@@ -119,7 +133,7 @@ public sealed class WorkspaceDirectory : IAsyncDisposable, IDisposable
     /// <param name="bytes">The binary content to write.</param>
     /// <returns>The full path of the written file.</returns>
     /// <exception cref="ArgumentException">
-    ///     Thrown when <paramref name="relativePath" /> is empty or consists only of whitespace.
+    ///     Thrown when <paramref name="relativePath" /> is empty, consists only of whitespace, is rooted, or resolves outside <see cref="RootPath" />.
     /// </exception>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="relativePath" /> or <paramref name="bytes" /> is <see langword="null" />.
@@ -129,7 +143,7 @@ public sealed class WorkspaceDirectory : IAsyncDisposable, IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
         ArgumentNullException.ThrowIfNull(bytes);
 
-        var fullPath = Path.Combine(RootPath, relativePath);
+        var fullPath = ResolveContainedPath(RootPath, relativePath);
         EnsureParentDirectory(fullPath);
         File.WriteAllBytes(fullPath, bytes);
         return fullPath;
@@ -192,7 +206,7 @@ public sealed class WorkspaceDirectory : IAsyncDisposable, IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
         ArgumentNullException.ThrowIfNull(content);
 
-        var fullPath = Path.Combine(rootPath, relativePath);
+        var fullPath = ResolveContainedPath(rootPath, relativePath);
         EnsureParentDirectory(fullPath);
         File.WriteAllText(fullPath, content, Utf8NoBom);
         return fullPath;
@@ -209,7 +223,7 @@ public sealed class WorkspaceDirectory : IAsyncDisposable, IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
 
-        var fullPath = Path.Combine(rootPath, relativePath);
+        var fullPath = ResolveContainedPath(rootPath, relativePath);
         return File.ReadAllText(fullPath, Utf8NoBom);
     }
 
@@ -254,6 +268,40 @@ public sealed class WorkspaceDirectory : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
+    ///     Resolves <paramref name="relativePath" /> against <paramref name="rootPath" /> and verifies the result stays strictly inside the root directory.
+    /// </summary>
+    /// <param name="rootPath">The workspace root directory path.</param>
+    /// <param name="relativePath">The relative path to resolve.</param>
+    /// <returns>The normalized absolute path contained within <paramref name="rootPath" />.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="relativePath" /> is rooted or resolves outside <paramref name="rootPath" />.
+    /// </exception>
+    private static string ResolveContainedPath(string rootPath, string relativePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
+
+        if (Path.IsPathRooted(relativePath))
+        {
+            throw new ArgumentException($"Path '{relativePath}' must be relative to the workspace root.", nameof(relativePath));
+        }
+
+        var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath));
+        var rootWithSeparator = fullRoot + Path.DirectorySeparatorChar;
+        var fullPath = Path.GetFullPath(Path.Combine(fullRoot, relativePath));
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+
+        if (!fullPath.StartsWith(rootWithSeparator, comparison))
+        {
+            throw new ArgumentException($"Path '{relativePath}' resolves outside the workspace root.", nameof(relativePath));
+        }
+
+        return fullPath;
+    }
+
+    /// <summary>
     ///     Creates the parent directory for <paramref name="fullPath" /> when it does not yet exist.
     /// </summary>
     /// <param name="fullPath">The target file path.</param>
@@ -286,6 +334,11 @@ public sealed class WorkspaceDirectory : IAsyncDisposable, IDisposable
                 try
                 {
                     var attributes = File.GetAttributes(entry);
+                    if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    {
+                        continue;
+                    }
+
                     if ((attributes & FileAttributes.ReadOnly) != 0)
                     {
                         File.SetAttributes(entry, attributes & ~FileAttributes.ReadOnly);

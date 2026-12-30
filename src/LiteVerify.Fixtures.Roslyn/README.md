@@ -30,7 +30,7 @@ await RoslynVerifier.VerifyAnalyzerAsync(
 ## Key APIs
 
 - `RoslynCompilationFactory`: Creates in-memory `CSharpCompilation` and `AnalyzerOptions` instances backed by lazily cached `TRUSTED_PLATFORM_ASSEMBLIES` references.
-- `RoslynVerifier`: Runs diagnostic analyzers and incremental source generators (`GetAnalyzerDiagnosticsAsync`, `VerifyAnalyzerAsync`, and generator verification helpers).
+- `RoslynVerifier`: Runs diagnostic analyzers and incremental source generators (`GetAnalyzerDiagnosticsAsync`, `VerifyAnalyzerAsync`, `VerifyGeneratorIncremental`, and generator verification helpers).
 - `ExpectedDiagnostic`: Specifies expected diagnostic ID, severity, message, or location assertions.
 - `GeneratorRunSummary`: Captures generated source outputs and diagnostics from an incremental generator run.
 - `RoslynSourceFile`, `RoslynVerificationOptions`, `InMemoryAnalyzerConfigOptionsProvider`: Multi-file and `.editorconfig` compilation inputs.

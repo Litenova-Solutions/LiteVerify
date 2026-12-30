@@ -1,17 +1,31 @@
-using System.Collections.Immutable;
 using LiteVerify.Abstractions.Assertions;
 using LiteVerify.Abstractions.Attributes;
 using LiteVerify.Execution;
+using LiteVerify.Fixtures.Roslyn.Compilation;
+using LiteVerify.Fixtures.Roslyn.Verification;
 using LiteVerify.Simulation;
 using LiteVerify.SourceGen.Analyzers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace LiteVerify.Analyzers.Verify;
 
 public sealed class AnalyzerRulesVerification
 {
+    private static readonly RoslynVerificationOptions DefaultOptions = new()
+    {
+        AssemblyName = "SampleProofAssembly",
+    };
+
+    private static readonly RoslynVerificationOptions RequireProductionRefOptions = new()
+    {
+        AssemblyName = "SampleProofAssembly",
+        GlobalAnalyzerOptions = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["build_property.LiteVerifyRequireProductionReference"] = "true",
+        },
+    };
+
     [Test]
     public async ValueTask LV1001_FlagsDateTimeUtcNowAndTaskDelayInsideSimulation()
     {
@@ -34,9 +48,58 @@ public sealed class AnalyzerRulesVerification
             }
             """;
 
-        var diagnostics = await RunAnalyzerAsync(source, requireProductionReference: false);
-        var lv1001 = diagnostics.Where(d => d.Id == "LV1001").ToArray();
-        Expect.That(lv1001.Length).IsEqualTo(2);
+        await RoslynVerifier.VerifyAnalyzerAsync(
+            source,
+            new VerificationRulesAnalyzer(),
+            [
+                new ExpectedDiagnostic { Id = "LV1001", MessageContains = "DateTime.UtcNow" },
+                new ExpectedDiagnostic { Id = "LV1001", MessageContains = "Task.Delay" },
+            ],
+            DefaultOptions);
+    }
+
+    [Test]
+    public async ValueTask LV1001_FlagsExpandedNonDeterministicCallsAndUsingStatic()
+    {
+        const string source = """
+            using System;
+            using System.Diagnostics;
+            using System.Security.Cryptography;
+            using System.Threading.Tasks;
+            using LiteVerify.Abstractions.Assertions;
+            using LiteVerify.Abstractions.Attributes;
+            using LiteVerify.Abstractions.Determinism;
+            using static System.DateTime;
+
+            public sealed class ExpandedBadSimulation
+            {
+                [Simulation]
+                public ValueTask UsesBannedApis(SimulationContext sim)
+                {
+                    var rng = new Random();
+                    var now = UtcNow;
+                    var ts = Stopwatch.GetTimestamp();
+                    var ticks = Environment.TickCount64;
+                    var tp = TimeProvider.System;
+                    var crypto = RandomNumberGenerator.GetInt32(10);
+                    Expect.That(rng.Next() + now.Year + ts + ticks + tp.GetTimestamp() + crypto).IsGreaterThan(0);
+                    return ValueTask.CompletedTask;
+                }
+            }
+            """;
+
+        await RoslynVerifier.VerifyAnalyzerAsync(
+            source,
+            new VerificationRulesAnalyzer(),
+            [
+                new ExpectedDiagnostic { Id = "LV1001", MessageContains = "System.Random..ctor" },
+                new ExpectedDiagnostic { Id = "LV1001", MessageContains = "UtcNow" },
+                new ExpectedDiagnostic { Id = "LV1001", MessageContains = "Stopwatch.GetTimestamp" },
+                new ExpectedDiagnostic { Id = "LV1001", MessageContains = "Environment.TickCount64" },
+                new ExpectedDiagnostic { Id = "LV1001", MessageContains = "TimeProvider.System" },
+                new ExpectedDiagnostic { Id = "LV1001", MessageContains = "RandomNumberGenerator.GetInt32" },
+            ],
+            DefaultOptions);
     }
 
     [Test]
@@ -56,8 +119,42 @@ public sealed class AnalyzerRulesVerification
             }
             """;
 
-        var diagnostics = await RunAnalyzerAsync(source, requireProductionReference: false);
-        Expect.That(diagnostics.Any(d => d.Id == "LV1002")).IsTrue();
+        await RoslynVerifier.VerifyAnalyzerAsync(
+            source,
+            new VerificationRulesAnalyzer(),
+            [
+                new ExpectedDiagnostic { Id = "LV1002", MessageContains = "ProvesNothing" },
+            ],
+            DefaultOptions);
+    }
+
+    [Test]
+    public async ValueTask LV1002_FlagsExpectationBuriedInsideUninvokedLambda()
+    {
+        const string source = """
+            using System;
+            using LiteVerify.Abstractions.Assertions;
+            using LiteVerify.Abstractions.Attributes;
+
+            public sealed class UninvokedLambdaProof
+            {
+                [Test]
+                public void OnlyAssertsInsideUninvokedLambda()
+                {
+                    var x = true;
+                    Action a = () => Expect.That(x).IsTrue();
+                    _ = a;
+                }
+            }
+            """;
+
+        await RoslynVerifier.VerifyAnalyzerAsync(
+            source,
+            new VerificationRulesAnalyzer(),
+            [
+                new ExpectedDiagnostic { Id = "LV1002", MessageContains = "OnlyAssertsInsideUninvokedLambda" },
+            ],
+            DefaultOptions);
     }
 
     [Test]
@@ -78,8 +175,42 @@ public sealed class AnalyzerRulesVerification
             }
             """;
 
-        var diagnostics = await RunAnalyzerAsync(source, requireProductionReference: true);
+        var compilation = CreateMinimalCompilation("SampleProofAssembly", source);
+        var diagnostics = await RoslynVerifier.GetAnalyzerDiagnosticsAsync(
+            compilation,
+            [new VerificationRulesAnalyzer()],
+            RequireProductionRefOptions);
+
         Expect.That(diagnostics.Any(d => d.Id == "LV1003")).IsTrue();
+    }
+
+    [Test]
+    public async ValueTask LV1003_FlagsNonFrameworkAssemblyNamedSystemsBillingReferencingLiteVerify()
+    {
+        const string source = """
+            using LiteVerify.Abstractions.Assertions;
+            using LiteVerify.Abstractions.Attributes;
+
+            namespace Systems.Billing;
+
+            public sealed class BillingProof
+            {
+                [Test]
+                public void CalculatesTotal()
+                {
+                    var total = 20 + 22;
+                    Expect.That(total).IsEqualTo(42);
+                }
+            }
+            """;
+
+        var compilation = CreateMinimalCompilation("Systems.Billing", source);
+        var diagnostics = await RoslynVerifier.GetAnalyzerDiagnosticsAsync(
+            compilation,
+            [new VerificationRulesAnalyzer()],
+            RequireProductionRefOptions);
+
+        Expect.That(diagnostics.Any(d => d.Id == "LV1003" && d.GetMessage().Contains("Systems.Billing"))).IsTrue();
     }
 
     [Test]
@@ -107,8 +238,7 @@ public sealed class AnalyzerRulesVerification
             }
             """;
 
-        var diagnostics = await RunAnalyzerAsync(source, requireProductionReference: false);
-        Expect.That(diagnostics.Any(d => d.Id == "LV1002")).IsFalse();
+        await RoslynVerifier.VerifyNoDiagnosticsAsync(source, new VerificationRulesAnalyzer(), DefaultOptions);
     }
 
     [Test]
@@ -141,11 +271,46 @@ public sealed class AnalyzerRulesVerification
             }
             """;
 
-        var diagnostics = await RunAnalyzerAsync(source, requireProductionReference: false);
-        var lv1004 = diagnostics.Where(d => d.Id == "LV1004").ToArray();
-        Expect.That(lv1004.Length).IsEqualTo(3);
-        Expect.That(diagnostics.Any(d => d.Id == "LV1002" && d.GetMessage().Contains("BadTautologies"))).IsTrue();
-        Expect.That(diagnostics.Any(d => d.Id == "LV1002" && d.GetMessage().Contains("RealCheck"))).IsFalse();
+        await RoslynVerifier.VerifyAnalyzerAsync(
+            source,
+            new VerificationRulesAnalyzer(),
+            [
+                new ExpectedDiagnostic { Id = "LV1004" },
+                new ExpectedDiagnostic { Id = "LV1004" },
+                new ExpectedDiagnostic { Id = "LV1004" },
+                new ExpectedDiagnostic { Id = "LV1002", MessageContains = "BadTautologies" },
+            ],
+            DefaultOptions);
+    }
+
+    [Test]
+    public async ValueTask LV1004_DoesNotFalsePositiveOnSideEffectIndexOrDistinctWhitespaceStrings()
+    {
+        const string source = """
+            using System.Collections.Generic;
+            using LiteVerify.Abstractions.Assertions;
+            using LiteVerify.Abstractions.Attributes;
+
+            public sealed class NonTautologyProof
+            {
+                [Test]
+                public void SideEffectAndDistinctStrings()
+                {
+                    var arr = new[] { 1, 2 };
+                    var i = 0;
+                    Expect.That(arr[i++]).IsEqualTo(arr[i++]);
+
+                    var dict = new Dictionary<string, int>
+                    {
+                        ["a b"] = 1,
+                        ["ab"] = 1,
+                    };
+                    Expect.That(dict["a b"]).IsEqualTo(dict["ab"]);
+                }
+            }
+            """;
+
+        await RoslynVerifier.VerifyNoDiagnosticsAsync(source, new VerificationRulesAnalyzer(), DefaultOptions);
     }
 
     [Test]
@@ -175,9 +340,7 @@ public sealed class AnalyzerRulesVerification
             }
             """;
 
-        var diagnostics = await RunAnalyzerAsync(source, requireProductionReference: false);
-        Expect.That(diagnostics.Any(d => d.Id == "LV1002")).IsFalse();
-        Expect.That(diagnostics.Any(d => d.Id == "LV1004")).IsFalse();
+        await RoslynVerifier.VerifyNoDiagnosticsAsync(source, new VerificationRulesAnalyzer(), DefaultOptions);
     }
 
     [Test]
@@ -202,12 +365,17 @@ public sealed class AnalyzerRulesVerification
             }
             """;
 
-        var diagnostics = await RunAnalyzerAsync(source, requireProductionReference: false);
-        Expect.That(diagnostics.Any(d => d.Id == "LV1002" && d.GetMessage().Contains("CallsUnmarkedHelperOnly"))).IsTrue();
+        await RoslynVerifier.VerifyAnalyzerAsync(
+            source,
+            new VerificationRulesAnalyzer(),
+            [
+                new ExpectedDiagnostic { Id = "LV1002", MessageContains = "CallsUnmarkedHelperOnly" },
+            ],
+            DefaultOptions);
     }
 
     [Test]
-    public async ValueTask LV1005_FlagsGenericTaskAndValueTaskReturnTypesAndAllowsValidReturns()
+    public async ValueTask LV1005_FlagsInvalidReturnTypesIncludingIntAndAsyncVoidAndAllowsValidReturns()
     {
         const string source = """
             using System.Threading.Tasks;
@@ -230,6 +398,22 @@ public sealed class AnalyzerRulesVerification
                     var result = "ok";
                     Expect.That(result.Length).IsGreaterThan(0);
                     return ValueTask.FromResult(result);
+                }
+
+                [Test]
+                public int InvalidIntReturnTest()
+                {
+                    var result = 1 + 1;
+                    Expect.That(result).IsEqualTo(2);
+                    return result;
+                }
+
+                [Test]
+                public async void InvalidAsyncVoidTest()
+                {
+                    await Task.Yield();
+                    var result = 1 + 1;
+                    Expect.That(result).IsEqualTo(2);
                 }
 
                 [Test]
@@ -257,14 +441,16 @@ public sealed class AnalyzerRulesVerification
             }
             """;
 
-        var diagnostics = await RunAnalyzerAsync(source, requireProductionReference: false);
-        var lv1005 = diagnostics.Where(d => d.Id == "LV1005").ToArray();
-        Expect.That(lv1005.Length).IsEqualTo(2);
-        Expect.That(lv1005.Any(d => d.GetMessage().Contains("InvalidTaskOfIntTest"))).IsTrue();
-        Expect.That(lv1005.Any(d => d.GetMessage().Contains("InvalidValueTaskOfStringTest"))).IsTrue();
-        Expect.That(lv1005.Any(d => d.GetMessage().Contains("ValidVoidTest"))).IsFalse();
-        Expect.That(lv1005.Any(d => d.GetMessage().Contains("ValidTaskTest"))).IsFalse();
-        Expect.That(lv1005.Any(d => d.GetMessage().Contains("ValidValueTaskTest"))).IsFalse();
+        await RoslynVerifier.VerifyAnalyzerAsync(
+            source,
+            new VerificationRulesAnalyzer(),
+            [
+                new ExpectedDiagnostic { Id = "LV1005", MessageContains = "InvalidTaskOfIntTest" },
+                new ExpectedDiagnostic { Id = "LV1005", MessageContains = "InvalidValueTaskOfStringTest" },
+                new ExpectedDiagnostic { Id = "LV1005", MessageContains = "InvalidIntReturnTest" },
+                new ExpectedDiagnostic { Id = "LV1005", MessageContains = "InvalidAsyncVoidTest" },
+            ],
+            DefaultOptions);
     }
 
     [Test]
@@ -323,16 +509,17 @@ public sealed class AnalyzerRulesVerification
             }
             """;
 
-        var diagnostics = await RunAnalyzerAsync(source, requireProductionReference: false);
-        var lv1006 = diagnostics.Where(d => d.Id == "LV1006").ToArray();
-        Expect.That(lv1006.Length).IsEqualTo(5);
-        Expect.That(lv1006.All(d => d.Severity == DiagnosticSeverity.Warning)).IsTrue();
-        Expect.That(lv1006.Any(d => d.GetMessage().Contains("InternalMethodTest"))).IsTrue();
-        Expect.That(lv1006.Any(d => d.GetMessage().Contains("PrivateMethodTest"))).IsTrue();
-        Expect.That(lv1006.Any(d => d.GetMessage().Contains("ProtectedMethodTest"))).IsTrue();
-        Expect.That(lv1006.Any(d => d.GetMessage().Contains("GenericMethodTest"))).IsTrue();
-        Expect.That(lv1006.Any(d => d.GetMessage().Contains("TestInsideOpenGenericClass"))).IsTrue();
-        Expect.That(lv1006.Any(d => d.GetMessage().Contains("ValidPublicTest"))).IsFalse();
+        await RoslynVerifier.VerifyAnalyzerAsync(
+            source,
+            new VerificationRulesAnalyzer(),
+            [
+                new ExpectedDiagnostic { Id = "LV1006", Severity = DiagnosticSeverity.Warning, MessageContains = "InternalMethodTest" },
+                new ExpectedDiagnostic { Id = "LV1006", Severity = DiagnosticSeverity.Warning, MessageContains = "PrivateMethodTest" },
+                new ExpectedDiagnostic { Id = "LV1006", Severity = DiagnosticSeverity.Warning, MessageContains = "ProtectedMethodTest" },
+                new ExpectedDiagnostic { Id = "LV1006", Severity = DiagnosticSeverity.Warning, MessageContains = "GenericMethodTest" },
+                new ExpectedDiagnostic { Id = "LV1006", Severity = DiagnosticSeverity.Warning, MessageContains = "TestInsideOpenGenericClass" },
+            ],
+            DefaultOptions);
     }
 
     [Test]
@@ -394,18 +581,44 @@ public sealed class AnalyzerRulesVerification
             }
             """;
 
-        var diagnostics = await RunAnalyzerAsync(source, requireProductionReference: false);
-        var lv1007 = diagnostics.Where(d => d.Id == "LV1007").ToArray();
-        Expect.That(lv1007.Length).IsEqualTo(1);
-        Expect.That(lv1007[0].GetMessage().Contains("MissingFixtureTest")).IsTrue();
-        Expect.That(lv1007.Any(d => d.GetMessage().Contains("AbstractBaseTest"))).IsFalse();
-        Expect.That(lv1007.Any(d => d.GetMessage().Contains("ClassBoundTest"))).IsFalse();
-        Expect.That(lv1007.Any(d => d.GetMessage().Contains("MethodBoundTest"))).IsFalse();
+        await RoslynVerifier.VerifyAnalyzerAsync(
+            source,
+            new VerificationRulesAnalyzer(),
+            [
+                new ExpectedDiagnostic { Id = "LV1007", MessageContains = "MissingFixtureTest" },
+            ],
+            DefaultOptions);
     }
 
-    private static async Task<ImmutableArray<Diagnostic>> RunAnalyzerAsync(
-        string source,
-        bool requireProductionReference)
+    [Test]
+    public async ValueTask Analyzer_IgnoresUnrelatedTestAndCaseAttributesFromOtherNamespaces()
+    {
+        const string source = """
+            using System;
+
+            namespace OtherFramework;
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public sealed class TestAttribute : Attribute;
+
+            [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
+            public sealed class CaseAttribute(params object?[] args) : Attribute;
+
+            public sealed class ForeignTests
+            {
+                [Test]
+                [Case(1)]
+                public int NotALiteVerifyTest(int x)
+                {
+                    return x;
+                }
+            }
+            """;
+
+        await RoslynVerifier.VerifyNoDiagnosticsAsync(source, new VerificationRulesAnalyzer(), DefaultOptions);
+    }
+
+    private static CSharpCompilation CreateMinimalCompilation(string assemblyName, string source)
     {
         var syntaxTree = CSharpSyntaxTree.ParseText(source);
         var references = new List<MetadataReference>
@@ -418,63 +631,21 @@ public sealed class AnalyzerRulesVerification
             MetadataReference.CreateFromFile(typeof(VerificationReportWriter).Assembly.Location),
         };
 
-        var runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
-        var systemRuntime = Path.Combine(runtimeDir, "System.Runtime.dll");
-        if (File.Exists(systemRuntime))
+        if (Path.GetDirectoryName(typeof(object).Assembly.Location) is string runtimeDir)
         {
-            references.Add(MetadataReference.CreateFromFile(systemRuntime));
+            var systemRuntime = Path.Combine(runtimeDir, "System.Runtime.dll");
+            if (File.Exists(systemRuntime))
+            {
+                references.Add(MetadataReference.CreateFromFile(systemRuntime));
+            }
         }
 
-        var compilation = CSharpCompilation.Create(
-            "SampleProofAssembly",
+        return CSharpCompilation.Create(
+            assemblyName,
             [syntaxTree],
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-
-        var options = new AnalyzerOptions(
-            [],
-            new DictionaryAnalyzerConfigOptionsProvider(requireProductionReference));
-
-        var withAnalyzers = compilation.WithAnalyzers([new VerificationRulesAnalyzer()], options);
-        return await withAnalyzers.GetAnalyzerDiagnosticsAsync();
-    }
-
-    private sealed class DictionaryAnalyzerConfigOptionsProvider : AnalyzerConfigOptionsProvider
-    {
-        private readonly AnalyzerConfigOptions _global;
-
-        public DictionaryAnalyzerConfigOptionsProvider(bool requireProductionReference)
-        {
-            _global = new SimpleOptions(requireProductionReference);
-        }
-
-        public override AnalyzerConfigOptions GlobalOptions => _global;
-
-        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => _global;
-
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => _global;
-
-        private sealed class SimpleOptions : AnalyzerConfigOptions
-        {
-            private readonly bool _requireProductionReference;
-
-            public SimpleOptions(bool requireProductionReference)
-            {
-                _requireProductionReference = requireProductionReference;
-            }
-
-            public override bool TryGetValue(string key, out string value)
-            {
-                if (_requireProductionReference &&
-                    string.Equals(key, "build_property.LiteVerifyRequireProductionReference", StringComparison.Ordinal))
-                {
-                    value = "true";
-                    return true;
-                }
-
-                value = string.Empty;
-                return false;
-            }
-        }
+            new CSharpCompilationOptions(
+                OutputKind.DynamicallyLinkedLibrary,
+                nullableContextOptions: NullableContextOptions.Enable));
     }
 }

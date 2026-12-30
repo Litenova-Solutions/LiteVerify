@@ -31,7 +31,7 @@ Or register a custom `MySqlTemplate<TState>` subclass:
 builder.UseMySql(options: null, registration =>
 {
     registration.RegisterTemplate<MyMySqlTemplate, MyLeaseState>(
-        server => new MyMySqlTemplate(server));
+        host => new MyMySqlTemplate(host));
 });
 ```
 
@@ -39,10 +39,10 @@ Inject `FixtureLease<MySqlLeaseContext>` (or your `TState`) into tests decorated
 
 ## Key APIs
 
-- `LiteVerifyMySqlExtensions.UseMySql`: Wires a shared `MySqlServer` and registers `MySqlDatabaseFixture` or custom templates.
-- `MySqlServer`: Manages the session-shared MySQL 8.4 host (`LITEVERIFY_MYSQL_URL` or managed container).
-- `MySqlHostOptions`: Configures external connection strings, container image, and provisioning mode.
-- `MySqlTemplate<TState>`: Abstract base for pooled savepoints, isolated per-lease databases, and read-only leases.
+- `LiteVerifyMySqlExtensions.UseMySql`: Wires a shared `MySqlHost` and registers `MySqlDatabaseFixture` or custom templates.
+- `MySqlHost`: Manages the session-shared MySQL 8.4 host (`LITEVERIFY_MYSQL_URL` or managed container), inheriting from `SharedContainerHost<MySqlContainer>`.
+- `MySqlHostOptions`: Configures external connection strings (`DefaultExternalEndpointEnvironmentVariable`), container image, `StartupTimeout`, and `ContainerHostMode`.
+- `MySqlTemplate<TState>`: Abstract base for single-seed DDL/row cloning, `SavepointDatabasePool` pools, `BackgroundDatabaseDropper` cleanup, isolated per-lease databases, and read-only leases.
 - `MySqlDatabaseFixture`: Ready-to-use fixture leasing empty isolated databases.
 
 ## Compatibility

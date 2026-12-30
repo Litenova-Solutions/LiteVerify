@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 
@@ -156,6 +157,10 @@ public readonly ref struct Expectation<TValue>
     /// <summary>
     ///     Asserts that the observed value has exact runtime type <typeparamref name="TExpected" /> and returns it.
     /// </summary>
+    /// <remarks>
+    ///     When called inside <see cref="Expect.All(Action{AssertionGroup})" />, a failed type assertion records the
+    ///     failure and immediately terminates the group while preserving any earlier failures recorded in that group.
+    /// </remarks>
     /// <typeparam name="TExpected">The expected exact runtime type.</typeparam>
     /// <param name="because">An optional diagnostic reason.</param>
     /// <returns>The observed value typed as <typeparamref name="TExpected" />.</returns>
@@ -172,24 +177,16 @@ public readonly ref struct Expectation<TValue>
         }
 
         var actualType = _actual is null ? "<null>" : _actual.GetType().FullName;
-        var failure = new AssertionFailure
-        {
-            Expression = _expression,
-            Message = because ?? "Expected exact runtime type.",
-            Actual = actualType,
-            Expected = typeof(TExpected).FullName,
-        };
-        if (_group is not null)
-        {
-            _group.Record(failure);
-        }
-
-        throw new AssertionException(failure);
+        throw FailAndThrow(because ?? "Expected exact runtime type.", actualType, typeof(TExpected).FullName);
     }
 
     /// <summary>
     ///     Asserts that the observed value is assignable to <typeparamref name="TExpected" /> and returns it.
     /// </summary>
+    /// <remarks>
+    ///     When called inside <see cref="Expect.All(Action{AssertionGroup})" />, a failed type assertion records the
+    ///     failure and immediately terminates the group while preserving any earlier failures recorded in that group.
+    /// </remarks>
     /// <typeparam name="TExpected">The expected assignable type.</typeparam>
     /// <param name="because">An optional diagnostic reason.</param>
     /// <returns>The observed value typed as <typeparamref name="TExpected" />.</returns>
@@ -206,19 +203,7 @@ public readonly ref struct Expectation<TValue>
         }
 
         var actualType = _actual is null ? "<null>" : _actual.GetType().FullName;
-        var failure = new AssertionFailure
-        {
-            Expression = _expression,
-            Message = because ?? "Expected value to be assignable to target type.",
-            Actual = actualType,
-            Expected = typeof(TExpected).FullName,
-        };
-        if (_group is not null)
-        {
-            _group.Record(failure);
-        }
-
-        throw new AssertionException(failure);
+        throw FailAndThrow(because ?? "Expected value to be assignable to target type.", actualType, typeof(TExpected).FullName);
     }
 
     /// <summary>
@@ -273,7 +258,7 @@ public readonly ref struct Expectation<TValue>
     [AssertionMethod]
     public void IsGreaterThan(TValue bound, string? because = null)
     {
-        if (Comparer<TValue>.Default.Compare(_actual, bound) <= 0)
+        if (IsNaN(_actual) || IsNaN(bound) || Comparer<TValue>.Default.Compare(_actual, bound) <= 0)
         {
             Fail(because ?? "Expected value to be greater than bound.", FormatValue(_actual), $"> {FormatValue(bound)}");
         }
@@ -287,7 +272,7 @@ public readonly ref struct Expectation<TValue>
     [AssertionMethod]
     public void IsAtLeast(TValue bound, string? because = null)
     {
-        if (Comparer<TValue>.Default.Compare(_actual, bound) < 0)
+        if (IsNaN(_actual) || IsNaN(bound) || Comparer<TValue>.Default.Compare(_actual, bound) < 0)
         {
             Fail(because ?? "Expected value to be at least bound.", FormatValue(_actual), $">= {FormatValue(bound)}");
         }
@@ -301,7 +286,7 @@ public readonly ref struct Expectation<TValue>
     [AssertionMethod]
     public void IsLessThan(TValue bound, string? because = null)
     {
-        if (Comparer<TValue>.Default.Compare(_actual, bound) >= 0)
+        if (IsNaN(_actual) || IsNaN(bound) || Comparer<TValue>.Default.Compare(_actual, bound) >= 0)
         {
             Fail(because ?? "Expected value to be less than bound.", FormatValue(_actual), $"< {FormatValue(bound)}");
         }
@@ -315,7 +300,7 @@ public readonly ref struct Expectation<TValue>
     [AssertionMethod]
     public void IsAtMost(TValue bound, string? because = null)
     {
-        if (Comparer<TValue>.Default.Compare(_actual, bound) > 0)
+        if (IsNaN(_actual) || IsNaN(bound) || Comparer<TValue>.Default.Compare(_actual, bound) > 0)
         {
             Fail(because ?? "Expected value to be at most bound.", FormatValue(_actual), $"<= {FormatValue(bound)}");
         }
@@ -339,26 +324,25 @@ public readonly ref struct Expectation<TValue>
         }
 
         var actual = bytes.AsSpan();
-        var min = Math.Min(actual.Length, expected.Length);
-        for (var i = 0; i < min; i++)
+        if (actual.SequenceEqual(expected))
         {
-            if (actual[i] != expected[i])
-            {
-                Fail(
-                    because ?? $"Byte sequences differed at offset {i.ToString(CultureInfo.InvariantCulture)}.",
-                    $"0x{actual[i]:X2} (len={actual.Length.ToString(CultureInfo.InvariantCulture)})",
-                    $"0x{expected[i]:X2} (len={expected.Length.ToString(CultureInfo.InvariantCulture)})");
-                return;
-            }
+            return;
         }
 
-        if (actual.Length != expected.Length)
+        var diffIndex = actual.CommonPrefixLength(expected);
+        if (diffIndex < actual.Length && diffIndex < expected.Length)
         {
             Fail(
-                because ?? "Byte sequences differed in length.",
-                $"length={actual.Length.ToString(CultureInfo.InvariantCulture)}",
-                $"length={expected.Length.ToString(CultureInfo.InvariantCulture)}");
+                because ?? $"Byte sequences differed at offset {diffIndex.ToString(CultureInfo.InvariantCulture)}.",
+                $"0x{actual[diffIndex]:X2} (len={actual.Length.ToString(CultureInfo.InvariantCulture)})",
+                $"0x{expected[diffIndex]:X2} (len={expected.Length.ToString(CultureInfo.InvariantCulture)})");
+            return;
         }
+
+        Fail(
+            because ?? "Byte sequences differed in length.",
+            $"length={actual.Length.ToString(CultureInfo.InvariantCulture)}",
+            $"length={expected.Length.ToString(CultureInfo.InvariantCulture)}");
     }
 
     /// <summary>
@@ -374,34 +358,59 @@ public readonly ref struct Expectation<TValue>
     public void JsonEquals(string expectedJson, string? because = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(expectedJson);
-        if (_actual is JsonElement actualElement)
+        JsonDocument expectedDoc;
+        try
         {
-            using var expectedDoc = JsonDocument.Parse(expectedJson);
-            if (!JsonElement.DeepEquals(actualElement, expectedDoc.RootElement))
+            expectedDoc = JsonDocument.Parse(expectedJson);
+        }
+        catch (JsonException ex)
+        {
+            Fail(because ?? $"Expected valid JSON text: {ex.Message}", FormatValue(_actual), expectedJson);
+            return;
+        }
+
+        using (expectedDoc)
+        {
+            if (_actual is JsonElement actualElement)
             {
-                Fail(
-                    because ?? "Expected JSON documents to be semantically equal.",
-                    actualElement.GetRawText(),
-                    expectedDoc.RootElement.GetRawText());
+                if (!JsonElement.DeepEquals(actualElement, expectedDoc.RootElement))
+                {
+                    Fail(
+                        because ?? "Expected JSON documents to be semantically equal.",
+                        actualElement.GetRawText(),
+                        expectedDoc.RootElement.GetRawText());
+                }
+
+                return;
             }
 
-            return;
-        }
+            if (_actual is not string actualText || string.IsNullOrWhiteSpace(actualText))
+            {
+                Fail(because ?? "Expected valid JSON text.", FormatValue(_actual), expectedJson);
+                return;
+            }
 
-        if (_actual is not string actualText || string.IsNullOrWhiteSpace(actualText))
-        {
-            Fail(because ?? "Expected valid JSON text.", FormatValue(_actual), expectedJson);
-            return;
-        }
+            JsonDocument actualDoc;
+            try
+            {
+                actualDoc = JsonDocument.Parse(actualText);
+            }
+            catch (JsonException ex)
+            {
+                Fail(because ?? $"Expected valid JSON text: {ex.Message}", actualText, expectedJson);
+                return;
+            }
 
-        using var actualDoc = JsonDocument.Parse(actualText);
-        using var expectedParsed = JsonDocument.Parse(expectedJson);
-        if (!JsonElement.DeepEquals(actualDoc.RootElement, expectedParsed.RootElement))
-        {
-            Fail(
-                because ?? "Expected JSON documents to be semantically equal.",
-                actualDoc.RootElement.GetRawText(),
-                expectedParsed.RootElement.GetRawText());
+            using (actualDoc)
+            {
+                if (!JsonElement.DeepEquals(actualDoc.RootElement, expectedDoc.RootElement))
+                {
+                    Fail(
+                        because ?? "Expected JSON documents to be semantically equal.",
+                        actualDoc.RootElement.GetRawText(),
+                        expectedDoc.RootElement.GetRawText());
+                }
+            }
         }
     }
 
@@ -428,6 +437,38 @@ public readonly ref struct Expectation<TValue>
         }
 
         throw new AssertionException(failure);
+    }
+
+    /// <summary>
+    ///     Records a failure and throws immediately, preserving any prior failures in an active
+    ///     <see cref="AssertionGroup" />.
+    /// </summary>
+    /// <param name="message">The diagnostic message.</param>
+    /// <param name="actual">The formatted actual value.</param>
+    /// <param name="expected">The formatted expected value.</param>
+    [DoesNotReturn]
+    internal AssertionException FailAndThrow(string message, string? actual, string? expected)
+    {
+        var failure = new AssertionFailure
+        {
+            Expression = _expression,
+            Message = message,
+            Actual = actual,
+            Expected = expected,
+        };
+
+        if (_group is not null)
+        {
+            _group.Record(failure);
+            _group.ThrowIfFailed();
+        }
+
+        throw new AssertionException(failure);
+    }
+
+    private static bool IsNaN(TValue value)
+    {
+        return (value is double d && double.IsNaN(d)) || (value is float f && float.IsNaN(f));
     }
 
     /// <summary>

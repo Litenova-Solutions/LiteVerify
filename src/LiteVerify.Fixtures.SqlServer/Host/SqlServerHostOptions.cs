@@ -3,7 +3,7 @@ using LiteVerify.Fixtures.Containers.Host;
 namespace LiteVerify.Fixtures.SqlServer.Host;
 
 /// <summary>
-///     Configuration controlling how <see cref="SqlServerServer" /> provisions or connects to SQL Server.
+///     Configuration controlling how <see cref="SqlServerHost" /> provisions or connects to SQL Server.
 /// </summary>
 public sealed class SqlServerHostOptions
 {
@@ -22,7 +22,7 @@ public sealed class SqlServerHostOptions
     ///     Environment variable inspected in <see cref="ContainerHostMode.Auto" /> mode to reuse a pre-started
     ///     external SQL Server instance.
     /// </summary>
-    public string ExternalEndpointEnvironmentVariable { get; init; } = SqlServerServer.DefaultExternalEndpointEnvironmentVariable;
+    public string ExternalEndpointEnvironmentVariable { get; init; } = SqlServerHost.DefaultExternalEndpointEnvironmentVariable;
 
     /// <summary>
     ///     Maximum duration allowed for a managed SQL Server container to start and accept connections.
@@ -30,7 +30,7 @@ public sealed class SqlServerHostOptions
     public TimeSpan StartupTimeout { get; init; } = TimeSpan.FromMinutes(3);
 
     /// <summary>
-    ///     Whether connection strings built by <see cref="SqlServerServer.BuildConnectionString" /> set
+    ///     Whether connection strings built by <see cref="SqlServerHost.BuildConnectionString" /> set
     ///     <c>TrustServerCertificate=True</c> to accept self-signed development and container certificates.
     /// </summary>
     public bool TrustServerCertificate { get; init; } = true;

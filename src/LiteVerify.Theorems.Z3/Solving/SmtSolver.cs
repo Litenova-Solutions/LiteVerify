@@ -48,6 +48,11 @@ public sealed class SmtSolver : IDisposable
     private readonly List<(string Name, nint Handle)> _variables = [];
 
     /// <summary>
+    ///     Tracks declared variable names to prevent duplicate declarations from silently overwriting counterexample entries.
+    /// </summary>
+    private readonly HashSet<string> _variableNames = new(StringComparer.Ordinal);
+
+    /// <summary>
     ///     Native Z3 context handle.
     /// </summary>
     private nint _ctx;
@@ -58,15 +63,52 @@ public sealed class SmtSolver : IDisposable
     private nint _solver;
 
     /// <summary>
-    ///     Tracks whether disposal has run.
+    ///     Tracks whether <see cref="Interrupt" /> has been signaled on this context.
     /// </summary>
-    private bool _disposed;
+    private int _interrupted;
 
     /// <summary>
-    ///     Allocates a fresh native Z3 context, solver instance, and cached integer sort.
+    ///     Tracks whether disposal has run (0 = active, 1 = disposed).
+    /// </summary>
+    private int _disposed;
+
+    /// <summary>
+    ///     Allocates a fresh native Z3 context, solver instance, and cached integer sort with no timeout.
     /// </summary>
     public SmtSolver()
+        : this(timeout: null)
     {
+    }
+
+    /// <summary>
+    ///     Allocates a fresh native Z3 context, solver instance, and cached integer sort with an optional solver timeout.
+    /// </summary>
+    /// <param name="timeout">
+    ///     Optional maximum solving duration applied as Z3's <c>timeout</c> parameter in milliseconds.
+    ///     Pass <see langword="null" /> for no timeout.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="timeout" /> is zero, negative, or exceeds <see cref="uint.MaxValue" /> milliseconds.
+    /// </exception>
+    public SmtSolver(TimeSpan? timeout)
+    {
+        uint? timeoutMs = null;
+        if (timeout.HasValue)
+        {
+            if (timeout.Value <= TimeSpan.Zero)
+            {
+                throw new ArgumentOutOfRangeException(nameof(timeout), timeout.Value, "Timeout must be positive.");
+            }
+
+            var totalMs = Math.Ceiling(timeout.Value.TotalMilliseconds);
+            if (totalMs > uint.MaxValue)
+            {
+                throw new ArgumentOutOfRangeException(nameof(timeout), timeout.Value, $"Timeout must not exceed {uint.MaxValue} milliseconds.");
+            }
+
+            timeoutMs = (uint)totalMs;
+        }
+
         var config = Z3Native.MkConfig();
         try
         {
@@ -77,10 +119,52 @@ public sealed class SmtSolver : IDisposable
             Z3Native.DelConfig(config);
         }
 
-        _solver = Z3Native.MkSolver(_ctx);
-        Z3Native.SolverIncRef(_ctx, _solver);
-        _intSort = Z3Native.MkIntSort(_ctx);
+        try
+        {
+            Z3Native.SetErrorHandler(_ctx, nint.Zero);
+            _solver = Z3Native.MkSolver(_ctx);
+            Z3Native.SolverIncRef(_ctx, _solver);
+
+            if (timeoutMs.HasValue)
+            {
+                var parameters = Z3Native.MkParams(_ctx);
+                Z3Native.ParamsIncRef(_ctx, parameters);
+                try
+                {
+                    var key = Z3Native.MkStringSymbol(_ctx, "timeout");
+                    Z3Native.ParamsSetUInt(_ctx, parameters, key, timeoutMs.Value);
+                    Z3Native.SolverSetParams(_ctx, _solver, parameters);
+                }
+                finally
+                {
+                    Z3Native.ParamsDecRef(_ctx, parameters);
+                }
+            }
+
+            _intSort = Z3Native.MkIntSort(_ctx);
+        }
+        catch
+        {
+            if (_solver != nint.Zero)
+            {
+                Z3Native.SolverDecRef(_ctx, _solver);
+                _solver = nint.Zero;
+            }
+
+            if (_ctx != nint.Zero)
+            {
+                Z3Native.DelContext(_ctx);
+                _ctx = nint.Zero;
+            }
+
+            throw;
+        }
     }
+
+    /// <summary>
+    ///     Releases native Z3 resources if <see cref="Dispose" /> was not called explicitly.
+    /// </summary>
+    ~SmtSolver() => DisposeCore();
 
     /// <summary>
     ///     Declares a named symbolic integer variable.
@@ -91,15 +175,20 @@ public sealed class SmtSolver : IDisposable
     ///     Thrown when the solver has already been disposed.
     /// </exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when <paramref name="name" /> is empty or consists only of whitespace.
+    ///     Thrown when <paramref name="name" /> is empty, consists only of whitespace, or has already been declared on this solver.
     /// </exception>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="name" /> is <see langword="null" />.
     /// </exception>
     public IntTerm Variable(string name)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (!_variableNames.Add(name))
+        {
+            throw new ArgumentException($"Variable '{name}' has already been declared on this solver.", nameof(name));
+        }
+
         var symbol = Z3Native.MkStringSymbol(_ctx, name);
         var handle = Z3Native.MkConst(_ctx, symbol, _intSort);
         _variables.Add((name, handle));
@@ -116,7 +205,7 @@ public sealed class SmtSolver : IDisposable
     /// </exception>
     public IntTerm Const(long value)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         return new IntTerm(this, Z3Native.MkInt64(_ctx, value, _intSort));
     }
 
@@ -130,9 +219,15 @@ public sealed class SmtSolver : IDisposable
     /// <exception cref="ObjectDisposedException">
     ///     Thrown when the solver has already been disposed.
     /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when any operand belongs to a different <see cref="SmtSolver" /> instance.
+    /// </exception>
     public IntTerm IfThenElse(BoolTerm condition, IntTerm whenTrue, IntTerm whenFalse)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        EnsureSameSolver(condition.Solver);
+        EnsureSameSolver(whenTrue.Solver);
+        EnsureSameSolver(whenFalse.Solver);
         return new IntTerm(this, Z3Native.MkIte(_ctx, condition.Handle, whenTrue.Handle, whenFalse.Handle));
     }
 
@@ -143,10 +238,37 @@ public sealed class SmtSolver : IDisposable
     /// <exception cref="ObjectDisposedException">
     ///     Thrown when the solver has already been disposed.
     /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when <paramref name="precondition" /> belongs to a different <see cref="SmtSolver" /> instance.
+    /// </exception>
     public void Assume(BoolTerm precondition)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        EnsureSameSolver(precondition.Solver);
         Z3Native.SolverAssert(_ctx, _solver, precondition.Handle);
+    }
+
+    /// <summary>
+    ///     Signals Z3 to interrupt any in-flight solver execution on this context.
+    /// </summary>
+    /// <remarks>
+    ///     Safe to call from another thread while <see cref="Check" /> or <see cref="Prove" /> is running.
+    ///     Does nothing if the solver has already been disposed.
+    /// </remarks>
+    public void Interrupt()
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        Interlocked.Exchange(ref _interrupted, 1);
+
+        var ctx = _ctx;
+        if (ctx != nint.Zero)
+        {
+            Z3Native.Interrupt(ctx);
+        }
     }
 
     /// <summary>
@@ -158,42 +280,68 @@ public sealed class SmtSolver : IDisposable
     /// <exception cref="ObjectDisposedException">
     ///     Thrown when the solver has already been disposed.
     /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when <paramref name="theorem" /> belongs to a different <see cref="SmtSolver" /> instance.
+    /// </exception>
     public ProofOutcome Check(BoolTerm theorem)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        var negated = Z3Native.MkNot(_ctx, theorem.Handle);
-        Z3Native.SolverAssert(_ctx, _solver, negated);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        EnsureSameSolver(theorem.Solver);
 
-        var status = Z3Native.SolverCheck(_ctx, _solver);
-        if (status == Z3Unsat)
+        if (Volatile.Read(ref _interrupted) != 0)
         {
-            return new ProofOutcome.Proved();
+            return new ProofOutcome.Unknown { Reason = "Solver execution was interrupted." };
         }
 
-        if (status == Z3Sat)
+        Z3Native.SolverPush(_ctx, _solver);
+        try
         {
-            var model = Z3Native.SolverGetModel(_ctx, _solver);
-            Z3Native.ModelIncRef(_ctx, model);
-            try
+            var negated = Z3Native.MkNot(_ctx, theorem.Handle);
+            Z3Native.SolverAssert(_ctx, _solver, negated);
+
+            var status = Z3Native.SolverCheck(_ctx, _solver);
+            if (status == Z3Unsat)
             {
-                var assignments = new Dictionary<string, string>(_variables.Count, StringComparer.Ordinal);
-                foreach (var (name, handle) in _variables)
+                return new ProofOutcome.Proved();
+            }
+
+            if (status == Z3Sat)
+            {
+                var model = Z3Native.SolverGetModel(_ctx, _solver);
+                if (model == nint.Zero)
                 {
-                    if (Z3Native.ModelEval(_ctx, model, handle, modelCompletion: true, out var evaluated))
-                    {
-                        assignments[name] = Z3Native.AstToString(_ctx, evaluated);
-                    }
+                    return new ProofOutcome.Unknown { Reason = "Z3 returned SAT without a model." };
                 }
 
-                return new ProofOutcome.Counterexample { Assignments = assignments };
+                Z3Native.ModelIncRef(_ctx, model);
+                try
+                {
+                    var assignments = new Dictionary<string, string>(_variables.Count, StringComparer.Ordinal);
+                    foreach (var (name, handle) in _variables)
+                    {
+                        if (Z3Native.ModelEval(_ctx, model, handle, modelCompletion: true, out var evaluated))
+                        {
+                            assignments[name] = Z3Native.AstToString(_ctx, evaluated);
+                        }
+                    }
+
+                    return new ProofOutcome.Counterexample { Assignments = assignments };
+                }
+                finally
+                {
+                    Z3Native.ModelDecRef(_ctx, model);
+                }
             }
-            finally
+
+            return new ProofOutcome.Unknown { Reason = "Z3 returned UNKNOWN." };
+        }
+        finally
+        {
+            if (Volatile.Read(ref _interrupted) == 0)
             {
-                Z3Native.ModelDecRef(_ctx, model);
+                Z3Native.SolverPop(_ctx, _solver, 1);
             }
         }
-
-        return new ProofOutcome.Unknown { Reason = "Z3 returned UNKNOWN." };
     }
 
     /// <summary>
@@ -373,15 +521,38 @@ public sealed class SmtSolver : IDisposable
     internal BoolTerm Implies(BoolTerm antecedent, BoolTerm consequent) =>
         new(this, Z3Native.MkImplies(_ctx, antecedent.Handle, consequent.Handle));
 
+    /// <summary>
+    ///     Verifies that <paramref name="other" /> references this solver instance before combining native AST handles.
+    /// </summary>
+    /// <param name="other">The solver owning another operand term.</param>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when <paramref name="other" /> is a different <see cref="SmtSolver" /> instance.
+    /// </exception>
+    internal void EnsureSameSolver(SmtSolver other)
+    {
+        if (!ReferenceEquals(this, other))
+        {
+            throw new InvalidOperationException("Cannot combine SMT terms created by different SmtSolver instances.");
+        }
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {
-        if (_disposed)
+        DisposeCore();
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    ///     Releases native solver and context handles exactly once across concurrent or finalizer calls.
+    /// </summary>
+    private void DisposeCore()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
             return;
         }
 
-        _disposed = true;
         if (_solver != nint.Zero)
         {
             Z3Native.SolverDecRef(_ctx, _solver);

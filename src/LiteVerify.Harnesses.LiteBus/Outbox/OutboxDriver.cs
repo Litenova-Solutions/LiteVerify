@@ -95,11 +95,38 @@ public sealed class OutboxDriver
                 TenantId = tenantId,
             };
 
-            var page = await manager
-                .QueryAsync(filter, new OutboxMessagePageRequest { PageSize = DefaultPageSize }, cancellationToken)
-                .ConfigureAwait(false);
+            List<OutboxEnvelope> results = [];
+            string? cursor = null;
 
-            return page.Items;
+            while (true)
+            {
+                var page = await manager
+                    .QueryAsync(
+                        filter,
+                        new OutboxMessagePageRequest
+                        {
+                            PageSize = DefaultPageSize,
+                            Cursor = cursor,
+                        },
+                        cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (page.Items.Count == 0)
+                {
+                    break;
+                }
+
+                results.AddRange(page.Items);
+
+                if (!page.HasMore || string.IsNullOrEmpty(page.NextCursor) || string.Equals(cursor, page.NextCursor, StringComparison.Ordinal))
+                {
+                    break;
+                }
+
+                cursor = page.NextCursor;
+            }
+
+            return results;
         }
     }
 
@@ -210,9 +237,6 @@ public sealed class OutboxDriver
     /// <exception cref="AssertionException">
     ///     Thrown when no outbox envelope exists with identifier <paramref name="messageId" />.
     /// </exception>
-    /// <exception cref="InvalidOperationException">
-    ///     Thrown if execution continues after the missing-envelope assertion fails.
-    /// </exception>
     public async ValueTask<OutboxEnvelope> RedeliverAsync(
         Guid messageId,
         CancellationToken cancellationToken = default)
@@ -228,7 +252,6 @@ public sealed class OutboxDriver
         if (envelope is null)
         {
             Expect.Fail($"Expected outbox envelope '{messageId}' to exist for redelivery.");
-            throw new InvalidOperationException($"Outbox envelope '{messageId}' was not found.");
         }
 
         await RedeliverEnvelopeAsync(envelope, cancellationToken).ConfigureAwait(false);

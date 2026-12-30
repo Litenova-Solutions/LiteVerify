@@ -76,7 +76,7 @@ public sealed class SqlLedgerTemplate : SqlServerTemplate<SqlLedgerState>
 {
     public const string SeedCode = "BASELINE-SQL-001";
 
-    public SqlLedgerTemplate(SqlServerServer server)
+    public SqlLedgerTemplate(SqlServerHost server)
         : base(server)
     {
     }

@@ -117,7 +117,7 @@ internal sealed class InMemoryAnalyzerConfigOptionsProvider : AnalyzerConfigOpti
         /// </summary>
         /// <param name="key">The configuration key to look up.</param>
         /// <param name="value">Receives the matching value when found, or an empty string otherwise.</param>
-        /// <returns><c>true</c> when the key exists in this scope or its fallback; otherwise, <c>false</c>.</returns>
+        /// <returns><see langword="true" /> when the key exists in this scope or its fallback; otherwise, <see langword="false" />.</returns>
         public override bool TryGetValue(string key, out string value)
         {
             if (_values.TryGetValue(key, out var found))

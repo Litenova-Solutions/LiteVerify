@@ -7,17 +7,24 @@ namespace LiteVerify.Diagnostics;
 ///     async-local scope tag so parallel verification tests remain isolated.
 /// </summary>
 /// <remarks>
-///     Dispose the capture scope when the test finishes to detach the underlying <see cref="MeterListener" />.
-///     <see cref="Dispose" /> is idempotent and <see cref="Measurements" /> returns a thread-safe snapshot.
-///     When isolating concurrent async tests against a shared meter, pair this capture with
-///     <see cref="EnterScope" /> to apply an async-local tag filter.
+///     <para>
+///         Dispose the capture scope when the test finishes to detach the underlying <see cref="MeterListener" />.
+///         <see cref="Dispose" /> is idempotent and <see cref="Measurements" /> returns a thread-safe snapshot.
+///         When isolating concurrent async tests against a shared meter, pair this capture with
+///         <see cref="EnterScope" /> to apply an instance-scoped async-local tag filter.
+///     </para>
+///     <para>
+///         Null tag filter semantics: when <c>filterTagKey</c> (or <c>tagKey</c>) is <see langword="null" />,
+///         no tag key is required. When a key is provided and its corresponding value is <see langword="null" />,
+///         any measurement containing that tag key matches regardless of the tag value.
+///     </para>
 /// </remarks>
 public sealed class ScopedMetricCapture : IDisposable
 {
     /// <summary>
-    ///     Ambient async-local tag filter applied when active on the current execution context.
+    ///     Instance-scoped ambient async-local tag filter applied when active on the current execution context.
     /// </summary>
-    private static readonly AsyncLocal<ScopeFilter?> AmbientFilter = new();
+    private readonly AsyncLocal<ScopeFilter?> _ambientFilter = new();
 
     /// <summary>
     ///     Set of meter names observed by this capture instance.
@@ -59,7 +66,10 @@ public sealed class ScopedMetricCapture : IDisposable
     /// </summary>
     /// <param name="meterName">The meter name to observe.</param>
     /// <param name="filterTagKey">Optional tag key that measurements must contain.</param>
-    /// <param name="filterTagValue">Optional tag value that measurements must match for <paramref name="filterTagKey" />.</param>
+    /// <param name="filterTagValue">
+    ///     Optional tag value that measurements must match for <paramref name="filterTagKey" />. When
+    ///     <see langword="null" />, any measurement containing <paramref name="filterTagKey" /> matches.
+    /// </param>
     /// <exception cref="ArgumentException">
     ///     Thrown when <paramref name="meterName" /> is <see langword="null" />, empty, or whitespace.
     /// </exception>
@@ -73,7 +83,10 @@ public sealed class ScopedMetricCapture : IDisposable
     /// </summary>
     /// <param name="meterNames">The meter names to observe.</param>
     /// <param name="filterTagKey">Optional tag key that measurements must contain.</param>
-    /// <param name="filterTagValue">Optional tag value that measurements must match for <paramref name="filterTagKey" />.</param>
+    /// <param name="filterTagValue">
+    ///     Optional tag value that measurements must match for <paramref name="filterTagKey" />. When
+    ///     <see langword="null" />, any measurement containing <paramref name="filterTagKey" /> matches.
+    /// </param>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="meterNames" /> is <see langword="null" />.
     /// </exception>
@@ -106,7 +119,11 @@ public sealed class ScopedMetricCapture : IDisposable
         };
         _listener.SetMeasurementEventCallback<long>(OnLongMeasurement);
         _listener.SetMeasurementEventCallback<int>(OnIntMeasurement);
+        _listener.SetMeasurementEventCallback<short>(OnShortMeasurement);
+        _listener.SetMeasurementEventCallback<byte>(OnByteMeasurement);
         _listener.SetMeasurementEventCallback<double>(OnDoubleMeasurement);
+        _listener.SetMeasurementEventCallback<float>(OnFloatMeasurement);
+        _listener.SetMeasurementEventCallback<decimal>(OnDecimalMeasurement);
         _listener.Start();
     }
 
@@ -125,20 +142,24 @@ public sealed class ScopedMetricCapture : IDisposable
     }
 
     /// <summary>
-    ///     Activates an async-local tag filter for the duration of the returned scope.
+    ///     Activates an async-local tag filter scoped to this <see cref="ScopedMetricCapture" /> instance
+    ///     for the duration of the returned scope.
     /// </summary>
     /// <param name="tagKey">The required tag key.</param>
-    /// <param name="tagValue">The required tag value.</param>
-    /// <returns>A disposable scope restoring the previous ambient filter.</returns>
+    /// <param name="tagValue">
+    ///     The required tag value. When <see langword="null" />, any measurement containing
+    ///     <paramref name="tagKey" /> matches regardless of value.
+    /// </param>
+    /// <returns>An idempotent disposable scope restoring the previous ambient filter.</returns>
     /// <exception cref="ArgumentException">
     ///     Thrown when <paramref name="tagKey" /> is <see langword="null" />, empty, or whitespace.
     /// </exception>
-    public static IDisposable EnterScope(string tagKey, object? tagValue)
+    public IDisposable EnterScope(string tagKey, object? tagValue)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tagKey);
-        var previous = AmbientFilter.Value;
-        AmbientFilter.Value = new ScopeFilter(tagKey, tagValue);
-        return new ScopeRestore(previous);
+        var previous = _ambientFilter.Value;
+        _ambientFilter.Value = new ScopeFilter(tagKey, tagValue);
+        return new ScopeRestore(_ambientFilter, previous);
     }
 
     /// <summary>
@@ -200,6 +221,38 @@ public sealed class ScopedMetricCapture : IDisposable
     }
 
     /// <summary>
+    ///     Handles a <see cref="short" /> measurement event.
+    /// </summary>
+    /// <param name="instrument">The source instrument.</param>
+    /// <param name="measurement">The recorded integer value.</param>
+    /// <param name="tags">Associated measurement tags.</param>
+    /// <param name="state">Optional listener state.</param>
+    private void OnShortMeasurement(
+        Instrument instrument,
+        short measurement,
+        ReadOnlySpan<KeyValuePair<string, object?>> tags,
+        object? state)
+    {
+        Record(instrument, measurement, measurement, tags);
+    }
+
+    /// <summary>
+    ///     Handles a <see cref="byte" /> measurement event.
+    /// </summary>
+    /// <param name="instrument">The source instrument.</param>
+    /// <param name="measurement">The recorded byte value.</param>
+    /// <param name="tags">Associated measurement tags.</param>
+    /// <param name="state">Optional listener state.</param>
+    private void OnByteMeasurement(
+        Instrument instrument,
+        byte measurement,
+        ReadOnlySpan<KeyValuePair<string, object?>> tags,
+        object? state)
+    {
+        Record(instrument, measurement, measurement, tags);
+    }
+
+    /// <summary>
     ///     Handles a <see cref="double" /> measurement event.
     /// </summary>
     /// <param name="instrument">The source instrument.</param>
@@ -213,6 +266,38 @@ public sealed class ScopedMetricCapture : IDisposable
         object? state)
     {
         Record(instrument, measurement, null, tags);
+    }
+
+    /// <summary>
+    ///     Handles a <see cref="float" /> measurement event.
+    /// </summary>
+    /// <param name="instrument">The source instrument.</param>
+    /// <param name="measurement">The recorded floating-point value.</param>
+    /// <param name="tags">Associated measurement tags.</param>
+    /// <param name="state">Optional listener state.</param>
+    private void OnFloatMeasurement(
+        Instrument instrument,
+        float measurement,
+        ReadOnlySpan<KeyValuePair<string, object?>> tags,
+        object? state)
+    {
+        Record(instrument, measurement, null, tags);
+    }
+
+    /// <summary>
+    ///     Handles a <see cref="decimal" /> measurement event.
+    /// </summary>
+    /// <param name="instrument">The source instrument.</param>
+    /// <param name="measurement">The recorded decimal value.</param>
+    /// <param name="tags">Associated measurement tags.</param>
+    /// <param name="state">Optional listener state.</param>
+    private void OnDecimalMeasurement(
+        Instrument instrument,
+        decimal measurement,
+        ReadOnlySpan<KeyValuePair<string, object?>> tags,
+        object? state)
+    {
+        Record(instrument, (double)measurement, null, tags);
     }
 
     /// <summary>
@@ -233,7 +318,7 @@ public sealed class ScopedMetricCapture : IDisposable
             return;
         }
 
-        if (AmbientFilter.Value is { } ambient && !MatchesFilter(tags, ambient.TagKey, ambient.TagValue))
+        if (_ambientFilter.Value is { } ambient && !MatchesFilter(tags, ambient.TagKey, ambient.TagValue))
         {
             return;
         }
@@ -264,7 +349,10 @@ public sealed class ScopedMetricCapture : IDisposable
     /// </summary>
     /// <param name="tags">The measurement tags.</param>
     /// <param name="requiredKey">The optional required tag key.</param>
-    /// <param name="requiredValue">The optional required tag value.</param>
+    /// <param name="requiredValue">
+    ///     The optional required tag value; <see langword="null" /> matches any measurement containing
+    ///     <paramref name="requiredKey" />.
+    /// </param>
     /// <returns><see langword="true" /> when the measurement matches.</returns>
     private static bool MatchesFilter(
         ReadOnlySpan<KeyValuePair<string, object?>> tags,
@@ -311,23 +399,40 @@ public sealed class ScopedMetricCapture : IDisposable
     private sealed class ScopeRestore : IDisposable
     {
         /// <summary>
+        ///     The owning capture's async-local filter slot.
+        /// </summary>
+        private readonly AsyncLocal<ScopeFilter?> _filterSlot;
+
+        /// <summary>
         ///     Previous ambient filter captured before entering the scope.
         /// </summary>
         private readonly ScopeFilter? _previous;
 
         /// <summary>
+        ///     Tracks whether this scope has already been disposed.
+        /// </summary>
+        private int _disposed;
+
+        /// <summary>
         ///     Captures the prior ambient filter to restore on disposal.
         /// </summary>
+        /// <param name="filterSlot">The owning capture's async-local filter slot.</param>
         /// <param name="previous">The prior ambient filter.</param>
-        public ScopeRestore(ScopeFilter? previous)
+        public ScopeRestore(AsyncLocal<ScopeFilter?> filterSlot, ScopeFilter? previous)
         {
+            _filterSlot = filterSlot;
             _previous = previous;
         }
 
         /// <inheritdoc />
         public void Dispose()
         {
-            AmbientFilter.Value = _previous;
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            {
+                return;
+            }
+
+            _filterSlot.Value = _previous;
         }
     }
 }

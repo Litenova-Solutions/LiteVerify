@@ -30,9 +30,12 @@ Use `LeaseIdentifier.Next(prefix)` to generate short lowercase ASCII identifiers
 
 ## Key APIs
 
+- `SharedContainerHost<TContainer>`: Shared base managing lazy session container startup, `ContainerHostMode` switching, external endpoint resolution, `StartupTimeout`, and disposal for database hosts (`PostgresHost`, `SqlServerHost`, `MySqlHost`).
 - `ContainerFixture<TContainer, TState>`: Abstract thread-safe `ITestFixture<TState>` and `IFixtureAvailability` base managing lazy startup, external endpoint overrides, optional serialized leasing (`SerializeLeases`), and container disposal.
 - `ContainerHostMode`: Selects `Auto`, `External`, or `Container` provisioning behavior.
 - `DockerAvailabilityProbe`: Caches Docker daemon availability checks across fixtures in a session.
+- `SavepointDatabasePool`: Bounded pool of warm cloned databases reused across `IsolationMode.Savepoint` leases.
+- `BackgroundDatabaseDropper`: Asynchronous queue dropping per-lease cloned databases without stalling subsequent tests.
 - `LeaseIdentifier`: Generates bounded lowercase ASCII identifiers (`Next(prefix, separator, suffixLength, maxLength)`).
 
 ## Compatibility

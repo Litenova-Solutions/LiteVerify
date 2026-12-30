@@ -32,7 +32,11 @@ public readonly struct BoolTerm
     /// <param name="left">Left operand.</param>
     /// <param name="right">Right operand.</param>
     /// <returns>Conjunction term.</returns>
-    public static BoolTerm operator &(BoolTerm left, BoolTerm right) => left.Solver.And(left, right);
+    public static BoolTerm operator &(BoolTerm left, BoolTerm right)
+    {
+        left.Solver.EnsureSameSolver(right.Solver);
+        return left.Solver.And(left, right);
+    }
 
     /// <summary>
     ///     Logical disjunction (<c>OR</c>).
@@ -40,7 +44,11 @@ public readonly struct BoolTerm
     /// <param name="left">Left operand.</param>
     /// <param name="right">Right operand.</param>
     /// <returns>Disjunction term.</returns>
-    public static BoolTerm operator |(BoolTerm left, BoolTerm right) => left.Solver.Or(left, right);
+    public static BoolTerm operator |(BoolTerm left, BoolTerm right)
+    {
+        left.Solver.EnsureSameSolver(right.Solver);
+        return left.Solver.Or(left, right);
+    }
 
     /// <summary>
     ///     Logical negation (<c>NOT</c>).
@@ -54,5 +62,9 @@ public readonly struct BoolTerm
     /// </summary>
     /// <param name="consequent">Consequent boolean term.</param>
     /// <returns>Implication term.</returns>
-    public BoolTerm Implies(BoolTerm consequent) => Solver.Implies(this, consequent);
+    public BoolTerm Implies(BoolTerm consequent)
+    {
+        Solver.EnsureSameSolver(consequent.Solver);
+        return Solver.Implies(this, consequent);
+    }
 }

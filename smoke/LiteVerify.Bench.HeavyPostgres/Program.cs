@@ -1,4 +1,5 @@
 using LiteVerify.Bench.HeavyPostgres;
+using LiteVerify.Fixtures.Containers.Host;
 using LiteVerify.Fixtures.PostgreSql;
 using LiteVerify.Fixtures.PostgreSql.Host;
 using LiteVerify.Generated;
@@ -11,12 +12,12 @@ return await LiteVerifyApplication.RunAsync(args, builder =>
         .UsePostgreSql(
             new PostgresHostOptions
             {
-                Mode = PostgresHostMode.Auto,
+                Mode = ContainerHostMode.Auto,
                 UseTmpfs = true,
                 UseFileCopyStrategy = true,
                 MaxConnections = 1000,
                 SharedBuffers = "512MB",
             },
             pg => pg.RegisterTemplate<HeavySchemaTemplate, HeavySchemaState>(
-                server => new HeavySchemaTemplate(server)));
+                host => new HeavySchemaTemplate(host)));
 });

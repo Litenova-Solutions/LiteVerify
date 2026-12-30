@@ -55,7 +55,7 @@ During compilation, the incremental syntax provider filters for public method de
 
 ### Compile-Time Rules (`VerificationRulesAnalyzer`)
 
-In the same compilation pass, `VerificationRulesAnalyzer` checks method syntax/semantic trees for `LV1001` (banned non-deterministic calls in `[Simulation]`), `LV1002` (missing terminal assertion or proof call), `LV1004` (constant or self-comparable tautologies on `Expectation<TValue>`), and a compilation-end check for `LV1003` when `<LiteVerifyRequireProductionReference>true</LiteVerifyRequireProductionReference>` is enabled via `buildTransitive/LiteVerify.SourceGen.props`.
+In the same compilation pass, `VerificationRulesAnalyzer` checks method syntax/semantic trees for `LV1001` (banned non-deterministic calls in `[Simulation]`), `LV1002` (missing terminal assertion or proof call), `LV1004` (constant or self-comparable tautologies on `Expectation<TValue>`), `LV1005` (returning `Task<T>` or `ValueTask<T>` from verification methods), `LV1006` (non-public or open-generic verification methods/types that cannot be discovered), `LV1007` (`FixtureLease<TState>` parameters with no matching `[UseFixture<TFixture>]`), and a compilation-end check for `LV1003` when `<LiteVerifyRequireProductionReference>true</LiteVerifyRequireProductionReference>` is enabled via `buildTransitive/LiteVerify.SourceGen.props`.
 
 ## Execution Engine, Seeding, and Shrinking (`LiteVerify`)
 
@@ -63,7 +63,7 @@ In the same compilation pass, `VerificationRulesAnalyzer` checks method syntax/s
 
 `VerificationRunner` collects descriptors from all registered `IVerificationManifest` instances and runs them concurrently under a `SemaphoreSlim(MaxConcurrency)` throttle (default `Environment.ProcessorCount`). When `--fail-fast` is active, the first failing, falsified, or refuted item cancels a linked token so queued items are skipped cleanly.
 
-`FixtureRegistry` instantiates and initializes each registered `ITestFixture<TState>` lazily on first lease request behind a `SemaphoreSlim(1, 1)` gate, cleaning up partially initialized fixtures on error. At session teardown, `VerificationRunner.DisposeAsync` disposes all fixtures first and then disposes session-scoped resources (such as `PostgresServer`) so cloned databases drop before their host container stops.
+`FixtureRegistry` instantiates and initializes each registered `ITestFixture<TState>` lazily on first lease request with lock-free cache hits, parallel initialization of independent fixtures, re-entrant composite fixture support with cycle detection, and cleanup of partially initialized fixtures on error. At session teardown, `VerificationRunner.DisposeAsync` disposes all fixtures first and then disposes session-scoped resources (such as `PostgresHost`, `SqlServerHost`, and `MySqlHost`) so cloned databases drop before their host containers stop.
 
 ### Deterministic Seeding and Parallel Sweeps (`TestExecutor`)
 
@@ -83,13 +83,13 @@ When no `--seed` flag is supplied, `TestExecutor` computes a stable 64-bit FNV-1
 
 ### PostgreSQL 18 (`LiteVerify.Fixtures.PostgreSql`)
 
-`PostgresServer` lazily starts one shared instance per verification session: connecting to `LITEVERIFY_POSTGRES_URL` when present in `Auto` mode, or launching one `postgres:18-alpine` container via Testcontainers with `fsync=off`, `synchronous_commit=off`, `full_page_writes=off`, configurable `max_connections` and `shared_buffers`, and an optional `/var/lib/postgresql` `tmpfs` mount.
+`PostgresHost` (derived from `SharedContainerHost<PostgreSqlContainer>`) lazily starts one shared instance per verification session: connecting to `LITEVERIFY_POSTGRES_URL` when present in `ContainerHostMode.Auto` mode, or launching one `postgres:18-alpine` container via Testcontainers with `fsync=off`, `synchronous_commit=off`, `full_page_writes=off`, configurable `max_connections` and `shared_buffers`, `StartupTimeout`, and an optional `/var/lib/postgresql` `tmpfs` mount.
 
 `PostgresTemplate<TState>` isolates tests through three cooperating mechanisms:
 
 1. **Cross-process schema-hash caching:** When `TemplateCacheKey` is set against an external PostgreSQL server, `InitializeAsync` hashes `"{DatabasePrefix}:{cacheKey}"` with SHA-256 and coordinates creation under `pg_advisory_lock(hashtext(@key))` so concurrent test processes safely share one seeded template database. After `SeedTemplateAsync`, it evicts Npgsql connection pools (`NpgsqlConnection.ClearPool`) and runs `pg_terminate_backend` so the template is immediately cloneable.
-2. **Bounded savepoint pools (`IsolationMode.Savepoint`):** Maintains a `Channel<string>` pool of up to `MaxSavepointPoolSize` cloned databases (default `Math.Clamp(Environment.ProcessorCount, 2, 8)`). On external servers with a cache key, those savepoint pool databases (`<prefix>_sp_<hash>_<slot>`) persist across runs under advisory locks. Each test acquires a pooled database, opens an `NpgsqlConnection` and `NpgsqlTransaction`, and rolls back and returns the database on lease disposal.
-3. **PostgreSQL 18 `FILE_COPY` cloning (`IsolationMode.ClonedDatabase`):** Runs `CREATE DATABASE ... TEMPLATE ... STRATEGY = FILE_COPY` serialized through a `SemaphoreSlim(1, 1)` gate with backoff retries (up to 16 attempts) on SQLSTATE `55006` (source database in use). On lease disposal, it clears the Npgsql pool and drops the clone via `DROP DATABASE IF EXISTS ... WITH (FORCE)`. `IsolationMode.ReadOnly` also clones an isolated database so read connections never hold locks against the template database during concurrent `FILE_COPY` clones.
+2. **Bounded savepoint pools (`IsolationMode.Savepoint`):** Uses `SavepointDatabasePool` (a `Channel<string>` pool of up to `MaxSavepointPoolSize` cloned databases, defaulting to `SavepointDatabasePool.DefaultMaxPoolSize`). On external servers with a cache key, those savepoint pool databases (`<prefix>_sp_<hash>_<slot>`) persist across runs under advisory locks. Each test acquires a pooled database, opens an `NpgsqlConnection` and `NpgsqlTransaction`, and rolls back and returns the database on lease disposal.
+3. **PostgreSQL 18 `FILE_COPY` cloning (`IsolationMode.ClonedDatabase`):** Runs `CREATE DATABASE ... TEMPLATE ... STRATEGY = FILE_COPY` serialized through a `SemaphoreSlim(1, 1)` gate with backoff retries (up to 16 attempts) on SQLSTATE `55006` (source database in use). On lease disposal, `BackgroundDatabaseDropper` clears the Npgsql pool and drops the clone via `DROP DATABASE IF EXISTS ... WITH (FORCE)` asynchronously without stalling the next test. `IsolationMode.ReadOnly` shares one seeded read-only database rather than cloning per lease.
 
 ### SQLite (`LiteVerify.Fixtures.Sqlite`)
 

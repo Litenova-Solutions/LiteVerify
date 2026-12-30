@@ -180,11 +180,12 @@ public static class Verify
             });
         }
 
-        var stopwatch = Stopwatch.StartNew();
-        while (stopwatch.Elapsed < timeout)
+        var startTimestamp = Stopwatch.GetTimestamp();
+        TimeSpan elapsedTime;
+        while ((elapsedTime = Stopwatch.GetElapsedTime(startTimestamp)) < timeout)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var remaining = timeout - stopwatch.Elapsed;
+            var remaining = timeout - elapsedTime;
             var delay = remaining < step ? remaining : step;
             if (delay > TimeSpan.Zero)
             {

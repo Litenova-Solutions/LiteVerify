@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.ExceptionServices;
 using LiteVerify.Abstractions.Discovery;
 using LiteVerify.Abstractions.Fixtures;
 using LiteVerify.Abstractions.Outcomes;
@@ -38,6 +39,11 @@ public sealed class VerificationRunner : IAsyncDisposable
     ///     Named exclusive resource locks acquired in canonical ordinal order.
     /// </summary>
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _resourceLocks = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     Tracks whether disposal has already started or completed.
+    /// </summary>
+    private int _disposed;
 
     /// <summary>
     ///     Creates a runner over compiled manifests, fixtures, services, and session resources.
@@ -101,97 +107,105 @@ public sealed class VerificationRunner : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(descriptors);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+
+        if (descriptors.Count == 0)
+        {
+            return [];
+        }
+
         var effectiveOptions = options ?? new RunOptions();
         var maxConcurrency = Math.Max(1, effectiveOptions.MaxConcurrency);
+        var workerCount = Math.Min(maxConcurrency, descriptors.Count);
 
         var reports = new TestReport[descriptors.Count];
+        var nextIndex = -1;
         var failed = 0;
 
-        using var semaphore = new SemaphoreSlim(maxConcurrency, maxConcurrency);
-        var tasks = new Task[descriptors.Count];
-
-        for (var i = 0; i < descriptors.Count; i++)
+        var workers = new Task[workerCount];
+        for (var w = 0; w < workerCount; w++)
         {
-            var index = i;
-            var descriptor = descriptors[i];
-            tasks[i] = Task.Run(
+            workers[w] = Task.Run(
                 async () =>
                 {
-                    var resourceLocks = ResolveOrderedResourceLocks(descriptor.ExclusiveResources);
-                    var acquiredResources = 0;
-                    var semaphoreAcquired = false;
-
-                    try
+                    while (true)
                     {
-                        foreach (var resourceLock in resourceLocks)
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var index = Interlocked.Increment(ref nextIndex);
+                        if (index >= descriptors.Count)
                         {
-                            await resourceLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-                            acquiredResources++;
+                            break;
                         }
 
-                        await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
-                        semaphoreAcquired = true;
+                        var descriptor = descriptors[index];
+                        var resourceLocks = ResolveOrderedResourceLocks(descriptor.ExclusiveResources);
+                        var acquiredResources = 0;
 
-                        if (effectiveOptions.FailFast && Volatile.Read(ref failed) != 0)
+                        try
                         {
-                            var skipped = new TestReport
+                            foreach (var resourceLock in resourceLocks)
                             {
-                                Descriptor = descriptor,
-                                Outcome = new TestOutcome.Skipped { Reason = "Skipped due to fail-fast." },
-                                StartedAtUtc = DateTimeOffset.UtcNow,
-                                Duration = TimeSpan.Zero,
-                            };
-                            reports[index] = skipped;
-                            if (onCompleted is not null)
-                            {
-                                await onCompleted(skipped).ConfigureAwait(false);
+                                await resourceLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+                                acquiredResources++;
                             }
 
-                            return;
+                            if (effectiveOptions.FailFast && Volatile.Read(ref failed) != 0)
+                            {
+                                var skipped = new TestReport
+                                {
+                                    Descriptor = descriptor,
+                                    Outcome = new TestOutcome.Skipped { Reason = "Skipped due to fail-fast." },
+                                    StartedAtUtc = DateTimeOffset.UtcNow,
+                                    Duration = TimeSpan.Zero,
+                                };
+                                reports[index] = skipped;
+                                if (onCompleted is not null)
+                                {
+                                    await onCompleted(skipped).ConfigureAwait(false);
+                                }
+
+                                continue;
+                            }
+
+                            if (onStarting is not null)
+                            {
+                                await onStarting(descriptor).ConfigureAwait(false);
+                            }
+
+                            var report = await _executor
+                                .ExecuteAsync(
+                                    descriptor,
+                                    effectiveOptions.ExplicitSeed,
+                                    effectiveOptions.FailOnSkip,
+                                    maxConcurrency,
+                                    cancellationToken)
+                                .ConfigureAwait(false);
+
+                            reports[index] = report;
+
+                            if (report.Outcome is TestOutcome.Failed or TestOutcome.Falsified or TestOutcome.Refuted)
+                            {
+                                Interlocked.Exchange(ref failed, 1);
+                            }
+
+                            if (onCompleted is not null)
+                            {
+                                await onCompleted(report).ConfigureAwait(false);
+                            }
                         }
-
-                        if (onStarting is not null)
+                        finally
                         {
-                            await onStarting(descriptor).ConfigureAwait(false);
-                        }
-
-                        var report = await _executor
-                            .ExecuteAsync(
-                                descriptor,
-                                effectiveOptions.ExplicitSeed,
-                                effectiveOptions.FailOnSkip,
-                                cancellationToken)
-                            .ConfigureAwait(false);
-
-                        reports[index] = report;
-
-                        if (report.Outcome is TestOutcome.Failed or TestOutcome.Falsified or TestOutcome.Refuted)
-                        {
-                            Interlocked.Exchange(ref failed, 1);
-                        }
-
-                        if (onCompleted is not null)
-                        {
-                            await onCompleted(report).ConfigureAwait(false);
-                        }
-                    }
-                    finally
-                    {
-                        if (semaphoreAcquired)
-                        {
-                            semaphore.Release();
-                        }
-
-                        for (var r = acquiredResources - 1; r >= 0; r--)
-                        {
-                            resourceLocks[r].Release();
+                            for (var r = acquiredResources - 1; r >= 0; r--)
+                            {
+                                resourceLocks[r].Release();
+                            }
                         }
                     }
                 },
                 cancellationToken);
         }
 
-        await Task.WhenAll(tasks).ConfigureAwait(false);
+        await Task.WhenAll(workers).ConfigureAwait(false);
         return reports;
     }
 
@@ -201,18 +215,60 @@ public sealed class VerificationRunner : IAsyncDisposable
     /// <returns>Completes once fixtures, session resources, and resource locks are disposed.</returns>
     public async ValueTask DisposeAsync()
     {
-        await _fixtures.DisposeAsync().ConfigureAwait(false);
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        List<Exception>? exceptions = null;
+
+        try
+        {
+            await _fixtures.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            exceptions ??= [];
+            exceptions.Add(ex);
+        }
+
         for (var i = _sessionResources.Count - 1; i >= 0; i--)
         {
-            await _sessionResources[i].DisposeAsync().ConfigureAwait(false);
+            try
+            {
+                await _sessionResources[i].DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                exceptions ??= [];
+                exceptions.Add(ex);
+            }
         }
 
         foreach (var resourceLock in _resourceLocks.Values)
         {
-            resourceLock.Dispose();
+            try
+            {
+                resourceLock.Dispose();
+            }
+            catch (Exception ex)
+            {
+                exceptions ??= [];
+                exceptions.Add(ex);
+            }
         }
 
         _resourceLocks.Clear();
+
+        if (exceptions is not null)
+        {
+            if (exceptions.Count == 1)
+            {
+                ExceptionDispatchInfo.Capture(exceptions[0]).Throw();
+            }
+
+            throw new AggregateException("One or more runner resources failed during disposal.", exceptions);
+        }
     }
 
     /// <summary>
@@ -225,6 +281,17 @@ public sealed class VerificationRunner : IAsyncDisposable
         if (exclusiveResources.Count == 0)
         {
             return [];
+        }
+
+        if (exclusiveResources.Count == 1)
+        {
+            var single = exclusiveResources[0];
+            if (string.IsNullOrWhiteSpace(single))
+            {
+                return [];
+            }
+
+            return [_resourceLocks.GetOrAdd(single, static _ => new SemaphoreSlim(1, 1))];
         }
 
         var orderedNames = exclusiveResources

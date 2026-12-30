@@ -4,18 +4,18 @@ using LiteVerify.Fixtures.MySql.Templates;
 namespace LiteVerify.Fixtures.MySql;
 
 /// <summary>
-///     Builder extensions wiring a shared MySQL server and <see cref="MySqlTemplate{TState}" /> fixtures into
+///     Builder extensions wiring a shared MySQL host and <see cref="MySqlTemplate{TState}" /> fixtures into
 ///     <see cref="LiteVerifyBuilder" />.
 /// </summary>
 public static class LiteVerifyMySqlExtensions
 {
     /// <summary>
-    ///     Creates and registers a single shared <see cref="MySqlServer" /> for the verification session and invokes
+    ///     Creates and registers a single shared <see cref="MySqlHost" /> for the verification session and invokes
     ///     <paramref name="configure" /> to register fixtures bound to it.
     /// </summary>
     /// <param name="builder">The verification builder.</param>
     /// <param name="options">Optional MySQL host options.</param>
-    /// <param name="configure">Registers <see cref="MySqlTemplate{TState}" /> fixtures bound to the shared server.</param>
+    /// <param name="configure">Registers <see cref="MySqlTemplate{TState}" /> fixtures bound to the shared host.</param>
     /// <returns>The same builder instance.</returns>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="builder" /> or <paramref name="configure" /> is <see langword="null" />.
@@ -28,14 +28,14 @@ public static class LiteVerifyMySqlExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var server = new MySqlServer(options ?? new MySqlHostOptions());
-        builder.RegisterSessionResource(server);
-        configure(new MySqlRegistration(builder, server));
+        var host = new MySqlHost(options ?? new MySqlHostOptions());
+        builder.RegisterSessionResource(host);
+        configure(new MySqlRegistration(builder, host));
         return builder;
     }
 
     /// <summary>
-    ///     Creates and registers a single shared <see cref="MySqlServer" /> together with the default
+    ///     Creates and registers a single shared <see cref="MySqlHost" /> together with the default
     ///     <see cref="MySqlDatabaseFixture" />.
     /// </summary>
     /// <param name="builder">The verification builder.</param>
@@ -48,66 +48,56 @@ public static class LiteVerifyMySqlExtensions
         this LiteVerifyBuilder builder,
         MySqlHostOptions? options = null)
     {
+        ArgumentNullException.ThrowIfNull(builder);
         return builder.UseMySql(options, static registration => registration.RegisterDatabaseFixture());
     }
 
     /// <summary>
-    ///     Fluent registration scope binding <see cref="MySqlTemplate{TState}" /> fixtures to one shared server.
+    ///     Fluent registration scope binding <see cref="MySqlTemplate{TState}" /> fixtures to one shared host.
     /// </summary>
     public sealed class MySqlRegistration
     {
-        /// <summary>
-        ///     Parent verification builder.
-        /// </summary>
         private readonly LiteVerifyBuilder _builder;
 
-        /// <summary>
-        ///     Shared MySQL server.
-        /// </summary>
-        private readonly MySqlServer _server;
+        private readonly MySqlHost _host;
 
-        /// <summary>
-        ///     Creates a registration scope bound to <paramref name="builder" /> and <paramref name="server" />.
-        /// </summary>
-        /// <param name="builder">The parent builder.</param>
-        /// <param name="server">The shared server.</param>
-        internal MySqlRegistration(LiteVerifyBuilder builder, MySqlServer server)
+        internal MySqlRegistration(LiteVerifyBuilder builder, MySqlHost host)
         {
             _builder = builder;
-            _server = server;
+            _host = host;
         }
 
         /// <summary>
-        ///     Shared MySQL server instance.
+        ///     Shared MySQL host instance.
         /// </summary>
-        public MySqlServer Server => _server;
+        public MySqlHost Host => _host;
 
         /// <summary>
-        ///     Registers a <typeparamref name="TTemplate" /> bound to the shared server.
+        ///     Registers a <typeparamref name="TTemplate" /> bound to the shared host.
         /// </summary>
         /// <typeparam name="TTemplate">The concrete template fixture type.</typeparam>
         /// <typeparam name="TState">The typed state exposed to tests.</typeparam>
-        /// <param name="factory">Factory creating the template over the shared server.</param>
+        /// <param name="factory">Factory creating the template over the shared host.</param>
         /// <returns>This registration scope.</returns>
         /// <exception cref="ArgumentNullException">
         ///     Thrown when <paramref name="factory" /> is <see langword="null" />.
         /// </exception>
-        public MySqlRegistration RegisterTemplate<TTemplate, TState>(Func<MySqlServer, TTemplate> factory)
+        public MySqlRegistration RegisterTemplate<TTemplate, TState>(Func<MySqlHost, TTemplate> factory)
             where TTemplate : MySqlTemplate<TState>
         {
             ArgumentNullException.ThrowIfNull(factory);
-            _builder.RegisterFixture<TTemplate, TState>(() => factory(_server));
+            _builder.RegisterFixture<TTemplate, TState>(() => factory(_host));
             return this;
         }
 
         /// <summary>
-        ///     Registers the default <see cref="MySqlDatabaseFixture" /> bound to the shared server.
+        ///     Registers the default <see cref="MySqlDatabaseFixture" /> bound to the shared host.
         /// </summary>
         /// <returns>This registration scope.</returns>
         public MySqlRegistration RegisterDatabaseFixture()
         {
             return RegisterTemplate<MySqlDatabaseFixture, MySqlLeaseContext>(
-                static server => new MySqlDatabaseFixture(server));
+                static host => new MySqlDatabaseFixture(host));
         }
     }
 }

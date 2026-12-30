@@ -25,7 +25,7 @@ LiteVerify addresses both directly through compile-time Roslyn discovery, single
 3. **Determinism by construction:** Wall-clock reads (`DateTime.UtcNow`), sleeps (`Task.Delay`, `Thread.Sleep`), unseeded randomness (`Random.Shared`), and random GUIDs (`Guid.NewGuid`) inside `[Simulation]` bodies are compile-time errors (`LV1001`).
 4. **Separate protocol semantics from boundary fidelity:** Verify business rules, concurrency interleavings, retries, leases, and time jumps in-process via `[Simulation]` and `[Property]`; verify SQL constraints, locks, migrations, and wire serialization against the real engine via pre-baked `[UseFixture<TFixture>]` templates.
 5. **Prove invariants mathematically where universal correctness matters:** Combine focused `[Test]` examples with `[Property]` sweeps and `Z3` `[Theorem]` proofs for financial arithmetic, rounding, conservation laws, and policy rules.
-6. **Guard against hollow tests at compile time:** Analyzers `LV1002`, `LV1003`, and `LV1004` reject empty tests, tautological expectations, and proof assemblies that reference no production code.
+6. **Guard against hollow tests and broken wiring at compile time:** Analyzers `LV1002`-`LV1007` reject empty tests, proof assemblies that reference no production code, tautological expectations, invalid `Task<T>`/`ValueTask<T>` verification return types, undiscoverable non-public or open-generic verification methods/types, and unmatched `FixtureLease<TState>` parameters.
 7. **Consumer-agnostic modularity:** `LiteVerify.Abstractions` carries zero NuGet dependencies, every optional package states its role in its package name, and no consumer domain terminology enters LiteVerify APIs or CLI flags.
 
 ## Non-Goals

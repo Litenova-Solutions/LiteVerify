@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Confluent.Kafka;
 using Confluent.Kafka.Admin;
 using DotNet.Testcontainers.Containers;
@@ -55,9 +56,34 @@ public sealed class KafkaFixture : ContainerFixture<IContainer, KafkaLease>
     public const string DefaultExternalEndpointEnvironmentVariable = "LITEVERIFY_KAFKA_BOOTSTRAP_SERVERS";
 
     /// <summary>
+    ///     Timeout applied to topic deletion requests during lease cleanup.
+    /// </summary>
+    private static readonly TimeSpan CleanupTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>
     ///     Host configuration controlling broker family, image tags, timeouts, and naming.
     /// </summary>
     private readonly KafkaHostOptions _options;
+
+    /// <summary>
+    ///     Synchronizes creation and disposal of the cached session-scoped <see cref="IAdminClient" />.
+    /// </summary>
+    private readonly Lock _adminClientSync = new();
+
+    /// <summary>
+    ///     Cached session-scoped <see cref="IAdminClient" /> reused across warmup and lease cleanup.
+    /// </summary>
+    private IAdminClient? _adminClient;
+
+    /// <summary>
+    ///     Bootstrap servers string associated with <see cref="_adminClient" />.
+    /// </summary>
+    private string? _adminClientEndpoint;
+
+    /// <summary>
+    ///     Tracks whether <see cref="OnDisposingAsync" /> has run.
+    /// </summary>
+    private int _fixtureDisposed;
 
     /// <summary>
     ///     Creates a Kafka fixture with optional host configuration and Docker availability probe overrides.
@@ -133,27 +159,67 @@ public sealed class KafkaFixture : ContainerFixture<IContainer, KafkaLease>
     }
 
     /// <inheritdoc />
+    /// <exception cref="TimeoutException">
+    ///     Thrown when broker metadata cannot be retrieved before <see cref="KafkaHostOptions.WarmupTimeout" /> elapses.
+    /// </exception>
     protected override async ValueTask WarmupAsync(string endpoint, CancellationToken cancellationToken)
     {
-        var deadline = DateTimeOffset.UtcNow.Add(_options.WarmupTimeout);
-        while (DateTimeOffset.UtcNow < deadline)
+        var admin = GetOrCreateAdminClient(endpoint);
+        if (admin is null)
+        {
+            return;
+        }
+
+        var startedAt = Stopwatch.GetTimestamp();
+        var delay = TimeSpan.FromMilliseconds(50);
+        var maxDelay = TimeSpan.FromMilliseconds(500);
+        KafkaException? lastError = null;
+
+        while (Stopwatch.GetElapsedTime(startedAt) < _options.WarmupTimeout)
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                using var admin = new AdminClientBuilder(new AdminClientConfig
-                {
-                    BootstrapServers = endpoint,
-                }).Build();
-
                 _ = admin.GetMetadata(TimeSpan.FromSeconds(5));
                 return;
             }
-            catch (KafkaException)
+            catch (KafkaException ex)
             {
-                await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken).ConfigureAwait(false);
+                lastError = ex;
+                var remaining = _options.WarmupTimeout - Stopwatch.GetElapsedTime(startedAt);
+                if (remaining <= TimeSpan.Zero)
+                {
+                    break;
+                }
+
+                var wait = delay < remaining ? delay : remaining;
+                await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
+                var nextDelay = delay * 2;
+                delay = nextDelay < maxDelay ? nextDelay : maxDelay;
             }
         }
+
+        var message = $"Kafka broker at '{endpoint}' did not respond to metadata requests within {_options.WarmupTimeout}.";
+        throw lastError is null ? new TimeoutException(message) : new TimeoutException(message, lastError);
+    }
+
+    /// <inheritdoc />
+    protected override ValueTask OnDisposingAsync()
+    {
+        IAdminClient? adminClient = null;
+        lock (_adminClientSync)
+        {
+            if (_fixtureDisposed == 0)
+            {
+                _fixtureDisposed = 1;
+                adminClient = _adminClient;
+                _adminClient = null;
+                _adminClientEndpoint = null;
+            }
+        }
+
+        adminClient?.Dispose();
+        return ValueTask.CompletedTask;
     }
 
     /// <inheritdoc />
@@ -173,11 +239,39 @@ public sealed class KafkaFixture : ContainerFixture<IContainer, KafkaLease>
     }
 
     /// <summary>
+    ///     Returns the cached <see cref="IAdminClient" /> for <paramref name="endpoint" />, creating it once per endpoint.
+    /// </summary>
+    private IAdminClient? GetOrCreateAdminClient(string endpoint)
+    {
+        lock (_adminClientSync)
+        {
+            if (_fixtureDisposed != 0)
+            {
+                return null;
+            }
+
+            if (_adminClient is not null &&
+                string.Equals(_adminClientEndpoint, endpoint, StringComparison.Ordinal))
+            {
+                return _adminClient;
+            }
+
+            _adminClient?.Dispose();
+            _adminClient = new AdminClientBuilder(new AdminClientConfig
+            {
+                BootstrapServers = endpoint,
+            }).Build();
+            _adminClientEndpoint = endpoint;
+            return _adminClient;
+        }
+    }
+
+    /// <summary>
     ///     Performs best-effort deletion of topics tracked through a released lease.
     /// </summary>
     /// <param name="lease">The lease being released.</param>
     /// <returns>Completes when best-effort topic deletion finishes.</returns>
-    private static async ValueTask CleanupLeaseAsync(KafkaLease lease)
+    private async ValueTask CleanupLeaseAsync(KafkaLease lease)
     {
         var topics = lease.GetTrackedTopics();
         if (topics.Count == 0)
@@ -185,14 +279,21 @@ public sealed class KafkaFixture : ContainerFixture<IContainer, KafkaLease>
             return;
         }
 
+        var admin = GetOrCreateAdminClient(lease.BootstrapServers);
+        if (admin is null)
+        {
+            return;
+        }
+
         try
         {
-            using var admin = new AdminClientBuilder(new AdminClientConfig
-            {
-                BootstrapServers = lease.BootstrapServers,
-            }).Build();
-
-            await admin.DeleteTopicsAsync(topics).ConfigureAwait(false);
+            await admin.DeleteTopicsAsync(
+                topics,
+                new DeleteTopicsOptions
+                {
+                    RequestTimeout = CleanupTimeout,
+                    OperationTimeout = CleanupTimeout,
+                }).ConfigureAwait(false);
         }
         catch (DeleteTopicsException)
         {

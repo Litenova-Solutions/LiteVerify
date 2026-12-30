@@ -19,6 +19,7 @@ LiteVerify.Diagnostics.ScopedActivityCapture.ScopedActivityCapture(string! sourc
 LiteVerify.Diagnostics.ScopedActivityCapture.TraceId.get -> System.Diagnostics.ActivityTraceId
 LiteVerify.Diagnostics.ScopedMetricCapture
 LiteVerify.Diagnostics.ScopedMetricCapture.Dispose() -> void
+LiteVerify.Diagnostics.ScopedMetricCapture.EnterScope(string! tagKey, object? tagValue) -> System.IDisposable!
 LiteVerify.Diagnostics.ScopedMetricCapture.Measurements.get -> System.Collections.Generic.IReadOnlyList<LiteVerify.Diagnostics.RecordedMeasurement!>!
 LiteVerify.Diagnostics.ScopedMetricCapture.ScopedMetricCapture(System.Collections.Generic.IReadOnlyCollection<string!>! meterNames, string? filterTagKey = null, object? filterTagValue = null) -> void
 LiteVerify.Diagnostics.ScopedMetricCapture.ScopedMetricCapture(string! meterName, string? filterTagKey = null, object? filterTagValue = null) -> void
@@ -125,7 +126,6 @@ override LiteVerify.Streams.FaultInjectingDuplexStream.Seek(long offset, System.
 override LiteVerify.Streams.FaultInjectingDuplexStream.SetLength(long value) -> void
 override LiteVerify.Streams.FaultInjectingDuplexStream.Write(byte[]! buffer, int offset, int count) -> void
 override LiteVerify.Streams.FaultInjectingDuplexStream.WriteAsync(System.ReadOnlyMemory<byte> buffer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
-static LiteVerify.Diagnostics.ScopedMetricCapture.EnterScope(string! tagKey, object? tagValue) -> System.IDisposable!
 static LiteVerify.Execution.VerificationReportWriter.Write(string! outputPath, System.Collections.Generic.IReadOnlyList<LiteVerify.Abstractions.Outcomes.TestReport!>! reports) -> void
 static LiteVerify.Scoping.EnvScope.Set(string! name, string? value) -> LiteVerify.Scoping.EnvScope!
 static LiteVerify.Scoping.EnvScope.SetMany(System.Collections.Generic.IReadOnlyDictionary<string!, string?>! values) -> LiteVerify.Scoping.EnvScope!

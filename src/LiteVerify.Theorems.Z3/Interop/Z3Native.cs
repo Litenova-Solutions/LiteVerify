@@ -25,6 +25,15 @@ internal static partial class Z3Native
     ];
 
     /// <summary>
+    ///     Common macOS Homebrew library locations probed when bare library names are not on the dynamic linker path.
+    /// </summary>
+    private static readonly string[] MacOsHomebrewLibraryPaths =
+    [
+        "/opt/homebrew/lib/libz3.dylib",
+        "/usr/local/lib/libz3.dylib",
+    ];
+
+    /// <summary>
     ///     Registers the cross-platform <c>libz3</c> native library resolver.
     /// </summary>
     static Z3Native()
@@ -43,6 +52,17 @@ internal static partial class Z3Native
                     if (NativeLibrary.TryLoad(candidate, assembly, searchPath, out var handle))
                     {
                         return handle;
+                    }
+                }
+
+                if (OperatingSystem.IsMacOS())
+                {
+                    foreach (var homebrewPath in MacOsHomebrewLibraryPaths)
+                    {
+                        if (NativeLibrary.TryLoad(homebrewPath, out var handle))
+                        {
+                            return handle;
+                        }
                     }
                 }
 
@@ -102,6 +122,82 @@ internal static partial class Z3Native
     /// <param name="solver">Native solver handle.</param>
     [LibraryImport(LibraryName, EntryPoint = "Z3_solver_dec_ref")]
     internal static partial void SolverDecRef(nint ctx, nint solver);
+
+    /// <summary>
+    ///     Creates a Z3 parameter object.
+    /// </summary>
+    /// <param name="ctx">Native context handle.</param>
+    /// <returns>Native parameter handle.</returns>
+    [LibraryImport(LibraryName, EntryPoint = "Z3_mk_params")]
+    internal static partial nint MkParams(nint ctx);
+
+    /// <summary>
+    ///     Increments a parameter object's reference count.
+    /// </summary>
+    /// <param name="ctx">Native context handle.</param>
+    /// <param name="parameters">Native parameter handle.</param>
+    [LibraryImport(LibraryName, EntryPoint = "Z3_params_inc_ref")]
+    internal static partial void ParamsIncRef(nint ctx, nint parameters);
+
+    /// <summary>
+    ///     Decrements a parameter object's reference count.
+    /// </summary>
+    /// <param name="ctx">Native context handle.</param>
+    /// <param name="parameters">Native parameter handle.</param>
+    [LibraryImport(LibraryName, EntryPoint = "Z3_params_dec_ref")]
+    internal static partial void ParamsDecRef(nint ctx, nint parameters);
+
+    /// <summary>
+    ///     Assigns an unsigned integer parameter value on <paramref name="parameters" />.
+    /// </summary>
+    /// <param name="ctx">Native context handle.</param>
+    /// <param name="parameters">Native parameter handle.</param>
+    /// <param name="key">Symbol handle for the parameter name.</param>
+    /// <param name="value">Unsigned integer value.</param>
+    [LibraryImport(LibraryName, EntryPoint = "Z3_params_set_uint")]
+    internal static partial void ParamsSetUInt(nint ctx, nint parameters, nint key, uint value);
+
+    /// <summary>
+    ///     Applies parameters to <paramref name="solver" />.
+    /// </summary>
+    /// <param name="ctx">Native context handle.</param>
+    /// <param name="solver">Native solver handle.</param>
+    /// <param name="parameters">Native parameter handle.</param>
+    [LibraryImport(LibraryName, EntryPoint = "Z3_solver_set_params")]
+    internal static partial void SolverSetParams(nint ctx, nint solver, nint parameters);
+
+    /// <summary>
+    ///     Pushes a backtracking scope onto <paramref name="solver" />.
+    /// </summary>
+    /// <param name="ctx">Native context handle.</param>
+    /// <param name="solver">Native solver handle.</param>
+    [LibraryImport(LibraryName, EntryPoint = "Z3_solver_push")]
+    internal static partial void SolverPush(nint ctx, nint solver);
+
+    /// <summary>
+    ///     Pops <paramref name="numScopes" /> backtracking scopes from <paramref name="solver" />.
+    /// </summary>
+    /// <param name="ctx">Native context handle.</param>
+    /// <param name="solver">Native solver handle.</param>
+    /// <param name="numScopes">Number of scopes to pop.</param>
+    [LibraryImport(LibraryName, EntryPoint = "Z3_solver_pop")]
+    internal static partial void SolverPop(nint ctx, nint solver, uint numScopes);
+
+    /// <summary>
+    ///     Interrupts the active solver computation on <paramref name="ctx" />.
+    /// </summary>
+    /// <param name="ctx">Native context handle.</param>
+    [LibraryImport(LibraryName, EntryPoint = "Z3_interrupt")]
+    internal static partial void Interrupt(nint ctx);
+
+    /// <summary>
+    ///     Configures the native Z3 error handler callback for <paramref name="ctx" />.
+    ///     Passing <see cref="nint.Zero" /> disables Z3's default process-terminating error handler.
+    /// </summary>
+    /// <param name="ctx">Native context handle.</param>
+    /// <param name="handler">Native callback pointer, or <see cref="nint.Zero" /> to disable the default handler.</param>
+    [LibraryImport(LibraryName, EntryPoint = "Z3_set_error_handler")]
+    internal static partial void SetErrorHandler(nint ctx, nint handler);
 
     /// <summary>
     ///     Asserts a boolean AST constraint into <paramref name="solver" />.

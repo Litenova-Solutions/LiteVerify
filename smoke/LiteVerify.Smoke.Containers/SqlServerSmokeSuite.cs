@@ -46,6 +46,15 @@ public sealed class SqlServerSmokeSuite
         await using var connB = new SqlConnection(lease.State.Lease.ConnectionString);
         await Task.WhenAll(connA.OpenAsync(cancellationToken), connB.OpenAsync(cancellationToken));
 
+        await using (var baselineCmd = new SqlCommand(
+            "SELECT COUNT(*) FROM ledger_entries WHERE code = @code;",
+            connA))
+        {
+            baselineCmd.Parameters.AddWithValue("@code", SqlLedgerTemplate.SeedCode);
+            var baselineCount = Convert.ToInt32(await baselineCmd.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
+            Expect.That(baselineCount).IsEqualTo(1);
+        }
+
         await using (var insertCmd = new SqlCommand(
             "INSERT INTO ledger_entries (code, amount_cents) VALUES ('CLONE-A', 750);",
             connA))

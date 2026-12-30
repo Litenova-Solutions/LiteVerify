@@ -56,38 +56,59 @@ internal static class MtpNodeMapper
             ? report.Descriptor.TypeName
             : $"{report.Descriptor.Namespace}.{report.Descriptor.TypeName}";
 
-        var properties = new List<IProperty>(7)
-        {
-            stateProperty,
-            CreateMethodIdentifier(report.Descriptor),
-            CreateFileLocation(report.Descriptor),
-            new TrxFullyQualifiedTypeNameProperty(fqn),
-            new TimingProperty(new TimingInfo(report.StartedAtUtc, report.StartedAtUtc + report.Duration, report.Duration)),
-        };
-
         var combinedOutput = BuildStandardOutput(report);
-        if (!string.IsNullOrWhiteSpace(combinedOutput))
-        {
-            properties.Add(new StandardOutputProperty(combinedOutput));
-        }
 
-        if (report.Artifacts.Count > 0)
+        PropertyBag properties;
+        if (report.Artifacts.Count == 0)
         {
+            properties = !string.IsNullOrWhiteSpace(combinedOutput)
+                ? new PropertyBag(
+                    stateProperty,
+                    CreateMethodIdentifier(report.Descriptor),
+                    CreateFileLocation(report.Descriptor),
+                    new TrxFullyQualifiedTypeNameProperty(fqn),
+                    new TimingProperty(new TimingInfo(report.StartedAtUtc, report.StartedAtUtc + report.Duration, report.Duration)),
+                    new StandardOutputProperty(combinedOutput))
+                : new PropertyBag(
+                    stateProperty,
+                    CreateMethodIdentifier(report.Descriptor),
+                    CreateFileLocation(report.Descriptor),
+                    new TrxFullyQualifiedTypeNameProperty(fqn),
+                    new TimingProperty(new TimingInfo(report.StartedAtUtc, report.StartedAtUtc + report.Duration, report.Duration)));
+        }
+        else
+        {
+            var propertyList = new List<IProperty>(6 + report.Artifacts.Count)
+            {
+                stateProperty,
+                CreateMethodIdentifier(report.Descriptor),
+                CreateFileLocation(report.Descriptor),
+                new TrxFullyQualifiedTypeNameProperty(fqn),
+                new TimingProperty(new TimingInfo(report.StartedAtUtc, report.StartedAtUtc + report.Duration, report.Duration)),
+            };
+
+            if (!string.IsNullOrWhiteSpace(combinedOutput))
+            {
+                propertyList.Add(new StandardOutputProperty(combinedOutput));
+            }
+
             foreach (var artifact in report.Artifacts)
             {
                 var fileInfo = ResolveArtifactFile(artifact);
                 if (fileInfo is not null)
                 {
-                    properties.Add(new FileArtifactProperty(fileInfo, artifact.Name, artifact.Description ?? string.Empty));
+                    propertyList.Add(new FileArtifactProperty(fileInfo, artifact.Name, artifact.Description ?? string.Empty));
                 }
             }
+
+            properties = new PropertyBag([.. propertyList]);
         }
 
         return new TestNode
         {
             Uid = new TestNodeUid(report.Descriptor.Id.Value),
             DisplayName = report.Descriptor.DisplayName,
-            Properties = new PropertyBag([.. properties]),
+            Properties = properties,
         };
     }
 
@@ -196,13 +217,16 @@ internal static class MtpNodeMapper
     /// <returns>The method identifier property.</returns>
     private static TestMethodIdentifierProperty CreateMethodIdentifier(TestDescriptor descriptor)
     {
+        var parameterTypeFullNames = descriptor.ParameterTypeFullNames as string[]
+            ?? [.. descriptor.ParameterTypeFullNames];
+
         return new TestMethodIdentifierProperty(
             assemblyFullName: descriptor.AssemblyFullName,
             @namespace: descriptor.Namespace,
             typeName: descriptor.TypeName,
             methodName: descriptor.MethodName,
             methodArity: descriptor.MethodArity,
-            parameterTypeFullNames: [.. descriptor.ParameterTypeFullNames],
+            parameterTypeFullNames: parameterTypeFullNames,
             returnTypeFullName: descriptor.ReturnTypeFullName);
     }
 

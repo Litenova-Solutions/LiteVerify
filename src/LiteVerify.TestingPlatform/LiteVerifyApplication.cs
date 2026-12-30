@@ -59,7 +59,8 @@ public static class LiteVerifyApplication
     ///     Thrown when <paramref name="args" /> or <paramref name="configure" /> is <see langword="null" />.
     /// </exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when <c>--shard</c> is supplied with an invalid <c>&lt;index&gt;/&lt;total&gt;</c> value.
+    ///     Thrown when <c>--shard</c>, <c>--seed</c>, <c>--max-concurrency</c>, <c>--slowest</c>, <c>--kind</c>, or
+    ///     <c>--report-json</c> is supplied with an invalid value.
     /// </exception>
     public static async Task<int> RunAsync(
         string[] args,
@@ -70,42 +71,53 @@ public static class LiteVerifyApplication
         ArgumentNullException.ThrowIfNull(configure);
 
         var parsed = ExtractLiteVerifyArguments(args);
+        var previousUpdateSnapshots = Environment.GetEnvironmentVariable("LITEVERIFY_UPDATE_SNAPSHOTS");
 
-        if (parsed.UpdateSnapshots)
+        try
         {
-            Environment.SetEnvironmentVariable("LITEVERIFY_UPDATE_SNAPSHOTS", "1");
+            if (parsed.UpdateSnapshots)
+            {
+                Environment.SetEnvironmentVariable("LITEVERIFY_UPDATE_SNAPSHOTS", "1");
+            }
+
+            var verifyBuilder = new LiteVerifyBuilder();
+            configure(verifyBuilder);
+
+            var options = new RunOptions
+            {
+                MaxConcurrency = parsed.MaxConcurrency ?? verifyBuilder.Options.MaxConcurrency,
+                ExplicitSeed = parsed.Seed ?? verifyBuilder.Options.ExplicitSeed,
+                FailFast = parsed.FailFast ?? verifyBuilder.Options.FailFast,
+                NameFilters = parsed.NameFilters.Count > 0 ? parsed.NameFilters : verifyBuilder.Options.NameFilters,
+                ExcludeNameFilters = parsed.ExcludeNameFilters.Count > 0 ? parsed.ExcludeNameFilters : verifyBuilder.Options.ExcludeNameFilters,
+                TagFilters = parsed.TagFilters.Count > 0 ? parsed.TagFilters : verifyBuilder.Options.TagFilters,
+                ExcludeTagFilters = parsed.ExcludeTagFilters.Count > 0 ? parsed.ExcludeTagFilters : verifyBuilder.Options.ExcludeTagFilters,
+                KindFilters = parsed.KindFilters.Count > 0 ? parsed.KindFilters : verifyBuilder.Options.KindFilters,
+                ShardIndex = parsed.ShardIndex ?? verifyBuilder.Options.ShardIndex,
+                ShardCount = parsed.ShardCount ?? verifyBuilder.Options.ShardCount,
+                FailOnSkip = parsed.FailOnSkip ?? verifyBuilder.Options.FailOnSkip,
+                SlowestCount = parsed.SlowestCount ?? verifyBuilder.Options.SlowestCount,
+                ReportJsonPath = parsed.ReportJsonPath ?? verifyBuilder.Options.ReportJsonPath,
+            };
+
+            var appBuilder = await TestApplication.CreateBuilderAsync(parsed.MtpArgs).ConfigureAwait(false);
+            appBuilder.CommandLine.AddProvider(() => new LiteVerifyCommandLineOptionsProvider());
+            appBuilder.AddTrxReportProvider();
+            configurePlatform?.Invoke(appBuilder);
+            appBuilder.RegisterTestFramework(
+                _ => new MtpCapabilities(),
+                (_, _) => new MtpTestFramework(() => verifyBuilder.Build(), options));
+
+            using var app = await appBuilder.BuildAsync().ConfigureAwait(false);
+            return await app.RunAsync().ConfigureAwait(false);
         }
-
-        var verifyBuilder = new LiteVerifyBuilder();
-        configure(verifyBuilder);
-
-        var options = new RunOptions
+        finally
         {
-            MaxConcurrency = parsed.MaxConcurrency ?? verifyBuilder.Options.MaxConcurrency,
-            ExplicitSeed = parsed.Seed ?? verifyBuilder.Options.ExplicitSeed,
-            FailFast = parsed.FailFast ?? verifyBuilder.Options.FailFast,
-            NameFilters = parsed.NameFilters.Count > 0 ? parsed.NameFilters : verifyBuilder.Options.NameFilters,
-            ExcludeNameFilters = parsed.ExcludeNameFilters.Count > 0 ? parsed.ExcludeNameFilters : verifyBuilder.Options.ExcludeNameFilters,
-            TagFilters = parsed.TagFilters.Count > 0 ? parsed.TagFilters : verifyBuilder.Options.TagFilters,
-            ExcludeTagFilters = parsed.ExcludeTagFilters.Count > 0 ? parsed.ExcludeTagFilters : verifyBuilder.Options.ExcludeTagFilters,
-            KindFilters = parsed.KindFilters.Count > 0 ? parsed.KindFilters : verifyBuilder.Options.KindFilters,
-            ShardIndex = parsed.ShardIndex ?? verifyBuilder.Options.ShardIndex,
-            ShardCount = parsed.ShardCount ?? verifyBuilder.Options.ShardCount,
-            FailOnSkip = parsed.FailOnSkip ?? verifyBuilder.Options.FailOnSkip,
-            SlowestCount = parsed.SlowestCount ?? verifyBuilder.Options.SlowestCount,
-            ReportJsonPath = parsed.ReportJsonPath ?? verifyBuilder.Options.ReportJsonPath,
-        };
-
-        var appBuilder = await TestApplication.CreateBuilderAsync(parsed.MtpArgs).ConfigureAwait(false);
-        appBuilder.CommandLine.AddProvider(() => new LiteVerifyCommandLineOptionsProvider());
-        appBuilder.AddTrxReportProvider();
-        configurePlatform?.Invoke(appBuilder);
-        appBuilder.RegisterTestFramework(
-            _ => new MtpCapabilities(),
-            (_, _) => new MtpTestFramework(() => verifyBuilder.Build(), options));
-
-        using var app = await appBuilder.BuildAsync().ConfigureAwait(false);
-        return await app.RunAsync().ConfigureAwait(false);
+            if (parsed.UpdateSnapshots)
+            {
+                Environment.SetEnvironmentVariable("LITEVERIFY_UPDATE_SNAPSHOTS", previousUpdateSnapshots);
+            }
+        }
     }
 
     /// <summary>
@@ -184,41 +196,45 @@ public static class LiteVerifyApplication
 
             if (TryReadOptionValue(args, ref i, "--report-json", out var reportJsonValue))
             {
-                if (!string.IsNullOrWhiteSpace(reportJsonValue))
+                if (string.IsNullOrWhiteSpace(reportJsonValue))
                 {
-                    reportJsonPath = reportJsonValue;
+                    throw new ArgumentException("Invalid --report-json value: destination path must not be empty.", nameof(args));
                 }
 
+                reportJsonPath = reportJsonValue;
                 continue;
             }
 
             if (TryReadOptionValue(args, ref i, "--seed", out var seedText))
             {
-                if (Seed.TryParse(seedText, out var seedValue))
+                if (!Seed.TryParse(seedText, out var seedValue))
                 {
-                    explicitSeed = seedValue;
+                    throw new ArgumentException($"Invalid --seed value '{seedText}': expected a valid seed.", nameof(args));
                 }
 
+                explicitSeed = seedValue;
                 continue;
             }
 
             if (TryReadOptionValue(args, ref i, "--max-concurrency", out var maxConcurrencyText))
             {
-                if (int.TryParse(maxConcurrencyText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 0)
+                if (!int.TryParse(maxConcurrencyText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) || parsed <= 0)
                 {
-                    maxConcurrency = parsed;
+                    throw new ArgumentException($"Invalid --max-concurrency value '{maxConcurrencyText}': expected a positive integer.", nameof(args));
                 }
 
+                maxConcurrency = parsed;
                 continue;
             }
 
             if (TryReadOptionValue(args, ref i, "--slowest", out var slowestText))
             {
-                if (int.TryParse(slowestText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 0)
+                if (!int.TryParse(slowestText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) || parsed <= 0)
                 {
-                    slowestCount = parsed;
+                    throw new ArgumentException($"Invalid --slowest value '{slowestText}': expected a positive integer.", nameof(args));
                 }
 
+                slowestCount = parsed;
                 continue;
             }
 
@@ -248,11 +264,14 @@ public static class LiteVerifyApplication
 
             if (TryReadOptionValue(args, ref i, "--kind", out var kindText))
             {
-                if (Enum.TryParse<TestKind>(kindText, ignoreCase: true, out var kind))
+                if (!Enum.TryParse<TestKind>(kindText, ignoreCase: true, out var kind) || !Enum.IsDefined(kind))
                 {
-                    kindFilters.Add(kind);
+                    throw new ArgumentException(
+                        $"Invalid --kind value '{kindText}': expected Test, Property, Simulation, or Theorem.",
+                        nameof(args));
                 }
 
+                kindFilters.Add(kind);
                 continue;
             }
 

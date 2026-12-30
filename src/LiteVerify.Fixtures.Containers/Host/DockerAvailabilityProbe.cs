@@ -8,8 +8,9 @@ namespace LiteVerify.Fixtures.Containers.Host;
 ///     Fast, process-cached Docker daemon availability probe shared across container-backed LiteVerify fixtures.
 /// </summary>
 /// <remarks>
-///     On Linux hosts where <c>/var/run/docker.sock</c> exists, a stale <c>tcp://</c> <c>DOCKER_HOST</c> override is
-///     cleared before probing so local daemon discovery remains reliable.
+///     Positive results (<see cref="FixtureAvailability.Available" />) are cached permanently on this probe instance
+///     until <see cref="ResetCache" /> is called. Unavailable results expire after a short TTL (5 seconds) so transient
+///     daemon hiccups do not permanently disable container fixtures for the entire process.
 /// </remarks>
 public sealed class DockerAvailabilityProbe : IDisposable
 {
@@ -19,34 +20,21 @@ public sealed class DockerAvailabilityProbe : IDisposable
     public const string DefaultUnavailableReason =
         "Docker daemon is unavailable. Start Docker Desktop or the Docker daemon and run verification again.";
 
+    private static readonly TimeSpan UnavailableCacheTtl = TimeSpan.FromSeconds(5);
+
     /// <summary>
     ///     Process-wide default probe sharing a memoized availability result across all container fixtures.
     /// </summary>
     public static DockerAvailabilityProbe Default { get; } = new(TimeSpan.FromSeconds(5));
 
-    /// <summary>
-    ///     Maximum wait duration for the <c>docker info</c> probe process.
-    /// </summary>
     private readonly TimeSpan _timeout;
 
-    /// <summary>
-    ///     Optional custom probe delegate used by tests to override process execution.
-    /// </summary>
     private readonly Func<CancellationToken, ValueTask<FixtureAvailability>>? _probeDelegate;
 
-    /// <summary>
-    ///     Serializes the one-time availability check.
-    /// </summary>
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    /// <summary>
-    ///     Memoized availability result.
-    /// </summary>
-    private FixtureAvailability? _cached;
+    private CachedAvailability? _cached;
 
-    /// <summary>
-    ///     Whether this probe instance has been disposed.
-    /// </summary>
     private int _disposed;
 
     /// <summary>
@@ -63,9 +51,9 @@ public sealed class DockerAvailabilityProbe : IDisposable
     }
 
     /// <summary>
-    ///     Creates a probe backed by a custom delegate evaluated once and memoized for subsequent calls.
+    ///     Creates a probe backed by a custom delegate whose availability result is cached using the probe's TTL policy.
     /// </summary>
-    /// <param name="probeDelegate">The asynchronous probe delegate evaluated once and cached.</param>
+    /// <param name="probeDelegate">The asynchronous probe delegate evaluated when no valid cache entry exists.</param>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="probeDelegate" /> is <see langword="null" />.
     /// </exception>
@@ -76,7 +64,8 @@ public sealed class DockerAvailabilityProbe : IDisposable
     }
 
     /// <summary>
-    ///     Checks whether Docker is reachable and memoizes the result for subsequent calls on this probe instance.
+    ///     Checks whether Docker is reachable, caching <see cref="FixtureAvailability.Available" /> permanently and
+    ///     unavailable results for 5 seconds.
     /// </summary>
     /// <param name="cancellationToken">Cancels probing while waiting for the gate or <c>docker info</c> process.</param>
     /// <returns>The cached or newly probed <see cref="FixtureAvailability" />.</returns>
@@ -86,7 +75,7 @@ public sealed class DockerAvailabilityProbe : IDisposable
     public async ValueTask<FixtureAvailability> CheckAsync(CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
-        if (_cached is { } cached)
+        if (TryGetCached() is { } cached)
         {
             return cached;
         }
@@ -95,7 +84,7 @@ public sealed class DockerAvailabilityProbe : IDisposable
         try
         {
             ObjectDisposedException.ThrowIf(_disposed != 0, this);
-            if (_cached is { } existing)
+            if (TryGetCached() is { } existing)
             {
                 return existing;
             }
@@ -110,13 +99,23 @@ public sealed class DockerAvailabilityProbe : IDisposable
                 result = await ProbeDaemonAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            _cached = result;
+            var entry = new CachedAvailability(result, result.IsAvailable ? 0 : Stopwatch.GetTimestamp());
+            Volatile.Write(ref _cached, entry);
+
             return result;
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>
+    ///     Clears any cached availability result so the next <see cref="CheckAsync" /> call re-probes the daemon.
+    /// </summary>
+    public void ResetCache()
+    {
+        Volatile.Write(ref _cached, null);
     }
 
     /// <summary>
@@ -146,27 +145,49 @@ public sealed class DockerAvailabilityProbe : IDisposable
     }
 
     /// <summary>
-    ///     Releases synchronization resources held by this probe instance.
+    ///     Marks this probe as disposed so subsequent checks throw <see cref="ObjectDisposedException" />.
     /// </summary>
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
-        {
-            return;
-        }
-
-        _gate.Dispose();
+        Interlocked.Exchange(ref _disposed, 1);
     }
 
-    /// <summary>
-    ///     Probes the local Docker daemon via socket presence and <c>docker info</c>.
-    /// </summary>
-    /// <param name="cancellationToken">Cancels probing.</param>
-    /// <returns>The availability result.</returns>
+    private FixtureAvailability? TryGetCached()
+    {
+        var cached = Volatile.Read(ref _cached);
+        if (cached is null)
+        {
+            return null;
+        }
+
+        if (cached.Availability.IsAvailable)
+        {
+            return cached.Availability;
+        }
+
+        if (cached.UnavailableTimestamp != 0 && Stopwatch.GetElapsedTime(cached.UnavailableTimestamp) < UnavailableCacheTtl)
+        {
+            return cached.Availability;
+        }
+
+        return null;
+    }
+
+    private sealed class CachedAvailability
+    {
+        public CachedAvailability(FixtureAvailability availability, long unavailableTimestamp)
+        {
+            Availability = availability;
+            UnavailableTimestamp = unavailableTimestamp;
+        }
+
+        public FixtureAvailability Availability { get; }
+
+        public long UnavailableTimestamp { get; }
+    }
+
     private async ValueTask<FixtureAvailability> ProbeDaemonAsync(CancellationToken cancellationToken)
     {
-        ClearStaleTcpDockerHost();
-
         var dockerHost = Environment.GetEnvironmentVariable("DOCKER_HOST");
         if (string.IsNullOrWhiteSpace(dockerHost) &&
             OperatingSystem.IsLinux() &&
@@ -200,12 +221,21 @@ public sealed class DockerAvailabilityProbe : IDisposable
 
             try
             {
-                await process.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+                // Drain both output streams concurrently with process exit so verbose output cannot deadlock pipes.
+                var stdoutTask = process.StandardOutput.ReadToEndAsync(timeoutCts.Token);
+                var stderrTask = process.StandardError.ReadToEndAsync(timeoutCts.Token);
+                var waitTask = process.WaitForExitAsync(timeoutCts.Token);
+                await Task.WhenAll(stdoutTask, stderrTask, waitTask).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 TryKill(process);
                 return FixtureAvailability.Unavailable(DefaultUnavailableReason);
+            }
+            catch (OperationCanceledException)
+            {
+                TryKill(process);
+                throw;
             }
 
             return process.ExitCode == 0
@@ -226,24 +256,6 @@ public sealed class DockerAvailabilityProbe : IDisposable
         }
     }
 
-    /// <summary>
-    ///     Clears a stale <c>tcp://</c> <c>DOCKER_HOST</c> override on Linux when the default local socket exists.
-    /// </summary>
-    private static void ClearStaleTcpDockerHost()
-    {
-        var dockerHost = Environment.GetEnvironmentVariable("DOCKER_HOST");
-        if (dockerHost?.StartsWith("tcp://", StringComparison.OrdinalIgnoreCase) == true &&
-            OperatingSystem.IsLinux() &&
-            File.Exists("/var/run/docker.sock"))
-        {
-            Environment.SetEnvironmentVariable("DOCKER_HOST", null);
-        }
-    }
-
-    /// <summary>
-    ///     Terminates a timed-out probe process without throwing if it already exited.
-    /// </summary>
-    /// <param name="process">The probe process to terminate.</param>
     private static void TryKill(Process process)
     {
         try

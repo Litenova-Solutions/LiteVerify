@@ -31,6 +31,16 @@ public sealed class FaultInjectingOutboxDispatcher : IOutboxDispatcher
     private readonly ITraceSink? _trace;
 
     /// <summary>
+    ///     Atomic counter for simulated transient faults injected so far.
+    /// </summary>
+    private int _injectedFailureCount;
+
+    /// <summary>
+    ///     Atomic counter for simulated duplicate deliveries injected so far.
+    /// </summary>
+    private int _injectedDuplicateCount;
+
+    /// <summary>
     ///     Wraps <paramref name="inner" /> with deterministic fault injection governed by <paramref name="random" />
     ///     and <paramref name="faults" />.
     /// </summary>
@@ -57,12 +67,12 @@ public sealed class FaultInjectingOutboxDispatcher : IOutboxDispatcher
     /// <summary>
     ///     Number of simulated transient faults injected so far.
     /// </summary>
-    public int InjectedFailureCount { get; private set; }
+    public int InjectedFailureCount => Volatile.Read(ref _injectedFailureCount);
 
     /// <summary>
     ///     Number of simulated duplicate deliveries injected so far.
     /// </summary>
-    public int InjectedDuplicateCount { get; private set; }
+    public int InjectedDuplicateCount => Volatile.Read(ref _injectedDuplicateCount);
 
     /// <inheritdoc />
     /// <exception cref="ArgumentNullException">
@@ -104,7 +114,7 @@ public sealed class FaultInjectingOutboxDispatcher : IOutboxDispatcher
 
         if (_faults.TransientFailureRate > 0.0 && _random.NextBool(_faults.TransientFailureRate))
         {
-            InjectedFailureCount++;
+            Interlocked.Increment(ref _injectedFailureCount);
             _trace?.Record("outbox.fault.transient", $"{message.ContractName}:{message.Id}");
             throw new InvalidOperationException($"Simulated transient outbox dispatch failure for '{message.ContractName}'.");
         }
@@ -114,7 +124,7 @@ public sealed class FaultInjectingOutboxDispatcher : IOutboxDispatcher
 
         if (_faults.DuplicateDeliveryRate > 0.0 && _random.NextBool(_faults.DuplicateDeliveryRate))
         {
-            InjectedDuplicateCount++;
+            Interlocked.Increment(ref _injectedDuplicateCount);
             _trace?.Record("outbox.fault.duplicate", $"{message.ContractName}:{message.Id}");
             await InvokeInnerAsync(message, kind, cancellationToken).ConfigureAwait(false);
         }

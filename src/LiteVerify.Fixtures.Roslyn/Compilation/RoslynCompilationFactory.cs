@@ -29,7 +29,7 @@ public static class RoslynCompilationFactory
     /// <param name="source">The C# source text to compile.</param>
     /// <param name="options">Optional compilation settings and additional references.</param>
     /// <returns>The constructed <see cref="CSharpCompilation" />.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="source" /> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="source" /> is <see langword="null" />.</exception>
     public static CSharpCompilation Create(string source, RoslynVerificationOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -44,7 +44,7 @@ public static class RoslynCompilationFactory
     /// <param name="options">Optional compilation settings and additional references.</param>
     /// <returns>The constructed <see cref="CSharpCompilation" />.</returns>
     /// <exception cref="ArgumentNullException">
-    ///     Thrown when <paramref name="sources" /> or any entry within it is <c>null</c>.
+    ///     Thrown when <paramref name="sources" /> or any entry within it is <see langword="null" />.
     /// </exception>
     public static CSharpCompilation Create(
         IReadOnlyList<RoslynSourceFile> sources,

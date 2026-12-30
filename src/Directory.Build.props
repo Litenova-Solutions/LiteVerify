@@ -31,8 +31,8 @@
     <NuGetAuditMode>all</NuGetAuditMode>
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>$(MSBuildThisFileDirectory)..\LiteVerify.snk</AssemblyOriginatorKeyFile>
-    <!-- SA1623 and SA1642 are intentionally suppressed so property and constructor summaries use direct domain prose instead of "Gets or sets..." and "Initializes a new instance..." boilerplate. -->
-    <NoWarn>$(NoWarn);SA1200;SA1633;SA1101;SA1309;SA1413;SA1516;SA1201;SA1202;SA1204;SA1503;SA1118;SA1512;SA1515;SA1623;SA1642;SA1649</NoWarn>
+    <!-- SA1623, SA1642, and SA1643 are intentionally suppressed so property, constructor, and finalizer summaries use direct domain prose instead of boilerplate. -->
+    <NoWarn>$(NoWarn);SA1200;SA1633;SA1101;SA1309;SA1413;SA1516;SA1201;SA1202;SA1204;SA1503;SA1118;SA1512;SA1515;SA1623;SA1642;SA1643;SA1649</NoWarn>
     <IsAotCompatible>true</IsAotCompatible>
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     <EnablePackageValidation>true</EnablePackageValidation>

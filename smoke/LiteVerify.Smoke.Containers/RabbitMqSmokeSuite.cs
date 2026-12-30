@@ -6,6 +6,7 @@ using LiteVerify.Abstractions.Fixtures;
 using LiteVerify.Fixtures.RabbitMq.Host;
 using LiteVerify.Fixtures.RabbitMq.Leases;
 using RabbitMQ.Client;
+using RabbitMQ.Client.Exceptions;
 
 namespace LiteVerify.Smoke.Containers;
 
@@ -101,5 +102,39 @@ public sealed class RabbitMqSmokeSuite
         Expect.That(receivedA).IsEqualTo("payload-for-a");
         Expect.That(crossDelivered).IsNull();
         Expect.That(lease.State.Prefix.Length > 0).IsTrue();
+    }
+
+    [Test]
+    [UseFixture<RabbitMqFixture>]
+    public async ValueTask CleanupAfterMissingQueue_DeletesRemainingTrackedQueue(
+        FixtureLease<RabbitMqLease> lease,
+        CancellationToken cancellationToken)
+    {
+        // Track a non-existent queue first so QueueDeleteAsync triggers AMQP NOT_FOUND (404)
+        // and closes the cleanup channel before the declared queue is deleted.
+        var missingQueue = lease.State.QueueName("does-not-exist");
+        var existingQueue = lease.State.QueueName("exists");
+
+        await using var connection = await lease.State.CreateConnectionAsync(cancellationToken: cancellationToken);
+        await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
+
+        await channel.QueueDeclareAsync(existingQueue, durable: true, exclusive: false, autoDelete: false, cancellationToken: cancellationToken);
+
+        Expect.That(lease.State.GetTrackedQueues()).ContainsItem(missingQueue);
+        Expect.That(lease.State.GetTrackedQueues()).ContainsItem(existingQueue);
+
+        await lease.DisposeAsync();
+
+        var deleted = false;
+        try
+        {
+            await channel.QueueDeclarePassiveAsync(existingQueue, cancellationToken);
+        }
+        catch (OperationInterruptedException ex) when (ex.ShutdownReason?.ReplyCode == 404)
+        {
+            deleted = true;
+        }
+
+        Expect.That(deleted).IsTrue();
     }
 }

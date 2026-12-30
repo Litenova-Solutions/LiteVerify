@@ -76,8 +76,9 @@ public sealed class MySqlLedgerState
 public sealed class MySqlLedgerTemplate : MySqlTemplate<MySqlLedgerState>
 {
     public const string SeedCode = "BASELINE-MYSQL-001";
+    public const string SeedAccountCode = "ACC-MAIN-001";
 
-    public MySqlLedgerTemplate(MySqlServer server)
+    public MySqlLedgerTemplate(MySqlHost server)
         : base(server)
     {
     }
@@ -89,14 +90,24 @@ public sealed class MySqlLedgerTemplate : MySqlTemplate<MySqlLedgerState>
         await using var conn = await context.OpenConnectionAsync(cancellationToken);
         await using var cmd = new MySqlCommand(
             """
+            CREATE TABLE ledger_accounts (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                account_code VARCHAR(64) NOT NULL UNIQUE
+            ) ENGINE=InnoDB;
             CREATE TABLE ledger_entries (
                 id INT AUTO_INCREMENT PRIMARY KEY,
+                account_id INT NULL,
                 code VARCHAR(64) NOT NULL UNIQUE,
-                amount_cents BIGINT NOT NULL
+                amount_cents BIGINT NOT NULL,
+                CONSTRAINT fk_ledger_entries_account
+                    FOREIGN KEY (account_id) REFERENCES ledger_accounts (id)
             ) ENGINE=InnoDB;
-            INSERT INTO ledger_entries (code, amount_cents) VALUES (@code, 1000);
+            INSERT INTO ledger_accounts (account_code) VALUES (@accountCode);
+            INSERT INTO ledger_entries (account_id, code, amount_cents)
+            VALUES (LAST_INSERT_ID(), @code, 1000);
             """,
             conn);
+        cmd.Parameters.AddWithValue("@accountCode", SeedAccountCode);
         cmd.Parameters.AddWithValue("@code", SeedCode);
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }

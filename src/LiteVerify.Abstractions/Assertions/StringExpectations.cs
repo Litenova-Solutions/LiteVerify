@@ -31,7 +31,7 @@ public static class StringExpectations
         {
             expectation.Fail(
                 because ?? "Expected text to contain substring.",
-                FormatString(expectation.Actual as string),
+                FormatActual(expectation.Actual),
                 $"contains \"{substring}\"");
         }
     }
@@ -60,7 +60,7 @@ public static class StringExpectations
         {
             expectation.Fail(
                 because ?? "Expected text to start with prefix.",
-                FormatString(expectation.Actual as string),
+                FormatActual(expectation.Actual),
                 $"starts with \"{prefix}\"");
         }
     }
@@ -89,7 +89,7 @@ public static class StringExpectations
         {
             expectation.Fail(
                 because ?? "Expected text to end with suffix.",
-                FormatString(expectation.Actual as string),
+                FormatActual(expectation.Actual),
                 $"ends with \"{suffix}\"");
         }
     }
@@ -114,11 +114,29 @@ public static class StringExpectations
         where TString : class?, IComparable<string>?, IEnumerable<char>?
     {
         ArgumentNullException.ThrowIfNull(substring);
-        if (expectation.Actual is string text && text.Contains(substring, comparison))
+        if (expectation.Actual is null)
+        {
+            expectation.Fail(
+                because ?? "Expected text not to contain substring, but text was null.",
+                "<null>",
+                $"does not contain \"{substring}\"");
+            return;
+        }
+
+        if (expectation.Actual is not string text)
+        {
+            expectation.Fail(
+                because ?? "Expected a string value.",
+                FormatActual(expectation.Actual),
+                $"does not contain \"{substring}\"");
+            return;
+        }
+
+        if (text.Contains(substring, comparison))
         {
             expectation.Fail(
                 because ?? "Expected text not to contain substring.",
-                FormatString(text),
+                text,
                 $"does not contain \"{substring}\"");
         }
     }
@@ -135,12 +153,21 @@ public static class StringExpectations
         string? because = null)
         where TString : class?, IComparable<string>?, IEnumerable<char>?
     {
+        if (expectation.Actual is not null && expectation.Actual is not string)
+        {
+            expectation.Fail(
+                because ?? "Expected string to be null, empty, or whitespace.",
+                FormatActual(expectation.Actual),
+                "<null or whitespace>");
+            return;
+        }
+
         var text = expectation.Actual as string;
         if (!string.IsNullOrWhiteSpace(text))
         {
             expectation.Fail(
                 because ?? "Expected string to be null, empty, or whitespace.",
-                FormatString(text),
+                FormatActual(text),
                 "<null or whitespace>");
         }
     }
@@ -157,12 +184,11 @@ public static class StringExpectations
         string? because = null)
         where TString : class?, IComparable<string>?, IEnumerable<char>?
     {
-        var text = expectation.Actual as string;
-        if (string.IsNullOrWhiteSpace(text))
+        if (expectation.Actual is not string text || string.IsNullOrWhiteSpace(text))
         {
             expectation.Fail(
                 because ?? "Expected non-empty text.",
-                FormatString(text),
+                FormatActual(expectation.Actual),
                 "<non-whitespace string>");
         }
     }
@@ -189,18 +215,18 @@ public static class StringExpectations
         {
             expectation.Fail(
                 because ?? "Expected text to match regular expression.",
-                FormatString(expectation.Actual as string),
+                FormatActual(expectation.Actual),
                 $"matches /{regex}/");
         }
     }
 
-    /// <summary>
-    ///     Formats a nullable string for diagnostic output.
-    /// </summary>
-    /// <param name="value">The observed string value.</param>
-    /// <returns>The string value or <c>&lt;null&gt;</c>.</returns>
-    private static string FormatString(string? value)
+    private static string FormatActual(object? value)
     {
-        return value ?? "<null>";
+        return value switch
+        {
+            null => "<null>",
+            string text => text,
+            _ => value.GetType().FullName ?? value.GetType().Name,
+        };
     }
 }

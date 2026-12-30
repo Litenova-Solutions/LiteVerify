@@ -106,6 +106,7 @@ public static class ProcessRunner
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && timeoutCts?.IsCancellationRequested == true)
         {
             TryKillProcessTree(process);
+            await WaitForExitAfterKillAsync(process).ConfigureAwait(false);
             await DrainStreamSilentlyAsync(stdoutTask).ConfigureAwait(false);
             await DrainStreamSilentlyAsync(stderrTask).ConfigureAwait(false);
             throw new TimeoutException($"Process '{commandLine}' timed out after {timeout}.");
@@ -113,6 +114,7 @@ public static class ProcessRunner
         catch (OperationCanceledException)
         {
             TryKillProcessTree(process);
+            await WaitForExitAfterKillAsync(process).ConfigureAwait(false);
             await DrainStreamSilentlyAsync(stdoutTask).ConfigureAwait(false);
             await DrainStreamSilentlyAsync(stderrTask).ConfigureAwait(false);
             throw;
@@ -152,6 +154,28 @@ public static class ProcessRunner
         catch (NotSupportedException)
         {
             // Platform does not support process tree termination.
+        }
+    }
+
+    /// <summary>
+    ///     Waits briefly for a terminated process to exit so redirected pipes and child file handles are released.
+    /// </summary>
+    /// <param name="process">The terminated process handle.</param>
+    /// <returns>Completes when the process exits or the 2-second grace period elapses.</returns>
+    private static async ValueTask WaitForExitAfterKillAsync(Process process)
+    {
+        using var waitCts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        try
+        {
+            await process.WaitForExitAsync(waitCts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Process did not exit within the bounded grace period.
+        }
+        catch (InvalidOperationException)
+        {
+            // Process already exited or was never started.
         }
     }
 

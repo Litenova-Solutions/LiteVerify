@@ -9,14 +9,14 @@ namespace LiteVerify.Fixtures.PostgreSql.Templates;
 public sealed class PostgresDatabaseFixture : PostgresTemplate<PostgresLeaseContext>
 {
     /// <summary>
-    ///     Creates a database fixture bound to the shared <paramref name="server" />.
+    ///     Creates a database fixture bound to the shared <paramref name="host" />.
     /// </summary>
-    /// <param name="server">The shared PostgreSQL 18 server.</param>
+    /// <param name="host">The shared PostgreSQL 18 host.</param>
     /// <exception cref="ArgumentNullException">
-    ///     Thrown when <paramref name="server" /> is <see langword="null" />.
+    ///     Thrown when <paramref name="host" /> is <see langword="null" />.
     /// </exception>
-    public PostgresDatabaseFixture(PostgresServer server)
-        : base(server)
+    public PostgresDatabaseFixture(PostgresHost host)
+        : base(host)
     {
     }
 

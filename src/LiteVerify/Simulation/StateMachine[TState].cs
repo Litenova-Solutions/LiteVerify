@@ -1,4 +1,6 @@
+using System.Runtime.ExceptionServices;
 using LiteVerify.Abstractions.Determinism;
+using LiteVerify.Abstractions.Execution;
 using LiteVerify.Abstractions.Outcomes;
 using LiteVerify.Randomness;
 
@@ -140,6 +142,11 @@ public sealed class StateMachine<TState>
             return;
         }
 
+        if (failure is TestSkippedException)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+
         // Truncate to the prefix that actually triggered the failure, then delta-shrink individual/chunk steps.
         var failingPrefix = stepPlan.GetRange(0, Math.Max(1, executedSteps));
         var (minimalSequence, minimalFailure, minimalTrace, shrinkSteps) = await DeltaShrinkAsync(
@@ -278,12 +285,12 @@ public sealed class StateMachine<TState>
                 var step = sequence[i];
                 var action = _actions[step.ActionIndex];
 
+                executed = i + 1;
                 if (action.CanExecute is not null && !action.CanExecute(state))
                 {
                     continue;
                 }
 
-                executed = i + 1;
                 var stepContext = new SimulationContext
                 {
                     Seed = step.StepSeed,
@@ -316,6 +323,17 @@ public sealed class StateMachine<TState>
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             return (ex, executed, trace.FormatTail(30));
+        }
+        finally
+        {
+            if (state is IAsyncDisposable asyncDisposable)
+            {
+                await asyncDisposable.DisposeAsync().ConfigureAwait(false);
+            }
+            else if (state is IDisposable disposable)
+            {
+                disposable.Dispose();
+            }
         }
     }
 

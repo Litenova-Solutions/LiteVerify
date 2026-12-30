@@ -55,34 +55,16 @@ namespace LiteVerify.Fixtures.Containers.Host;
 public abstract class ContainerFixture<TContainer, TState> : ITestFixture<TState>, IFixtureAvailability
     where TContainer : class, IContainer
 {
-    /// <summary>
-    ///     Serializes lazy container startup.
-    /// </summary>
     private readonly SemaphoreSlim _initGate = new(1, 1);
 
-    /// <summary>
-    ///     Optional gate serializing active leases when <see cref="SerializeLeases" /> is <see langword="true" />.
-    /// </summary>
     private readonly SemaphoreSlim _leaseGate = new(1, 1);
 
-    /// <summary>
-    ///     Docker availability probe used when no external endpoint is configured.
-    /// </summary>
     private readonly DockerAvailabilityProbe _availabilityProbe;
 
-    /// <summary>
-    ///     Managed container started by this fixture, or <see langword="null" /> when connected to an external endpoint.
-    /// </summary>
     private TContainer? _container;
 
-    /// <summary>
-    ///     Resolved service endpoint once initialized.
-    /// </summary>
     private string? _endpoint;
 
-    /// <summary>
-    ///     Whether disposal has completed.
-    /// </summary>
     private int _disposed;
 
     /// <summary>
@@ -168,6 +150,9 @@ public abstract class ContainerFixture<TContainer, TState> : ITestFixture<TState
     /// <exception cref="ArgumentException">
     ///     Thrown when <see cref="ResolveManagedEndpoint" /> returns <see langword="null" />, empty, or whitespace.
     /// </exception>
+    /// <exception cref="TimeoutException">
+    ///     Thrown when managed container startup exceeds <see cref="StartupTimeout" />.
+    /// </exception>
     public async ValueTask InitializeAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -200,9 +185,22 @@ public abstract class ContainerFixture<TContainer, TState> : ITestFixture<TState
             var initialized = false;
             try
             {
-                await container.StartAsync(cancellationToken)
-                    .WaitAsync(StartupTimeout, cancellationToken)
-                    .ConfigureAwait(false);
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                if (StartupTimeout > TimeSpan.Zero)
+                {
+                    timeoutCts.CancelAfter(StartupTimeout);
+                }
+
+                try
+                {
+                    await container.StartAsync(timeoutCts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+                {
+                    throw new TimeoutException(
+                        $"{GetType().Name} timed out starting container after {StartupTimeout}.",
+                        ex);
+                }
 
                 var resolvedEndpoint = ResolveManagedEndpoint(container);
                 ArgumentException.ThrowIfNullOrWhiteSpace(resolvedEndpoint);
@@ -279,15 +277,33 @@ public abstract class ContainerFixture<TContainer, TState> : ITestFixture<TState
             return;
         }
 
-        if (_container is not null)
+        // Wait for any in-flight initialization to complete before releasing the container.
+        // Intentionally leave managed SemaphoreSlim gates undisposed to avoid ObjectDisposedException races.
+        TContainer? container;
+        await _initGate.WaitAsync().ConfigureAwait(false);
+        try
         {
-            await _container.DisposeAsync().ConfigureAwait(false);
+            container = _container;
             _container = null;
+            _endpoint = null;
+        }
+        finally
+        {
+            _initGate.Release();
         }
 
-        _endpoint = null;
-        _initGate.Dispose();
-        _leaseGate.Dispose();
+        try
+        {
+            await OnDisposingAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            if (container is not null)
+            {
+                await container.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+
         GC.SuppressFinalize(this);
     }
 
@@ -335,6 +351,15 @@ public abstract class ContainerFixture<TContainer, TState> : ITestFixture<TState
     /// <param name="cancellationToken">Cancels warmup; if canceled during managed startup, the container is disposed.</param>
     /// <returns>Completes when the service is ready to serve leases.</returns>
     protected virtual ValueTask WarmupAsync(string endpoint, CancellationToken cancellationToken)
+    {
+        return ValueTask.CompletedTask;
+    }
+
+    /// <summary>
+    ///     Runs optional fixture-specific teardown before any managed container is disposed.
+    /// </summary>
+    /// <returns>Completes when fixture-specific teardown finishes.</returns>
+    protected virtual ValueTask OnDisposingAsync()
     {
         return ValueTask.CompletedTask;
     }

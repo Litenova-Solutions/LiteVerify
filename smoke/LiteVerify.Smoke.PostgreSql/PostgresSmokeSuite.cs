@@ -49,6 +49,16 @@ public sealed class PostgresSmokeSuite
     }
 
     [Test]
+    [UseFixture<BillingLedgerTemplate>(Isolation = IsolationMode.ReadOnly)]
+    public async ValueTask ReadOnlyIsolation_SharesSeededDatabaseAcrossLeases(
+        FixtureLease<BillingLedgerState> lease,
+        CancellationToken cancellationToken)
+    {
+        var total = await lease.State.ReadTotalCreditedAsync(cancellationToken);
+        Expect.That(total).IsEqualTo(0L);
+    }
+
+    [Test]
     [UseFixture<PostgresDatabaseFixture>(Isolation = IsolationMode.ClonedDatabase)]
     public async ValueTask DatabaseFixture_ProvidesEmptyIsolatedDatabaseAndMaintenanceString(
         FixtureLease<PostgresLeaseContext> lease,

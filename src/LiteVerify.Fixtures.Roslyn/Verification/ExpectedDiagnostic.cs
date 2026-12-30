@@ -18,9 +18,19 @@ public sealed class ExpectedDiagnostic
     public DiagnosticSeverity? Severity { get; init; }
 
     /// <summary>
+    ///     Optional source file path that the diagnostic location must match using ordinal comparison.
+    /// </summary>
+    public string? FilePath { get; init; }
+
+    /// <summary>
     ///     Optional 1-based source line number where the diagnostic span starts.
     /// </summary>
     public int? Line { get; init; }
+
+    /// <summary>
+    ///     Optional 1-based source column number where the diagnostic span starts.
+    /// </summary>
+    public int? Column { get; init; }
 
     /// <summary>
     ///     Optional substring that must appear in the formatted diagnostic message using ordinal comparison.

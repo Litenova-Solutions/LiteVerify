@@ -4,7 +4,7 @@
     "documentationRules": {
       "companyName": "LiteNova Solutions",
       "documentExposedElements": true,
-      "documentInternalElements": true,
+      "documentInternalElements": false,
       "documentPrivateElements": false,
       "documentPrivateFields": false,
       "documentInterfaces": true,

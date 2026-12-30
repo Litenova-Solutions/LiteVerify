@@ -33,7 +33,11 @@ public readonly struct IntTerm
     /// <param name="left">Left operand.</param>
     /// <param name="right">Right operand.</param>
     /// <returns>Sum term.</returns>
-    public static IntTerm operator +(IntTerm left, IntTerm right) => left.Solver.Add(left, right);
+    public static IntTerm operator +(IntTerm left, IntTerm right)
+    {
+        left.Solver.EnsureSameSolver(right.Solver);
+        return left.Solver.Add(left, right);
+    }
 
     /// <summary>
     ///     Adds a constant integer to a term.
@@ -49,7 +53,11 @@ public readonly struct IntTerm
     /// <param name="left">Left operand.</param>
     /// <param name="right">Right operand.</param>
     /// <returns>Difference term.</returns>
-    public static IntTerm operator -(IntTerm left, IntTerm right) => left.Solver.Sub(left, right);
+    public static IntTerm operator -(IntTerm left, IntTerm right)
+    {
+        left.Solver.EnsureSameSolver(right.Solver);
+        return left.Solver.Sub(left, right);
+    }
 
     /// <summary>
     ///     Subtracts a constant integer from a term.
@@ -65,7 +73,11 @@ public readonly struct IntTerm
     /// <param name="left">Left operand.</param>
     /// <param name="right">Right operand.</param>
     /// <returns>Product term.</returns>
-    public static IntTerm operator *(IntTerm left, IntTerm right) => left.Solver.Mul(left, right);
+    public static IntTerm operator *(IntTerm left, IntTerm right)
+    {
+        left.Solver.EnsureSameSolver(right.Solver);
+        return left.Solver.Mul(left, right);
+    }
 
     /// <summary>
     ///     Multiplies a term by a constant integer.
@@ -81,7 +93,11 @@ public readonly struct IntTerm
     /// <param name="left">Numerator.</param>
     /// <param name="right">Denominator.</param>
     /// <returns>Quotient term.</returns>
-    public static IntTerm operator /(IntTerm left, IntTerm right) => left.Solver.Div(left, right);
+    public static IntTerm operator /(IntTerm left, IntTerm right)
+    {
+        left.Solver.EnsureSameSolver(right.Solver);
+        return left.Solver.Div(left, right);
+    }
 
     /// <summary>
     ///     Integer division by a constant.
@@ -105,7 +121,11 @@ public readonly struct IntTerm
     /// <param name="left">Left term.</param>
     /// <param name="right">Right term.</param>
     /// <returns>Boolean comparison term.</returns>
-    public static BoolTerm operator <(IntTerm left, IntTerm right) => left.Solver.Lt(left, right);
+    public static BoolTerm operator <(IntTerm left, IntTerm right)
+    {
+        left.Solver.EnsureSameSolver(right.Solver);
+        return left.Solver.Lt(left, right);
+    }
 
     /// <summary>
     ///     Less-than constant comparison.
@@ -121,7 +141,11 @@ public readonly struct IntTerm
     /// <param name="left">Left term.</param>
     /// <param name="right">Right term.</param>
     /// <returns>Boolean comparison term.</returns>
-    public static BoolTerm operator >(IntTerm left, IntTerm right) => left.Solver.Gt(left, right);
+    public static BoolTerm operator >(IntTerm left, IntTerm right)
+    {
+        left.Solver.EnsureSameSolver(right.Solver);
+        return left.Solver.Gt(left, right);
+    }
 
     /// <summary>
     ///     Greater-than constant comparison.
@@ -137,7 +161,11 @@ public readonly struct IntTerm
     /// <param name="left">Left term.</param>
     /// <param name="right">Right term.</param>
     /// <returns>Boolean comparison term.</returns>
-    public static BoolTerm operator <=(IntTerm left, IntTerm right) => left.Solver.Le(left, right);
+    public static BoolTerm operator <=(IntTerm left, IntTerm right)
+    {
+        left.Solver.EnsureSameSolver(right.Solver);
+        return left.Solver.Le(left, right);
+    }
 
     /// <summary>
     ///     Less-than-or-equal constant comparison.
@@ -153,7 +181,11 @@ public readonly struct IntTerm
     /// <param name="left">Left term.</param>
     /// <param name="right">Right term.</param>
     /// <returns>Boolean comparison term.</returns>
-    public static BoolTerm operator >=(IntTerm left, IntTerm right) => left.Solver.Ge(left, right);
+    public static BoolTerm operator >=(IntTerm left, IntTerm right)
+    {
+        left.Solver.EnsureSameSolver(right.Solver);
+        return left.Solver.Ge(left, right);
+    }
 
     /// <summary>
     ///     Greater-than-or-equal constant comparison.
@@ -168,7 +200,11 @@ public readonly struct IntTerm
     /// </summary>
     /// <param name="other">Other integer term.</param>
     /// <returns>Equality boolean term.</returns>
-    public BoolTerm Eq(IntTerm other) => Solver.Eq(this, other);
+    public BoolTerm Eq(IntTerm other)
+    {
+        Solver.EnsureSameSolver(other.Solver);
+        return Solver.Eq(this, other);
+    }
 
     /// <summary>
     ///     Symbolic equality with a constant.

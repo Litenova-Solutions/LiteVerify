@@ -9,14 +9,14 @@ namespace LiteVerify.Fixtures.SqlServer.Templates;
 public sealed class SqlServerDatabaseFixture : SqlServerTemplate<SqlServerLeaseContext>
 {
     /// <summary>
-    ///     Creates a database fixture bound to the shared <paramref name="server" />.
+    ///     Creates a database fixture bound to the shared <paramref name="host" />.
     /// </summary>
-    /// <param name="server">The shared SQL Server instance.</param>
+    /// <param name="host">The shared SQL Server host.</param>
     /// <exception cref="ArgumentNullException">
-    ///     Thrown when <paramref name="server" /> is <see langword="null" />.
+    ///     Thrown when <paramref name="host" /> is <see langword="null" />.
     /// </exception>
-    public SqlServerDatabaseFixture(SqlServerServer server)
-        : base(server)
+    public SqlServerDatabaseFixture(SqlServerHost host)
+        : base(host)
     {
     }
 

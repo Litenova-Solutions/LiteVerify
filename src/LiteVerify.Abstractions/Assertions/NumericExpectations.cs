@@ -25,7 +25,11 @@ public static class NumericExpectations
         string? because = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(tolerance);
-        if (double.IsNaN(expectation.Actual) || double.IsNaN(expected) || Math.Abs(expectation.Actual - expected) > tolerance)
+        if (double.IsNaN(expectation.Actual)
+            || double.IsNaN(expected)
+            || double.IsInfinity(expectation.Actual)
+            || double.IsInfinity(expected)
+            || !(Math.Abs(expectation.Actual - expected) <= tolerance))
         {
             expectation.Fail(
                 because ?? "Expected double value within tolerance.",
@@ -52,7 +56,17 @@ public static class NumericExpectations
         string? because = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(tolerance);
-        if (Math.Abs(expectation.Actual - expected) > tolerance)
+        bool isWithinTolerance;
+        try
+        {
+            isWithinTolerance = Math.Abs(expectation.Actual - expected) <= tolerance;
+        }
+        catch (OverflowException)
+        {
+            isWithinTolerance = false;
+        }
+
+        if (!isWithinTolerance)
         {
             expectation.Fail(
                 because ?? "Expected decimal value within tolerance.",
@@ -79,8 +93,13 @@ public static class NumericExpectations
         string? because = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(tolerance, TimeSpan.Zero);
-        var diff = (expectation.Actual - expected).Duration();
-        if (diff > tolerance)
+        var diffTicks = (Int128)expectation.Actual.Ticks - (Int128)expected.Ticks;
+        if (diffTicks < 0)
+        {
+            diffTicks = -diffTicks;
+        }
+
+        if (diffTicks > (Int128)tolerance.Ticks)
         {
             expectation.Fail(
                 because ?? "Expected duration within tolerance.",
@@ -107,8 +126,13 @@ public static class NumericExpectations
         string? because = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(tolerance, TimeSpan.Zero);
-        var diff = (expectation.Actual - expected).Duration();
-        if (diff > tolerance)
+        var diffTicks = (Int128)expectation.Actual.Ticks - (Int128)expected.Ticks;
+        if (diffTicks < 0)
+        {
+            diffTicks = -diffTicks;
+        }
+
+        if (diffTicks > (Int128)tolerance.Ticks)
         {
             expectation.Fail(
                 because ?? "Expected timestamp within tolerance.",

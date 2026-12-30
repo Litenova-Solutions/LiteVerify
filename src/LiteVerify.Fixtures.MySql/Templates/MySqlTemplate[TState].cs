@@ -1,5 +1,6 @@
-using System.Threading.Channels;
+using System.Globalization;
 using LiteVerify.Abstractions.Fixtures;
+using LiteVerify.Fixtures.Containers;
 using LiteVerify.Fixtures.Containers.Naming;
 using LiteVerify.Fixtures.MySql.Host;
 using MySqlConnector;
@@ -7,21 +8,30 @@ using MySqlConnector;
 namespace LiteVerify.Fixtures.MySql.Templates;
 
 /// <summary>
-///     MySQL database fixture backed by a single shared <see cref="MySqlServer" />, leasing isolated databases to tests
+///     MySQL database fixture backed by a single shared <see cref="MySqlHost" />, leasing isolated databases to tests
 ///     via warm pooled <see cref="IsolationMode.Savepoint" /> transactions, fresh per-lease
 ///     <see cref="IsolationMode.ClonedDatabase" /> databases, or a shared session-scoped
 ///     <see cref="IsolationMode.ReadOnly" /> database.
 /// </summary>
 /// <remarks>
-///     Override <see cref="SeedTemplateAsync" /> to apply migrations and baseline seed rows, and override
-///     <see cref="CreateLeaseStateAsync" /> to build the typed handle exposed inside each test's
-///     <see cref="FixtureLease{TState}" />. All isolation modes are safe for concurrent test execution.
+///     <para>
+///         <see cref="InitializeAsync" /> seeds one template database once and inspects its schema via
+///         <c>information_schema</c>. When the schema contains only base tables (no views, triggers, or routines),
+///         subsequent clones replay cached <c>SHOW CREATE TABLE</c> statements and copy rows from non-empty tables
+///         without re-running <see cref="SeedTemplateAsync" />. If views, triggers, or routines are present, or if a
+///         MySQL error interrupts cloning, the fixture falls back to creating and seeding a fresh database.
+///     </para>
+///     <para>
+///         Override <see cref="SeedTemplateAsync" /> to apply migrations and baseline seed rows, and override
+///         <see cref="CreateLeaseStateAsync" /> to build the typed handle exposed inside each test's
+///         <see cref="FixtureLease{TState}" />. All isolation modes are safe for concurrent test execution.
+///     </para>
 /// </remarks>
 /// <example>
 ///     <code>
 ///     public sealed class AppMySqlFixture : MySqlTemplate&lt;string&gt;
 ///     {
-///         public AppMySqlFixture(MySqlServer server) : base(server) { }
+///         public AppMySqlFixture(MySqlHost host) : base(host) { }
 ///
 ///         protected override async ValueTask SeedTemplateAsync(
 ///             MySqlSeedContext context,
@@ -42,62 +52,49 @@ namespace LiteVerify.Fixtures.MySql.Templates;
 ///     builder.UseMySql(
 ///         options: null,
 ///         static mysql =&gt; mysql.RegisterTemplate&lt;AppMySqlFixture, string&gt;(
-///             static server =&gt; new AppMySqlFixture(server)));
+///             static host =&gt; new AppMySqlFixture(host)));
 ///     </code>
 /// </example>
 /// <typeparam name="TState">The typed test state exposed inside each <see cref="FixtureLease{TState}" />.</typeparam>
 public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvailability
 {
-    /// <summary>
-    ///     Shared MySQL server.
-    /// </summary>
-    private readonly MySqlServer _server;
+    private readonly MySqlHost _host;
 
-    /// <summary>
-    ///     Tracks warm savepoint database names created for cleanup on disposal.
-    /// </summary>
-    private readonly List<string> _savepointDatabases = [];
+    private readonly BackgroundDatabaseDropper _dropper;
 
-    /// <summary>
-    ///     Pool of warm database names leased to concurrent <see cref="IsolationMode.Savepoint" /> tests.
-    /// </summary>
-    private readonly Channel<string> _savepointPool = Channel.CreateUnbounded<string>();
+    private readonly SemaphoreSlim _initGate = new(1, 1);
 
-    /// <summary>
-    ///     Guards <see cref="_savepointDatabases" />.
-    /// </summary>
-    private readonly Lock _trackingSync = new();
-
-    /// <summary>
-    ///     Serializes lazy creation of the shared <see cref="IsolationMode.ReadOnly" /> database.
-    /// </summary>
     private readonly SemaphoreSlim _readOnlyGate = new(1, 1);
 
-    /// <summary>
-    ///     Counts how many warm savepoint databases have been created up to <see cref="MaxSavepointPoolSize" />.
-    /// </summary>
-    private int _savepointDatabaseCount;
+    private readonly Lock _poolLock = new();
 
-    /// <summary>
-    ///     Shared database name created lazily for <see cref="IsolationMode.ReadOnly" /> leases.
-    /// </summary>
+    private SavepointDatabasePool? _savepointPool;
+
+    private volatile string? _templateDatabaseName;
+
+    private TableSnapshot[] _templateTables = [];
+
+    private volatile bool _canFastClone;
+
+    private volatile bool _initialized;
+
     private volatile string? _readOnlyDatabaseName;
 
-    /// <summary>
-    ///     Whether disposal has run.
-    /// </summary>
     private int _disposed;
 
     /// <summary>
-    ///     Creates a template fixture backed by the shared <paramref name="server" />.
+    ///     Creates a template fixture backed by the shared <paramref name="host" />.
     /// </summary>
-    /// <param name="server">The shared MySQL server.</param>
+    /// <param name="host">The shared MySQL host.</param>
     /// <exception cref="ArgumentNullException">
-    ///     Thrown when <paramref name="server" /> is <see langword="null" />.
+    ///     Thrown when <paramref name="host" /> is <see langword="null" />.
     /// </exception>
-    protected MySqlTemplate(MySqlServer server)
+    protected MySqlTemplate(MySqlHost host)
     {
-        _server = server ?? throw new ArgumentNullException(nameof(server));
+        _host = host ?? throw new ArgumentNullException(nameof(host));
+        _dropper = new BackgroundDatabaseDropper(
+            (dbName, _) => ClearPoolAndDropDatabaseAsync(dbName),
+            maxConcurrency: 4);
     }
 
     /// <summary>
@@ -108,7 +105,7 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
     /// <summary>
     ///     Maximum number of warm pooled databases serving concurrent <see cref="IsolationMode.Savepoint" /> tests.
     /// </summary>
-    protected virtual int MaxSavepointPoolSize => Math.Clamp(Environment.ProcessorCount, 2, 8);
+    protected virtual int MaxSavepointPoolSize => SavepointDatabasePool.DefaultMaxPoolSize;
 
     /// <inheritdoc />
     /// <exception cref="ObjectDisposedException">
@@ -117,17 +114,52 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
     public ValueTask<FixtureAvailability> CheckAvailabilityAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
-        return _server.CheckAvailabilityAsync(cancellationToken);
+        return _host.CheckAvailabilityAsync(cancellationToken);
     }
 
     /// <inheritdoc />
     /// <exception cref="ObjectDisposedException">
     ///     Thrown when this template has already been disposed.
     /// </exception>
-    public ValueTask InitializeAsync(CancellationToken cancellationToken)
+    public async ValueTask InitializeAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
-        return _server.EnsureStartedAsync(cancellationToken);
+        if (_initialized)
+        {
+            return;
+        }
+
+        await _initGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed != 0, this);
+            if (_initialized)
+            {
+                return;
+            }
+
+            await _host.EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
+
+            var templateDb = await CreateAndSeedDatabaseAsync("tpl", cancellationToken).ConfigureAwait(false);
+            try
+            {
+                var (canFastClone, tables) = await InspectTemplateSchemaAsync(templateDb, cancellationToken)
+                    .ConfigureAwait(false);
+                _templateDatabaseName = templateDb;
+                _templateTables = tables;
+                _canFastClone = canFastClone;
+                _initialized = true;
+            }
+            catch
+            {
+                await ClearPoolAndDropDatabaseAsync(templateDb).ConfigureAwait(false);
+                throw;
+            }
+        }
+        finally
+        {
+            _initGate.Release();
+        }
     }
 
     /// <inheritdoc />
@@ -137,6 +169,7 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
     public async ValueTask<FixtureLease<TState>> LeaseAsync(IsolationMode isolation, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
         return isolation switch
         {
@@ -155,26 +188,44 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
             return;
         }
 
-        string[] savepointDbs;
-        lock (_trackingSync)
+        // Wait for any in-flight initialization to finish so _templateDatabaseName is settled before dropping.
+        // Intentionally leave managed SemaphoreSlim gates undisposed to avoid ObjectDisposedException races.
+        List<string> toDrop = [];
+        await _initGate.WaitAsync().ConfigureAwait(false);
+        try
         {
-            savepointDbs = [.. _savepointDatabases];
-            _savepointDatabases.Clear();
+            if (_savepointPool is { } pool)
+            {
+                toDrop.AddRange(pool.DrainAllCreated());
+            }
+
+            if (_readOnlyDatabaseName is { } readOnlyDb)
+            {
+                _readOnlyDatabaseName = null;
+                toDrop.Add(readOnlyDb);
+            }
+
+            if (_templateDatabaseName is { } templateDb)
+            {
+                _templateDatabaseName = null;
+                toDrop.Add(templateDb);
+            }
+
+            _templateTables = [];
+            _canFastClone = false;
+            _initialized = false;
+        }
+        finally
+        {
+            _initGate.Release();
         }
 
-        foreach (var db in savepointDbs)
+        if (toDrop.Count > 0)
         {
-            await ClearPoolAndDropDatabaseAsync(db).ConfigureAwait(false);
+            await _dropper.DropManyAsync(toDrop).ConfigureAwait(false);
         }
 
-        var readOnlyDb = _readOnlyDatabaseName;
-        if (readOnlyDb is not null)
-        {
-            _readOnlyDatabaseName = null;
-            await ClearPoolAndDropDatabaseAsync(readOnlyDb).ConfigureAwait(false);
-        }
-
-        _readOnlyGate.Dispose();
+        await _dropper.DisposeAsync().ConfigureAwait(false);
         GC.SuppressFinalize(this);
     }
 
@@ -194,41 +245,31 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
     /// <returns>The typed state instance exposed to the test.</returns>
     protected abstract ValueTask<TState> CreateLeaseStateAsync(MySqlLeaseContext context, CancellationToken cancellationToken);
 
-    /// <summary>
-    ///     Acquires a warm pooled database (growing up to <see cref="MaxSavepointPoolSize" />), opens a transaction
-    ///     rolled back on disposal, and returns the database to the pool.
-    /// </summary>
-    /// <param name="cancellationToken">Cancels lease acquisition.</param>
-    /// <returns>The savepoint lease.</returns>
-    private async ValueTask<FixtureLease<TState>> LeaseSavepointAsync(CancellationToken cancellationToken)
+    private SavepointDatabasePool GetSavepointPool()
     {
-        if (!_savepointPool.Reader.TryRead(out var dbName))
+        var existing = _savepointPool;
+        if (existing is not null)
         {
-            var slot = Interlocked.Increment(ref _savepointDatabaseCount);
-            if (slot <= MaxSavepointPoolSize)
-            {
-                try
-                {
-                    dbName = await CreateAndSeedDatabaseAsync("sp", cancellationToken).ConfigureAwait(false);
-                    lock (_trackingSync)
-                    {
-                        _savepointDatabases.Add(dbName);
-                    }
-                }
-                catch
-                {
-                    Interlocked.Decrement(ref _savepointDatabaseCount);
-                    throw;
-                }
-            }
-            else
-            {
-                Interlocked.Decrement(ref _savepointDatabaseCount);
-                dbName = await _savepointPool.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
-            }
+            return existing;
         }
 
-        var connStr = _server.BuildConnectionString(dbName);
+        lock (_poolLock)
+        {
+            _savepointPool ??= new SavepointDatabasePool(
+                MaxSavepointPoolSize,
+                dbName => _dropper.Enqueue(dbName));
+            return _savepointPool;
+        }
+    }
+
+    private async ValueTask<FixtureLease<TState>> LeaseSavepointAsync(CancellationToken cancellationToken)
+    {
+        var pool = GetSavepointPool();
+        var dbName = await pool.RentAsync(
+            ct => CreateClonedOrSeededDatabaseAsync("sp", ct),
+            cancellationToken).ConfigureAwait(false);
+
+        var connStr = _host.BuildConnectionString(dbName);
         var connection = new MySqlConnection(connStr);
         MySqlTransaction? transaction = null;
         try
@@ -240,7 +281,7 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
                 new MySqlLeaseContext(
                     dbName,
                     connStr,
-                    _server.MaintenanceConnectionString,
+                    _host.MaintenanceConnectionString,
                     IsolationMode.Savepoint,
                     connection,
                     transaction),
@@ -251,17 +292,42 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
                 IsolationMode.Savepoint,
                 async () =>
                 {
+                    var healthy = false;
                     try
                     {
                         await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                        healthy = true;
+                    }
+                    catch (MySqlException)
+                    {
+                        // Connection or transaction broke during the test; drop this database instead of returning it.
                     }
                     finally
                     {
                         await transaction.DisposeAsync().ConfigureAwait(false);
                         await connection.DisposeAsync().ConfigureAwait(false);
-                        _savepointPool.Writer.TryWrite(dbName);
+
+                        if (healthy)
+                        {
+                            pool.Return(dbName);
+                        }
+                        else
+                        {
+                            _dropper.Enqueue(dbName);
+                        }
                     }
                 });
+        }
+        catch (MySqlException)
+        {
+            if (transaction is not null)
+            {
+                await transaction.DisposeAsync().ConfigureAwait(false);
+            }
+
+            await connection.DisposeAsync().ConfigureAwait(false);
+            _dropper.Enqueue(dbName);
+            throw;
         }
         catch
         {
@@ -271,20 +337,15 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
             }
 
             await connection.DisposeAsync().ConfigureAwait(false);
-            _savepointPool.Writer.TryWrite(dbName);
+            pool.Return(dbName);
             throw;
         }
     }
 
-    /// <summary>
-    ///     Creates and seeds a fresh isolated database for a single lease and drops it on disposal.
-    /// </summary>
-    /// <param name="cancellationToken">Cancels creation and seeding.</param>
-    /// <returns>The cloned database lease.</returns>
     private async ValueTask<FixtureLease<TState>> LeaseClonedDatabaseAsync(CancellationToken cancellationToken)
     {
-        var dbName = await CreateAndSeedDatabaseAsync("cl", cancellationToken).ConfigureAwait(false);
-        var connStr = _server.BuildConnectionString(dbName);
+        var dbName = await CreateClonedOrSeededDatabaseAsync("cl", cancellationToken).ConfigureAwait(false);
+        var connStr = _host.BuildConnectionString(dbName);
 
         try
         {
@@ -292,36 +353,35 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
                 new MySqlLeaseContext(
                     dbName,
                     connStr,
-                    _server.MaintenanceConnectionString,
+                    _host.MaintenanceConnectionString,
                     IsolationMode.ClonedDatabase),
                 cancellationToken).ConfigureAwait(false);
 
             return new FixtureLease<TState>(
                 state,
                 IsolationMode.ClonedDatabase,
-                async () => await ClearPoolAndDropDatabaseAsync(dbName).ConfigureAwait(false));
+                () =>
+                {
+                    _dropper.Enqueue(dbName);
+                    return ValueTask.CompletedTask;
+                });
         }
         catch
         {
-            await ClearPoolAndDropDatabaseAsync(dbName).ConfigureAwait(false);
+            _dropper.Enqueue(dbName);
             throw;
         }
     }
 
-    /// <summary>
-    ///     Lazily creates one shared seeded database for the session and hands out <see cref="IsolationMode.ReadOnly" /> leases.
-    /// </summary>
-    /// <param name="cancellationToken">Cancels creation and state initialization.</param>
-    /// <returns>The read-only lease.</returns>
     private async ValueTask<FixtureLease<TState>> LeaseReadOnlyAsync(CancellationToken cancellationToken)
     {
         var dbName = await EnsureReadOnlyDatabaseAsync(cancellationToken).ConfigureAwait(false);
-        var connStr = _server.BuildConnectionString(dbName);
+        var connStr = _host.BuildConnectionString(dbName);
         var state = await CreateLeaseStateAsync(
             new MySqlLeaseContext(
                 dbName,
                 connStr,
-                _server.MaintenanceConnectionString,
+                _host.MaintenanceConnectionString,
                 IsolationMode.ReadOnly),
             cancellationToken).ConfigureAwait(false);
 
@@ -331,11 +391,6 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
             static () => ValueTask.CompletedTask);
     }
 
-    /// <summary>
-    ///     Ensures the shared session-scoped read-only database has been created and seeded.
-    /// </summary>
-    /// <param name="cancellationToken">Cancels creation and seeding.</param>
-    /// <returns>The shared read-only database name.</returns>
     private async ValueTask<string> EnsureReadOnlyDatabaseAsync(CancellationToken cancellationToken)
     {
         var existing = _readOnlyDatabaseName;
@@ -353,7 +408,7 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
                 return existing;
             }
 
-            var created = await CreateAndSeedDatabaseAsync("ro", cancellationToken).ConfigureAwait(false);
+            var created = await CreateClonedOrSeededDatabaseAsync("ro", cancellationToken).ConfigureAwait(false);
             _readOnlyDatabaseName = created;
             return created;
         }
@@ -363,18 +418,222 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
         }
     }
 
-    /// <summary>
-    ///     Creates a uniquely named database and invokes <see cref="SeedTemplateAsync" /> once on it.
-    /// </summary>
-    /// <param name="tag">Short lease kind tag (<c>sp</c>, <c>cl</c>, or <c>ro</c>).</param>
-    /// <param name="cancellationToken">Cancels creation and seeding.</param>
-    /// <returns>The newly created and seeded database name.</returns>
+    private async ValueTask<(bool CanFastClone, TableSnapshot[] Tables)> InspectTemplateSchemaAsync(
+        string templateDb,
+        CancellationToken cancellationToken)
+    {
+        var connection = new MySqlConnection(_host.MaintenanceConnectionString);
+        await using (connection.ConfigureAwait(false))
+        {
+            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+
+            var hasComplexObjects = await HasAnyAsync(
+                connection,
+                """
+                SELECT EXISTS(
+                    SELECT 1 FROM information_schema.tables
+                    WHERE TABLE_SCHEMA = @db AND TABLE_TYPE = 'VIEW'
+                )
+                OR EXISTS(
+                    SELECT 1 FROM information_schema.triggers
+                    WHERE TRIGGER_SCHEMA = @db
+                )
+                OR EXISTS(
+                    SELECT 1 FROM information_schema.routines
+                    WHERE ROUTINE_SCHEMA = @db
+                );
+                """,
+                templateDb,
+                cancellationToken).ConfigureAwait(false);
+
+            if (hasComplexObjects)
+            {
+                return (false, []);
+            }
+
+            List<string> tableNames = [];
+            var tableQuery = new MySqlCommand(
+                """
+                SELECT TABLE_NAME
+                FROM information_schema.tables
+                WHERE TABLE_SCHEMA = @db AND TABLE_TYPE = 'BASE TABLE'
+                ORDER BY TABLE_NAME;
+                """,
+                connection);
+            await using (tableQuery.ConfigureAwait(false))
+            {
+                tableQuery.Parameters.AddWithValue("@db", templateDb);
+                var reader = await tableQuery.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                    {
+                        tableNames.Add(reader.GetString(0));
+                    }
+                }
+            }
+
+            if (tableNames.Count == 0)
+            {
+                return (true, []);
+            }
+
+            var quotedTemplateDb = Quote(templateDb);
+            List<TableSnapshot> snapshots = new(tableNames.Count);
+
+            foreach (var tableName in tableNames)
+            {
+                var quotedTable = Quote(tableName);
+
+                string createTableSql;
+                var showCreate = new MySqlCommand(
+                    $"SHOW CREATE TABLE {quotedTemplateDb}.{quotedTable};",
+                    connection);
+                await using (showCreate.ConfigureAwait(false))
+                {
+                    var reader = await showCreate.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                    await using (reader.ConfigureAwait(false))
+                    {
+                        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                        {
+                            return (false, []);
+                        }
+
+                        createTableSql = reader.GetString(1);
+                    }
+                }
+
+                var hasRows = await ScalarExistsAsync(
+                    connection,
+                    $"SELECT EXISTS(SELECT 1 FROM {quotedTemplateDb}.{quotedTable} LIMIT 1);",
+                    cancellationToken).ConfigureAwait(false);
+
+                string? quotedColumnList = null;
+                if (hasRows)
+                {
+                    List<string> columns = [];
+                    var colQuery = new MySqlCommand(
+                        """
+                        SELECT COLUMN_NAME
+                        FROM information_schema.columns
+                        WHERE TABLE_SCHEMA = @db
+                          AND TABLE_NAME = @tbl
+                          AND EXTRA NOT LIKE '%GENERATED%'
+                        ORDER BY ORDINAL_POSITION;
+                        """,
+                        connection);
+                    await using (colQuery.ConfigureAwait(false))
+                    {
+                        colQuery.Parameters.AddWithValue("@db", templateDb);
+                        colQuery.Parameters.AddWithValue("@tbl", tableName);
+                        var reader = await colQuery.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                        await using (reader.ConfigureAwait(false))
+                        {
+                            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                            {
+                                columns.Add(Quote(reader.GetString(0)));
+                            }
+                        }
+                    }
+
+                    if (columns.Count > 0)
+                    {
+                        quotedColumnList = string.Join(", ", columns);
+                    }
+                }
+
+                snapshots.Add(new TableSnapshot
+                {
+                    Name = tableName,
+                    CreateTableSql = createTableSql,
+                    QuotedColumnList = quotedColumnList,
+                    HasRows = hasRows,
+                });
+            }
+
+            return (true, [.. snapshots]);
+        }
+    }
+
+    private async ValueTask<string> CreateClonedOrSeededDatabaseAsync(string tag, CancellationToken cancellationToken)
+    {
+        var templateDb = _templateDatabaseName;
+        if (!_canFastClone || templateDb is null)
+        {
+            return await CreateAndSeedDatabaseAsync(tag, cancellationToken).ConfigureAwait(false);
+        }
+
+        var dbName = LeaseIdentifier.Next($"{DatabasePrefix}_{tag}", separator: '_', suffixLength: 12, maxLength: 63);
+        await ExecuteOnMaintenanceAsync($"CREATE DATABASE {Quote(dbName)}", cancellationToken).ConfigureAwait(false);
+
+        var tables = _templateTables;
+        if (tables.Length == 0)
+        {
+            return dbName;
+        }
+
+        var cloned = false;
+        var fellBack = false;
+        try
+        {
+            var connStr = _host.BuildConnectionString(dbName);
+            var connection = new MySqlConnection(connStr);
+            await using (connection.ConfigureAwait(false))
+            {
+                await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+                await ExecuteNonQueryAsync(connection, "SET FOREIGN_KEY_CHECKS = 0;", cancellationToken)
+                    .ConfigureAwait(false);
+
+                foreach (var table in tables)
+                {
+                    await ExecuteNonQueryAsync(connection, table.CreateTableSql, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+
+                var quotedTemplateDb = Quote(templateDb);
+                var quotedTargetDb = Quote(dbName);
+                foreach (var table in tables)
+                {
+                    if (!table.HasRows || table.QuotedColumnList is null)
+                    {
+                        continue;
+                    }
+
+                    var quotedTable = Quote(table.Name);
+                    var copySql =
+                        $"INSERT INTO {quotedTargetDb}.{quotedTable} ({table.QuotedColumnList}) " +
+                        $"SELECT {table.QuotedColumnList} FROM {quotedTemplateDb}.{quotedTable};";
+                    await ExecuteNonQueryAsync(connection, copySql, cancellationToken).ConfigureAwait(false);
+                }
+
+                await ExecuteNonQueryAsync(connection, "SET FOREIGN_KEY_CHECKS = 1;", cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            cloned = true;
+            return dbName;
+        }
+        catch (MySqlException) when (!cancellationToken.IsCancellationRequested)
+        {
+            fellBack = true;
+            await ClearPoolAndDropDatabaseAsync(dbName).ConfigureAwait(false);
+            return await CreateAndSeedDatabaseAsync(tag, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (!cloned && !fellBack)
+            {
+                await ClearPoolAndDropDatabaseAsync(dbName).ConfigureAwait(false);
+            }
+        }
+    }
+
     private async ValueTask<string> CreateAndSeedDatabaseAsync(string tag, CancellationToken cancellationToken)
     {
         var dbName = LeaseIdentifier.Next($"{DatabasePrefix}_{tag}", separator: '_', suffixLength: 12, maxLength: 63);
         await ExecuteOnMaintenanceAsync($"CREATE DATABASE {Quote(dbName)}", cancellationToken).ConfigureAwait(false);
 
-        var connStr = _server.BuildConnectionString(dbName);
+        var connStr = _host.BuildConnectionString(dbName);
         var seeded = false;
         try
         {
@@ -392,15 +651,9 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
         }
     }
 
-    /// <summary>
-    ///     Evicts pooled connections targeting <paramref name="databaseName" />, terminates remaining server sessions on
-    ///     that database (including sessions held by third-party MySQL drivers), and drops the database.
-    /// </summary>
-    /// <param name="databaseName">The database name to clean up.</param>
-    /// <returns>Completes when pooled connections are cleared, active sessions are terminated, and the database is dropped.</returns>
     private async ValueTask ClearPoolAndDropDatabaseAsync(string databaseName)
     {
-        var connStr = _server.BuildConnectionString(databaseName);
+        var connStr = _host.BuildConnectionString(databaseName);
         var poolTarget = new MySqlConnection(connStr);
         await using (poolTarget.ConfigureAwait(false))
         {
@@ -412,21 +665,14 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
             .ConfigureAwait(false);
     }
 
-    /// <summary>
-    ///     Terminates active server sessions connected to <paramref name="databaseName" /> so connection slots are freed
-    ///     immediately across all client drivers.
-    /// </summary>
-    /// <param name="databaseName">The database name whose sessions should be terminated.</param>
-    /// <param name="cancellationToken">Cancels querying or terminating sessions.</param>
-    /// <returns>Completes when active sessions targeting the database have been signaled to terminate.</returns>
     private async ValueTask TerminateSessionsAsync(string databaseName, CancellationToken cancellationToken)
     {
-        var connection = new MySqlConnection(_server.MaintenanceConnectionString);
+        var connection = new MySqlConnection(_host.MaintenanceConnectionString);
         await using (connection.ConfigureAwait(false))
         {
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
-            var sessionIds = new List<ulong>();
+            List<ulong> sessionIds = [];
             var query = new MySqlCommand(
                 "SELECT id FROM information_schema.processlist WHERE db = @db AND id <> CONNECTION_ID();",
                 connection);
@@ -461,33 +707,69 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
         }
     }
 
-    /// <summary>
-    ///     Executes a DDL statement against the shared server maintenance connection.
-    /// </summary>
-    /// <param name="sql">The SQL DDL statement.</param>
-    /// <param name="cancellationToken">Cancels executing the DDL statement.</param>
-    /// <returns>Completes when the DDL statement finishes.</returns>
     private async ValueTask ExecuteOnMaintenanceAsync(string sql, CancellationToken cancellationToken)
     {
-        var connection = new MySqlConnection(_server.MaintenanceConnectionString);
+        var connection = new MySqlConnection(_host.MaintenanceConnectionString);
         await using (connection.ConfigureAwait(false))
         {
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-            var command = new MySqlCommand(sql, connection);
-            await using (command.ConfigureAwait(false))
-            {
-                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-            }
+            await ExecuteNonQueryAsync(connection, sql, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    /// <summary>
-    ///     Quotes a MySQL identifier safely using backticks.
-    /// </summary>
-    /// <param name="identifier">The raw identifier.</param>
-    /// <returns>The backtick-quoted identifier.</returns>
+    private static async ValueTask ExecuteNonQueryAsync(
+        MySqlConnection connection,
+        string sql,
+        CancellationToken cancellationToken)
+    {
+        var command = new MySqlCommand(sql, connection);
+        await using (command.ConfigureAwait(false))
+        {
+            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static async ValueTask<bool> HasAnyAsync(
+        MySqlConnection connection,
+        string sql,
+        string databaseName,
+        CancellationToken cancellationToken)
+    {
+        var command = new MySqlCommand(sql, connection);
+        await using (command.ConfigureAwait(false))
+        {
+            command.Parameters.AddWithValue("@db", databaseName);
+            var scalar = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+            return Convert.ToInt64(scalar, CultureInfo.InvariantCulture) != 0;
+        }
+    }
+
+    private static async ValueTask<bool> ScalarExistsAsync(
+        MySqlConnection connection,
+        string sql,
+        CancellationToken cancellationToken)
+    {
+        var command = new MySqlCommand(sql, connection);
+        await using (command.ConfigureAwait(false))
+        {
+            var scalar = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+            return Convert.ToInt64(scalar, CultureInfo.InvariantCulture) != 0;
+        }
+    }
+
     private static string Quote(string identifier)
     {
         return "`" + identifier.Replace("`", "``", StringComparison.Ordinal) + "`";
+    }
+
+    private sealed class TableSnapshot
+    {
+        public required string Name { get; init; }
+
+        public required string CreateTableSql { get; init; }
+
+        public string? QuotedColumnList { get; init; }
+
+        public bool HasRows { get; init; }
     }
 }

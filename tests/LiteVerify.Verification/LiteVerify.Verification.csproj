@@ -17,10 +17,14 @@
     <ProjectReference Include="..\..\src\LiteVerify.Fixtures.Workspace\LiteVerify.Fixtures.Workspace.csproj" />
     <ProjectReference Include="..\..\src\LiteVerify.Fixtures.Roslyn\LiteVerify.Fixtures.Roslyn.csproj" />
     <ProjectReference Include="..\..\src\LiteVerify.Fixtures.Containers\LiteVerify.Fixtures.Containers.csproj" />
+    <ProjectReference Include="..\..\src\LiteVerify.Fixtures.PostgreSql\LiteVerify.Fixtures.PostgreSql.csproj" />
     <ProjectReference Include="..\..\src\LiteVerify.Fixtures.SqlServer\LiteVerify.Fixtures.SqlServer.csproj" />
     <ProjectReference Include="..\..\src\LiteVerify.Fixtures.MySql\LiteVerify.Fixtures.MySql.csproj" />
     <ProjectReference Include="..\..\src\LiteVerify.Fixtures.RabbitMq\LiteVerify.Fixtures.RabbitMq.csproj" />
     <ProjectReference Include="..\..\src\LiteVerify.Fixtures.Kafka\LiteVerify.Fixtures.Kafka.csproj" />
+    <ProjectReference Include="..\..\src\LiteVerify.Fixtures.Sqlite\LiteVerify.Fixtures.Sqlite.csproj" />
+    <ProjectReference Include="..\..\src\LiteVerify.Theorems.Z3\LiteVerify.Theorems.Z3.csproj" />
+    <ProjectReference Include="..\..\src\LiteVerify.Harnesses.LiteBus\LiteVerify.Harnesses.LiteBus.csproj" />
     <ProjectReference Include="..\..\src\LiteVerify.Snapshots\LiteVerify.Snapshots.csproj" />
     <ProjectReference Include="..\..\src\LiteVerify.SourceGen\LiteVerify.SourceGen.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>

@@ -133,11 +133,37 @@ public sealed class DeterministicClock : SimulatedClock
         }
 
         DateTimeOffset target;
+        SimulatedTimer? dueTimer = null;
+
         lock (_sync)
         {
             target = _utcNow.Add(delta);
+            var nextInstant = target;
+
+            foreach (var timer in _timers)
+            {
+                if (timer.IsActive &&
+                    timer.NextDueUtc <= target &&
+                    (dueTimer is null || timer.NextDueUtc < nextInstant))
+                {
+                    nextInstant = timer.NextDueUtc;
+                    dueTimer = timer;
+                }
+            }
+
+            var deltaTicks = (nextInstant - _utcNow).Ticks;
+            _utcNow = nextInstant;
+            _timestampTicks += deltaTicks;
+
+            if (dueTimer is null)
+            {
+                return;
+            }
+
+            dueTimer.AdvanceSchedule(nextInstant);
         }
 
+        dueTimer.InvokeCallback();
         AdvanceTo(target);
     }
 
@@ -163,7 +189,9 @@ public sealed class DeterministicClock : SimulatedClock
                 nextInstant = normalizedTarget;
                 foreach (var timer in _timers)
                 {
-                    if (timer.IsActive && timer.NextDueUtc <= nextInstant)
+                    if (timer.IsActive &&
+                        timer.NextDueUtc <= normalizedTarget &&
+                        (dueTimer is null || timer.NextDueUtc < nextInstant))
                     {
                         nextInstant = timer.NextDueUtc;
                         dueTimer = timer;
@@ -251,9 +279,9 @@ public sealed class DeterministicClock : SimulatedClock
         private readonly object? _state;
 
         /// <summary>
-        ///     Whether this timer has been disposed.
+        ///     Whether this timer has been disposed (0 = active, 1 = disposed).
         /// </summary>
-        private bool _disposed;
+        private int _disposed;
 
         /// <summary>
         ///     Repeat period when periodic, or <see cref="Timeout.InfiniteTimeSpan" />.
@@ -298,7 +326,7 @@ public sealed class DeterministicClock : SimulatedClock
         /// <returns><see langword="true" /> when not disposed.</returns>
         public bool ChangeCore(DateTimeOffset nowUtc, TimeSpan dueTime, TimeSpan period)
         {
-            if (_disposed)
+            if (Volatile.Read(ref _disposed) != 0)
             {
                 return false;
             }
@@ -336,7 +364,7 @@ public sealed class DeterministicClock : SimulatedClock
         /// </summary>
         public void InvokeCallback()
         {
-            if (!_disposed)
+            if (Volatile.Read(ref _disposed) == 0)
             {
                 _callback(_state);
             }
@@ -345,12 +373,11 @@ public sealed class DeterministicClock : SimulatedClock
         /// <inheritdoc />
         public void Dispose()
         {
-            if (_disposed)
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
             {
                 return;
             }
 
-            _disposed = true;
             IsActive = false;
             _clock.RemoveTimer(this);
         }

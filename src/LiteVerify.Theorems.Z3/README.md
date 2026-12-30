@@ -50,7 +50,7 @@ public sealed class PricingTheorems
 ## Key APIs
 
 - `LiteVerifyZ3Extensions.UseZ3`: Registers a fresh `SmtSolver` per `[Theorem]` execution.
-- `SmtSolver`: Single-use solver exposing `Variable`, `Const`, `IfThenElse`, `Assume`, `Prove`, and `Check`.
+- `SmtSolver`: Single-use solver exposing `SmtSolver(TimeSpan? timeout)`, `Interrupt()`, `Variable`, `Const`, `IfThenElse`, `Assume`, `Prove`, and `Check` (isolated via push/pop scoping so repeated checks do not leak assertions).
 - `IntTerm` and `BoolTerm`: Typed symbolic integer and boolean expression structs with overloaded arithmetic and logical operators.
 - `ProofOutcome`: Closed result hierarchy describing proven invariants, counterexamples, or unknown results.
 

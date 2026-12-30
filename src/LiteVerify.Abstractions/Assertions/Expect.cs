@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 namespace LiteVerify.Abstractions.Assertions;
@@ -391,6 +392,7 @@ public static class Expect
     ///     Always thrown with <paramref name="message" /> when validation passes.
     /// </exception>
     [AssertionMethod]
+    [DoesNotReturn]
     public static void Fail(string message)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);

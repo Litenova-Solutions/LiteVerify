@@ -76,6 +76,10 @@ public static class ExpectSnapshot
     /// <param name="sourceFilePath">The caller source file path supplied by the compiler.</param>
     /// <param name="memberName">The caller member name supplied by the compiler.</param>
     /// <exception cref="ArgumentNullException"><paramref name="actual" /> is <see langword="null" />.</exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when <see cref="SnapshotOptions.SnapshotDirectory" /> is not set and the compiler-supplied
+    ///     <paramref name="sourceFilePath" /> is a mapped deterministic CI path that does not exist on disk.
+    /// </exception>
     /// <exception cref="AssertionException">The snapshot file is missing or its content differs from <paramref name="actual" />.</exception>
     [AssertionMethod]
     public static void Matches(
@@ -142,6 +146,10 @@ public static class ExpectSnapshot
     /// <param name="memberName">The caller member name supplied by the compiler.</param>
     /// <exception cref="ArgumentNullException"><paramref name="actualJson" /> is <see langword="null" />.</exception>
     /// <exception cref="JsonException"><paramref name="actualJson" /> is not valid JSON.</exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when <see cref="SnapshotOptions.SnapshotDirectory" /> is not set and the compiler-supplied
+    ///     <paramref name="sourceFilePath" /> is a mapped deterministic CI path that does not exist on disk.
+    /// </exception>
     /// <exception cref="AssertionException">The snapshot file is missing or its canonical JSON differs.</exception>
     [AssertionMethod]
     public static void MatchesJson(
@@ -235,6 +243,13 @@ public static class ExpectSnapshot
         else
         {
             var sourceDirectory = Path.GetDirectoryName(sourceFilePath);
+            if (IsDeterministicMappedPath(sourceFilePath, sourceDirectory))
+            {
+                throw new InvalidOperationException(
+                    $"Cannot resolve snapshot directory from deterministic mapped source path '{sourceFilePath}'. "
+                    + "When compiling with <DeterministicSourcePaths>true</DeterministicSourcePaths>, set SnapshotOptions.SnapshotDirectory.");
+            }
+
             if (string.IsNullOrWhiteSpace(sourceDirectory))
             {
                 sourceDirectory = Environment.CurrentDirectory;
@@ -252,6 +267,25 @@ public static class ExpectSnapshot
         var fileName = $"{expression}{extension}";
 
         return (Path.Combine(directory, fileName), expression);
+    }
+
+    /// <summary>
+    ///     Determines whether a compiler-supplied source path appears to be a deterministic mapped CI path whose parent directory does not exist on disk.
+    /// </summary>
+    /// <param name="sourceFilePath">The raw caller file path.</param>
+    /// <param name="sourceDirectory">The parent directory extracted from <paramref name="sourceFilePath" />.</param>
+    /// <returns><see langword="true" /> when the path is a missing mapped CI path.</returns>
+    private static bool IsDeterministicMappedPath(string sourceFilePath, string? sourceDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(sourceDirectory))
+        {
+            return false;
+        }
+
+        var isMappedPrefix = sourceFilePath.StartsWith("/_/", StringComparison.Ordinal)
+            || sourceFilePath.StartsWith("\\_\\", StringComparison.Ordinal);
+
+        return isMappedPrefix && !Directory.Exists(sourceDirectory);
     }
 
     /// <summary>
@@ -317,11 +351,27 @@ public static class ExpectSnapshot
             Directory.CreateDirectory(parentDirectory);
         }
 
+        const int maxMoveAttempts = 5;
         var tempPath = $"{targetPath}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
         try
         {
             File.WriteAllText(tempPath, content, Utf8NoBom);
-            File.Move(tempPath, targetPath, overwrite: true);
+            for (var attempt = 0; attempt < maxMoveAttempts; attempt++)
+            {
+                try
+                {
+                    File.Move(tempPath, targetPath, overwrite: true);
+                    return;
+                }
+                catch (IOException) when (attempt + 1 < maxMoveAttempts)
+                {
+                    Thread.Sleep(Math.Min(10 * (attempt + 1), 50));
+                }
+                catch (UnauthorizedAccessException) when (attempt + 1 < maxMoveAttempts)
+                {
+                    Thread.Sleep(Math.Min(10 * (attempt + 1), 50));
+                }
+            }
         }
         catch
         {

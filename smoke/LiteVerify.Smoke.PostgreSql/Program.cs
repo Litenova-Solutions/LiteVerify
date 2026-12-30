@@ -1,3 +1,4 @@
+using LiteVerify.Fixtures.Containers.Host;
 using LiteVerify.Fixtures.PostgreSql;
 using LiteVerify.Fixtures.PostgreSql.Host;
 using LiteVerify.Generated;
@@ -11,12 +12,12 @@ return await LiteVerifyApplication.RunAsync(args, builder =>
         .UsePostgreSql(
             new PostgresHostOptions
             {
-                Mode = PostgresHostMode.Auto,
+                Mode = ContainerHostMode.Auto,
                 UseTmpfs = true,
                 UseFileCopyStrategy = true,
             },
             pg => pg
                 .RegisterDatabaseFixture()
                 .RegisterTemplate<BillingLedgerTemplate, BillingLedgerState>(
-                    server => new BillingLedgerTemplate(server)));
+                    host => new BillingLedgerTemplate(host)));
 });

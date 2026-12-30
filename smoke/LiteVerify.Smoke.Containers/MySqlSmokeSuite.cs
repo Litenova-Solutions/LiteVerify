@@ -46,6 +46,31 @@ public sealed class MySqlSmokeSuite
         await using var connB = new MySqlConnection(lease.State.Lease.ConnectionString);
         await Task.WhenAll(connA.OpenAsync(cancellationToken), connB.OpenAsync(cancellationToken));
 
+        await using (var baselineCmd = new MySqlCommand(
+            "SELECT COUNT(*) FROM ledger_entries e INNER JOIN ledger_accounts a ON a.id = e.account_id WHERE a.account_code = @accountCode AND e.code = @code;",
+            connA))
+        {
+            baselineCmd.Parameters.AddWithValue("@accountCode", MySqlLedgerTemplate.SeedAccountCode);
+            baselineCmd.Parameters.AddWithValue("@code", MySqlLedgerTemplate.SeedCode);
+            var baselineCount = Convert.ToInt32(await baselineCmd.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
+            Expect.That(baselineCount).IsEqualTo(1);
+        }
+
+        var fkRejected = false;
+        try
+        {
+            await using var invalidFkCmd = new MySqlCommand(
+                "INSERT INTO ledger_entries (account_id, code, amount_cents) VALUES (999999, 'INVALID-FK', 100);",
+                connA);
+            await invalidFkCmd.ExecuteNonQueryAsync(cancellationToken);
+        }
+        catch (MySqlException ex) when (ex.Number == 1452)
+        {
+            fkRejected = true;
+        }
+
+        Expect.That(fkRejected).IsTrue();
+
         await using (var insertCmd = new MySqlCommand(
             "INSERT INTO ledger_entries (code, amount_cents) VALUES ('CLONE-A', 750);",
             connA))

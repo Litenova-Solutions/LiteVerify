@@ -28,6 +28,11 @@ public sealed class FaultInjectingDuplexStream : Stream
     private readonly StreamFaultOptions _options;
 
     /// <summary>
+    ///     Synchronizes write threshold checks and byte-count updates across concurrent writers.
+    /// </summary>
+    private readonly Lock _writeSync = new();
+
+    /// <summary>
     ///     Cumulative bytes read from <see cref="_inbound" />.
     /// </summary>
     private long _bytesRead;
@@ -261,14 +266,16 @@ public sealed class FaultInjectingDuplexStream : Stream
             _options.Clock.Advance(_options.WriteLatency);
         }
 
-        var currentWritten = Volatile.Read(ref _bytesWritten);
-        if (_options.FailAfterBytes is { } failAt && currentWritten + data.Length > failAt)
+        lock (_writeSync)
         {
-            throw CreateFaultException();
-        }
+            if (_options.FailAfterBytes is { } failAt && _bytesWritten + data.Length > failAt)
+            {
+                throw CreateFaultException();
+            }
 
-        _outbound.Write(data);
-        Interlocked.Add(ref _bytesWritten, data.Length);
+            _outbound.Write(data);
+            _bytesWritten += data.Length;
+        }
     }
 
     /// <summary>

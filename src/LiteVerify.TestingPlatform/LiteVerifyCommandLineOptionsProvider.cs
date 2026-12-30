@@ -1,3 +1,6 @@
+using System.Globalization;
+using LiteVerify.Abstractions.Determinism;
+using LiteVerify.Abstractions.Discovery;
 using Microsoft.Testing.Platform.CommandLine;
 using Microsoft.Testing.Platform.Extensions;
 using Microsoft.Testing.Platform.Extensions.CommandLine;
@@ -67,6 +70,46 @@ internal sealed class LiteVerifyCommandLineOptionsProvider : ICommandLineOptions
             !LiteVerifyApplication.TryParseShard(arguments[0], out _, out _, out var error))
         {
             return ValidationResult.InvalidTask(error);
+        }
+
+        if (string.Equals(commandOption.Name, "seed", StringComparison.OrdinalIgnoreCase) &&
+            arguments.Length == 1 &&
+            !Seed.TryParse(arguments[0], out _))
+        {
+            return ValidationResult.InvalidTask($"Invalid --seed value '{arguments[0]}': expected a valid seed.");
+        }
+
+        if (string.Equals(commandOption.Name, "max-concurrency", StringComparison.OrdinalIgnoreCase) &&
+            arguments.Length == 1 &&
+            (!int.TryParse(arguments[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var maxConcurrency) || maxConcurrency <= 0))
+        {
+            return ValidationResult.InvalidTask($"Invalid --max-concurrency value '{arguments[0]}': expected a positive integer.");
+        }
+
+        if (string.Equals(commandOption.Name, "slowest", StringComparison.OrdinalIgnoreCase) &&
+            arguments.Length == 1 &&
+            (!int.TryParse(arguments[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var slowest) || slowest <= 0))
+        {
+            return ValidationResult.InvalidTask($"Invalid --slowest value '{arguments[0]}': expected a positive integer.");
+        }
+
+        if (string.Equals(commandOption.Name, "report-json", StringComparison.OrdinalIgnoreCase) &&
+            arguments.Length == 1 &&
+            string.IsNullOrWhiteSpace(arguments[0]))
+        {
+            return ValidationResult.InvalidTask("Invalid --report-json value: destination path must not be empty.");
+        }
+
+        if (string.Equals(commandOption.Name, "kind", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (var arg in arguments)
+            {
+                if (!Enum.TryParse<TestKind>(arg, ignoreCase: true, out var kind) || !Enum.IsDefined(kind))
+                {
+                    return ValidationResult.InvalidTask(
+                        $"Invalid --kind value '{arg}': expected Test, Property, Simulation, or Theorem.");
+                }
+            }
         }
 
         return ValidationResult.ValidTask;
