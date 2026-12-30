@@ -356,7 +356,8 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
     }
 
     /// <summary>
-    ///     Evicts pooled connections targeting <paramref name="databaseName" /> and drops the database.
+    ///     Evicts pooled connections targeting <paramref name="databaseName" />, terminates remaining server sessions on
+    ///     that database (including sessions held by third-party MySQL drivers), and drops the database.
     /// </summary>
     /// <param name="databaseName">The database name to clean up.</param>
     /// <returns>A task representing completion.</returns>
@@ -369,8 +370,58 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
             await MySqlConnection.ClearPoolAsync(poolTarget, CancellationToken.None).ConfigureAwait(false);
         }
 
+        await TerminateSessionsAsync(databaseName, CancellationToken.None).ConfigureAwait(false);
         await ExecuteOnMaintenanceAsync($"DROP DATABASE IF EXISTS {Quote(databaseName)}", CancellationToken.None)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    ///     Terminates active server sessions connected to <paramref name="databaseName" /> so connection slots are freed
+    ///     immediately across all client drivers.
+    /// </summary>
+    /// <param name="databaseName">The database name whose sessions should be terminated.</param>
+    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <returns>A task representing completion.</returns>
+    private async ValueTask TerminateSessionsAsync(string databaseName, CancellationToken cancellationToken)
+    {
+        var connection = new MySqlConnection(_server.MaintenanceConnectionString);
+        await using (connection.ConfigureAwait(false))
+        {
+            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+
+            var sessionIds = new List<ulong>();
+            var query = new MySqlCommand(
+                "SELECT id FROM information_schema.processlist WHERE db = @db AND id <> CONNECTION_ID();",
+                connection);
+            await using (query.ConfigureAwait(false))
+            {
+                query.Parameters.AddWithValue("@db", databaseName);
+                var reader = await query.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                    {
+                        sessionIds.Add(reader.GetUInt64(0));
+                    }
+                }
+            }
+
+            foreach (var sessionId in sessionIds)
+            {
+                try
+                {
+                    var kill = new MySqlCommand($"KILL {sessionId};", connection);
+                    await using (kill.ConfigureAwait(false))
+                    {
+                        await kill.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                }
+                catch (MySqlException ex) when (ex.Number == 1094)
+                {
+                    // Session already exited before KILL ran.
+                }
+            }
+        }
     }
 
     /// <summary>

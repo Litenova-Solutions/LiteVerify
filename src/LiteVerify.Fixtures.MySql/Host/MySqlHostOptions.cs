@@ -41,4 +41,9 @@ public sealed class MySqlHostOptions
     ///     Maximum wait duration allowed for a managed MySQL container to start and become ready.
     /// </summary>
     public TimeSpan StartupTimeout { get; init; } = TimeSpan.FromMinutes(3);
+
+    /// <summary>
+    ///     MySQL <c>max_connections</c> limit applied to managed containers for high-concurrency verification runs.
+    /// </summary>
+    public int MaxConnections { get; init; } = 500;
 }

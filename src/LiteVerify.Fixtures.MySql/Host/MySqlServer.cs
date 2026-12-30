@@ -175,9 +175,17 @@ public sealed class MySqlServer : IAsyncDisposable
             timeoutCts.CancelAfter(Options.StartupTimeout);
 
             var started = false;
+            string managedConnectionString;
             try
             {
                 await container.StartAsync(timeoutCts.Token).ConfigureAwait(false);
+                managedConnectionString = container.GetConnectionString();
+                if (Options.MaxConnections > 0)
+                {
+                    await ConfigureMaxConnectionsAsync(managedConnectionString, Options.MaxConnections, timeoutCts.Token)
+                        .ConfigureAwait(false);
+                }
+
                 started = true;
             }
             finally
@@ -189,7 +197,7 @@ public sealed class MySqlServer : IAsyncDisposable
             }
 
             _container = container;
-            _baseConnectionString = container.GetConnectionString();
+            _baseConnectionString = managedConnectionString;
             _started = true;
         }
         finally
@@ -237,5 +245,30 @@ public sealed class MySqlServer : IAsyncDisposable
 
         _startGate.Dispose();
         _availabilityGate.Dispose();
+    }
+
+    /// <summary>
+    ///     Raises MySQL <c>max_connections</c> on a freshly started managed container so parallel database leases do not
+    ///     exhaust the default 151-connection ceiling.
+    /// </summary>
+    /// <param name="connectionString">The administrative connection string.</param>
+    /// <param name="maxConnections">The target maximum connection count.</param>
+    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <returns>A task representing completion.</returns>
+    private static async ValueTask ConfigureMaxConnectionsAsync(
+        string connectionString,
+        int maxConnections,
+        CancellationToken cancellationToken)
+    {
+        var connection = new MySqlConnection(connectionString);
+        await using (connection.ConfigureAwait(false))
+        {
+            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+            var command = new MySqlCommand($"SET GLOBAL max_connections = {maxConnections};", connection);
+            await using (command.ConfigureAwait(false))
+            {
+                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
     }
 }
