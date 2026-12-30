@@ -10,14 +10,18 @@ Read this file before changing source code, project files, analyzers, documentat
 | :--- | :--- | :--- |
 | `src/LiteVerify.Abstractions/` | Zero-dependency contracts, attributes, assertions, determinism types, fixture contracts, outcomes, and traces | `Expect`, `Verify`, `[Test]`, `[Case]`, `[Property]`, `[Simulation]`, `[Theorem]`, `[Tag]`, `[UseFixture<TFixture>]`, `SimulatedClock`, `Seed`, `ITestFixture<TState>`, `FixtureLease<TState>`, `ITraceSink`, `TestOutcome` |
 | `src/LiteVerify/` | Runner, bounded parallel executor, PCG64 generator, `DeterministicClock`, `DeterministicScheduler`, `StateMachine<TState>` (`ddmin` shrinker), fixture registry, and NativeAOT JSON report writer | `LiteVerifyBuilder`, `VerificationRunner`, `RunOptions`, `VerificationReportWriter`, `DeterministicClock`, `StateMachine<TState>` |
-| `src/LiteVerify.SourceGen/` | Roslyn incremental manifest generator (`netstandard2.0`), `LV1001`-`LV1004` analyzers, `AnalyzerReleases` tracking, and `buildTransitive/LiteVerify.SourceGen.props` | `VerificationManifestGenerator`, `VerificationRulesAnalyzer` |
-| `src/LiteVerify.TestingPlatform/` | Thin `Microsoft.Testing.Platform` `ITestFramework` adapter, CLI argument parser, TRX integration, and `buildTransitive/LiteVerify.TestingPlatform.props` | `LiteVerifyApplication` |
+| `src/LiteVerify.SourceGen/` | Roslyn incremental manifest generator (`netstandard2.0`), `LV1001`-`LV1007` analyzers, `AnalyzerReleases` tracking, and `buildTransitive/LiteVerify.SourceGen.props` | `VerificationManifestGenerator`, `VerificationRulesAnalyzer` |
+| `src/LiteVerify.TestingPlatform/` | Thin `Microsoft.Testing.Platform` `ITestFramework` adapter, CLI argument parser, `ICommandLineOptionsProvider`, TRX integration, and `buildTransitive/LiteVerify.TestingPlatform.props` | `LiteVerifyApplication` |
 | `src/LiteVerify.Extensions.Microsoft.DependencyInjection/` | `IServiceCollection` extensions wiring `SimulatedClock` as `TimeProvider` | `LiteVerifyServiceCollectionExtensions` (`UseLiteVerifyClock`, `AddLiteVerifyClock`) |
 | `src/LiteVerify.Fixtures.PostgreSql/` | Shared PostgreSQL 18 server (`LITEVERIFY_POSTGRES_URL` or `tmpfs` container), schema-hash cached `FILE_COPY` templates, warm savepoint pools, and isolated clones | `LiteVerifyPostgresExtensions`, `PostgresServer`, `PostgresHostOptions`, `PostgresHostMode`, `PostgresTemplate<TState>` |
 | `src/LiteVerify.Fixtures.Sqlite/` | Quiesced WAL SQLite template snapshots, `/dev/shm` `tmpfs` clones, pooled savepoints, and read-only leases | `LiteVerifySqliteExtensions`, `SqliteTemplateOptions`, `SqliteStorageMode`, `SqliteTemplate<TState>` |
+| `src/LiteVerify.Fixtures.Workspace/` | Isolated temporary directories, pre-baked git repository templates, worktrees, and process execution utilities | `WorkspaceDirectory`, `GitRepoTemplate<TState>`, `GitWorktreeLease`, `ProcessRunner`, `ProcessResult` |
+| `src/LiteVerify.Fixtures.Roslyn/` | Zero-xUnit Roslyn compilation, diagnostic analyzer, and incremental source generator verification fixture | `RoslynCompilationFactory`, `RoslynVerifier`, `ExpectedDiagnostic`, `GeneratorRunSummary` |
+| `src/LiteVerify.Snapshots/` | NativeAOT-compatible golden snapshot verification with line-ending and JSON normalization, unified diffs, and update mode | `ExpectSnapshot`, `SnapshotOptions`, `SnapshotSettings`, `UnifiedDiffFormatter` |
 | `src/LiteVerify.Theorems.Z3/` | Direct NativeAOT `[LibraryImport("libz3")]` P/Invoke bindings and typed SMT solver DSL | `LiteVerifyZ3Extensions`, `SmtSolver`, `IntTerm`, `BoolTerm`, `ProofOutcome` |
 | `src/LiteVerify.Harnesses.LiteBus/` | Deterministic in-process LiteBus 8.3 host, synchronous outbox driver, virtual-clock recurring job driver, and fault-injecting dispatcher | `LiteBusVerificationHost`, `OutboxDriver`, `RecurringJobDriver`, `FaultInjectingOutboxDispatcher`, `LiteVerifyLiteBusServiceExtensions` |
-| `tests/LiteVerify.Analyzers.Verify/` | Self-hosted Roslyn compilation verification for `LV1001`-`LV1004` and JSON report/analyzer edge cases | `AnalyzerRulesVerification` |
+| `tests/LiteVerify.Analyzers.Verify/` | Self-hosted Roslyn compilation verification for `LV1001`-`LV1007` and JSON report/analyzer edge cases | `AnalyzerRulesVerification` |
+| `tests/LiteVerify.Verification/` | Self-hosted LiteVerify verification suite covering core runtime, assertions, determinism, snapshots, and fixtures | Executable test host |
 | `smoke/` | End-to-end JIT and `PublishAot=true` smoke suites (`LiteVerify.Smoke`, `LiteVerify.Smoke.Sqlite`, `LiteVerify.Smoke.LiteBus`, `LiteVerify.Smoke.PostgreSql`) and 150-table stress benchmark (`LiteVerify.Bench.HeavyPostgres`) | Executable test hosts |
 | `docs/` | Guides and reference documentation synced to shipped code | [docs/README.md](docs/README.md) |
 | `scripts/` | NuGet package verification and consumer smoke script (`verify-packages.sh`) | CI and local release checks |
@@ -56,6 +60,7 @@ Run all checks after edits and before committing or opening a pull request (neve
 ```bash
 dotnet build LiteVerify.slnx -c Release
 dotnet run --project tests/LiteVerify.Analyzers.Verify/LiteVerify.Analyzers.Verify.csproj -c Release --no-build
+dotnet run --project tests/LiteVerify.Verification/LiteVerify.Verification.csproj -c Release --no-build
 dotnet run --project smoke/LiteVerify.Smoke/LiteVerify.Smoke.csproj -c Release --no-build
 dotnet run --project smoke/LiteVerify.Smoke.Sqlite/LiteVerify.Smoke.Sqlite.csproj -c Release --no-build
 dotnet run --project smoke/LiteVerify.Smoke.LiteBus/LiteVerify.Smoke.LiteBus.csproj -c Release --no-build
@@ -72,7 +77,7 @@ Execute both published NativeAOT binaries (`smoke/LiteVerify.Smoke/bin/Release/n
 - Version prefix lives in `src/Directory.Build.props` (`<VersionPrefix>`). `MtpTestFramework.Version` reads the assembly version automatically.
 - Update `src/LiteVerify.SourceGen/AnalyzerReleases.Unshipped.md` (and move entries to `AnalyzerReleases.Shipped.md` on release) whenever adding or changing `LV1xxx` rules, and update `docs/analyzers.md`.
 - Record every user-visible change under `## v<version>` in [CHANGELOG.md](CHANGELOG.md) before tagging.
-- Pushing a `v*` tag triggers `.github/workflows/release.yml`, which requires a green CI run on the exact tagged commit, verifies the changelog heading, signs and packs all 9 NuGet packages, validates every `.nupkg`/`.snupkg`, publishes to NuGet.org (OIDC) and GitHub Packages, and creates the GitHub Release.
+- Pushing a `v*` tag triggers `.github/workflows/release.yml`, which requires a green CI run on the exact tagged commit, verifies the changelog heading, signs and packs all 12 NuGet packages, validates every `.nupkg`/`.snupkg`, publishes to NuGet.org (OIDC) and GitHub Packages, and creates the GitHub Release.
 
 ## Authoritative References
 

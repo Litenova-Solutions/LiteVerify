@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace LiteVerify.Abstractions.Assertions;
 
@@ -319,6 +321,176 @@ public readonly ref struct Expectation<TValue>
         if (_actual is not string text || !text.Contains(substring, comparison))
         {
             Fail(because ?? "Expected text to contain substring.", FormatValue(_actual), $"contains \"{substring}\"");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that a string observed value starts with <paramref name="prefix" />.
+    /// </summary>
+    /// <param name="prefix">The expected prefix.</param>
+    /// <param name="comparison">The string comparison mode.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
+    public void StartsWith(string prefix, StringComparison comparison = StringComparison.Ordinal, string? because = null)
+    {
+        ArgumentNullException.ThrowIfNull(prefix);
+        if (_actual is not string text || !text.StartsWith(prefix, comparison))
+        {
+            Fail(because ?? "Expected text to start with prefix.", FormatValue(_actual), $"starts with \"{prefix}\"");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that a string observed value ends with <paramref name="suffix" />.
+    /// </summary>
+    /// <param name="suffix">The expected suffix.</param>
+    /// <param name="comparison">The string comparison mode.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
+    public void EndsWith(string suffix, StringComparison comparison = StringComparison.Ordinal, string? because = null)
+    {
+        ArgumentNullException.ThrowIfNull(suffix);
+        if (_actual is not string text || !text.EndsWith(suffix, comparison))
+        {
+            Fail(because ?? "Expected text to end with suffix.", FormatValue(_actual), $"ends with \"{suffix}\"");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that a string observed value does not contain <paramref name="substring" />.
+    /// </summary>
+    /// <param name="substring">The disallowed substring.</param>
+    /// <param name="comparison">The string comparison mode.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
+    public void DoesNotContain(string substring, StringComparison comparison = StringComparison.Ordinal, string? because = null)
+    {
+        ArgumentNullException.ThrowIfNull(substring);
+        if (_actual is string text && text.Contains(substring, comparison))
+        {
+            Fail(because ?? "Expected text not to contain substring.", FormatValue(_actual), $"does not contain \"{substring}\"");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that a string observed value is <see langword="null" />, empty, or whitespace.
+    /// </summary>
+    /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
+    public void IsNullOrWhiteSpace(string? because = null)
+    {
+        if (_actual is not null && (_actual is not string text || !string.IsNullOrWhiteSpace(text)))
+        {
+            Fail(because ?? "Expected string to be null, empty, or whitespace.", FormatValue(_actual), "<null or whitespace>");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that a string observed value is neither <see langword="null" /> nor whitespace.
+    /// </summary>
+    /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
+    public void IsNotNullOrWhiteSpace(string? because = null)
+    {
+        if (_actual is not string text || string.IsNullOrWhiteSpace(text))
+        {
+            Fail(because ?? "Expected non-empty text.", FormatValue(_actual), "<non-whitespace string>");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that a string observed value matches <paramref name="regex" />.
+    /// </summary>
+    /// <param name="regex">The regular expression pattern.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
+    public void Matches(Regex regex, string? because = null)
+    {
+        ArgumentNullException.ThrowIfNull(regex);
+        if (_actual is not string text || !regex.IsMatch(text))
+        {
+            Fail(because ?? "Expected text to match regular expression.", FormatValue(_actual), $"matches /{regex}/");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that a byte array observed value is byte-for-byte identical to <paramref name="expected" />.
+    /// </summary>
+    /// <param name="expected">The expected byte sequence.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
+    public void BytesEqual(ReadOnlySpan<byte> expected, string? because = null)
+    {
+        if (_actual is not byte[] bytes)
+        {
+            Fail(
+                because ?? "Expected byte sequence to match.",
+                FormatValue(_actual),
+                $"length={expected.Length.ToString(CultureInfo.InvariantCulture)}");
+            return;
+        }
+
+        var actual = bytes.AsSpan();
+        var min = Math.Min(actual.Length, expected.Length);
+        for (var i = 0; i < min; i++)
+        {
+            if (actual[i] != expected[i])
+            {
+                Fail(
+                    because ?? $"Byte sequences differed at offset {i.ToString(CultureInfo.InvariantCulture)}.",
+                    $"0x{actual[i]:X2} (len={actual.Length.ToString(CultureInfo.InvariantCulture)})",
+                    $"0x{expected[i]:X2} (len={expected.Length.ToString(CultureInfo.InvariantCulture)})");
+                return;
+            }
+        }
+
+        if (actual.Length != expected.Length)
+        {
+            Fail(
+                because ?? "Byte sequences differed in length.",
+                $"length={actual.Length.ToString(CultureInfo.InvariantCulture)}",
+                $"length={expected.Length.ToString(CultureInfo.InvariantCulture)}");
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that a JSON text or <see cref="JsonElement" /> observed value is semantically equal to
+    ///     <paramref name="expectedJson" />, ignoring whitespace and object property ordering.
+    /// </summary>
+    /// <param name="expectedJson">The expected JSON document text.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
+    public void JsonEquals(string expectedJson, string? because = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expectedJson);
+        if (_actual is JsonElement actualElement)
+        {
+            using var expectedDoc = JsonDocument.Parse(expectedJson);
+            if (!JsonElement.DeepEquals(actualElement, expectedDoc.RootElement))
+            {
+                Fail(
+                    because ?? "Expected JSON documents to be semantically equal.",
+                    actualElement.GetRawText(),
+                    expectedDoc.RootElement.GetRawText());
+            }
+
+            return;
+        }
+
+        if (_actual is not string actualText || string.IsNullOrWhiteSpace(actualText))
+        {
+            Fail(because ?? "Expected valid JSON text.", FormatValue(_actual), expectedJson);
+            return;
+        }
+
+        using var actualDoc = JsonDocument.Parse(actualText);
+        using var expectedParsed = JsonDocument.Parse(expectedJson);
+        if (!JsonElement.DeepEquals(actualDoc.RootElement, expectedParsed.RootElement))
+        {
+            Fail(
+                because ?? "Expected JSON documents to be semantically equal.",
+                actualDoc.RootElement.GetRawText(),
+                expectedParsed.RootElement.GetRawText());
         }
     }
 

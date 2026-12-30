@@ -4,6 +4,27 @@ All notable changes to LiteVerify are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and LiteVerify adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v0.2.0 - 2026-12-30
+
+Expands LiteVerify to 12 packages with richer zero-reflection assertions, contract-suite composition, deterministic diagnostics, `Microsoft.Testing.Platform` extensibility, and three new analyzers (`LV1005`-`LV1007`).
+
+### Added
+
+- **Expanded Zero-Reflection Assertions (`LiteVerify.Abstractions`):** Added `ThrowsAsync(Func<Task>)`, `DoesNotThrow` and `DoesNotThrowAsync`, `CollectAsync` and `StreamEqualsAsync`, `IsTypeOf<T>`, `IsAssignableTo<T>`, `IsSameAs`, collection, string, byte, numeric, and JSON expectations, plus `[AssertionMethod]` for custom assertion helpers.
+- **Contract Suites, Data Sources, and Fixture Composition (`LiteVerify.Abstractions`, `LiteVerify`, `LiteVerify.SourceGen`):** Added zero-reflection `[ContractSuite<TContract>]` composition, inherited verification discovery, `[CaseSource]`, `CaseAttribute.DisplayName`, `typeof` and array case arguments, disposable test classes, multi-fixture `[UseFixture<T>]` composition, `IFixtureAvailability`, and `SimulatedClock` injection across all verification kinds.
+- **Concurrency, Determinism, and Observability (`LiteVerify.Abstractions`, `LiteVerify`):** Added named `[Exclusive("...")]` resource locks, runtime `Skip.When`, `Skip.Unless`, and `Skip.OnPlatform` with `--fail-on-skip`, timeout handling across all verification kinds, choice-sequence `[Property]` shrinking via `ShrinkableRandom`, `Verify.WaitUntilAsync`, `DeterministicClock.SetLocalTimeZone` and `AdvanceToNextTimer`, `FaultInjectingDuplexStream`, `ScopedActivityCapture`, `ScopedMetricCapture`, and `EnvScope`.
+- **Microsoft.Testing.Platform Extensibility (`LiteVerify.TestingPlatform`):** Added the `configurePlatform` (`Action<ITestApplicationBuilder>`) extensibility hook (for extensions such as `HangDump` and `CodeCoverage`), native `ICommandLineOptionsProvider` registration, `--filter-not`, `--exclude-tag`, `--shard`, `--fail-on-skip`, `--update-snapshots`, `TreeNodeFilter` simple assembly name and tag matching, and MTP log and artifact attachments.
+- **Workspace and Process Fixtures (`LiteVerify.Fixtures.Workspace`):** New package providing isolated temporary directories (`WorkspaceDirectory`), pre-baked git repository templates (`GitRepoTemplate<TState>`, `GitWorktreeLease`), and `ProcessRunner` utilities.
+- **Roslyn Verification Fixtures (`LiteVerify.Fixtures.Roslyn`):** New package providing zero-xUnit Roslyn compilation, diagnostic analyzer, and incremental source generator verification (`RoslynCompilationFactory`, `RoslynVerifier`, `ExpectedDiagnostic`, `GeneratorRunSummary`).
+- **Golden Snapshot Testing (`LiteVerify.Snapshots`):** New NativeAOT-compatible package providing `ExpectSnapshot`, `SnapshotOptions`, `SnapshotSettings`, and `UnifiedDiffFormatter` with line-ending normalization, JSON normalization, unified diffs, and `--update-snapshots` mode.
+- **Compile-Time Analyzers (`LiteVerify.SourceGen`):** Added `LV1005` (rejects `Task<T>` and `ValueTask<T>` return types on verification methods), `LV1006` (warns on non-public or open-generic verification methods and types that cannot be discovered), and `LV1007` (rejects `FixtureLease<TState>` parameters with no matching `[UseFixture<TFixture>]`). Extended `LV1002` to recognize `[AssertionMethod]`-attributed helper methods.
+
+### Changed
+
+- **SQLite Default Cache Mode (`LiteVerify.Fixtures.Sqlite`):** `SqliteTemplateOptions.CacheMode` now defaults to `SqliteCacheMode.Private`.
+- **PostgreSQL Availability Probe (`LiteVerify.Fixtures.PostgreSql`):** `PostgresTemplate<TState>` now performs a fast `IFixtureAvailability` probe.
+- **LiteBus Harness (`LiteVerify.Harnesses.LiteBus`):** Annotated harness assertion helpers with `[AssertionMethod]` and added single-type-parameter `SendAsync` and `QueryAsync` overloads.
+
 ## v0.1.0 - 2026-12-28
 
 Initial open-source release of LiteVerify, a zero-reflection, NativeAOT verification framework, deterministic simulation runner, and SMT theorem prover for .NET 11 on `Microsoft.Testing.Platform`.

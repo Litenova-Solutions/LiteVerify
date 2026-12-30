@@ -22,5 +22,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/LiteVerify.Analyzers.Verify/LiteVerify.Analyzers.Verify.csproj" />
+    <Project Path="tests/LiteVerify.Verification/LiteVerify.Verification.csproj" />
   </Folder>
 </Solution>

@@ -8,7 +8,7 @@ LiteVerify is a zero-reflection, NativeAOT verification framework, deterministic
 - [Writing and Organizing Tests](writing-and-organizing-tests.md): Choose verification primitives by defect class, structure stateless suites beyond legacy AAA, pick fixture isolation modes, and write shrink-friendly properties and simulations.
 - [How LiteVerify Works](internals.md): Understand LiteVerify's internals from Roslyn manifest generation and parallel shrinking to PostgreSQL 18 / SQLite isolation, `libz3` P/Invoke, and `Microsoft.Testing.Platform`.
 - [Vision and Design Philosophy](vision.md): Understand why LiteVerify separates deterministic protocol verification from boundary fidelity and enforces determinism and assertion integrity at compile time.
-- [Architecture and Canonical Vocabulary](architecture.md): Review the nine-package dependency graph, package roles, canonical types, and extensibility seams.
+- [Architecture and Canonical Vocabulary](architecture.md): Review the twelve-package dependency graph, package roles, canonical types, and extensibility seams.
 
 ## Core Capabilities
 
@@ -19,5 +19,5 @@ LiteVerify is a zero-reflection, NativeAOT verification framework, deterministic
 
 ## Reference
 
-- [Compile-Time Analyzers](analyzers.md): Diagnostic reference for `LV1001`, `LV1002`, `LV1003`, and `LV1004`.
-- [CLI and Reporting](cli-and-reporting.md): Command-line options, `Microsoft.Testing.Platform` integration, TRX output, and the `--report-json` schema.
+- [Compile-Time Analyzers](analyzers.md): Diagnostic reference for `LV1001` through `LV1007`.
+- [CLI and Reporting](cli-and-reporting.md): Command-line options, `Microsoft.Testing.Platform` extensibility, TRX output, and the `--report-json` schema.

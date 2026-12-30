@@ -49,7 +49,7 @@ jobs:
 
       - name: Build, pack, and verify packages
         env:
-          CI_VERSION: 0.1.0-ci.${{ github.run_number }}
+          CI_VERSION: 0.2.0-ci.${{ github.run_number }}
         run: bash scripts/verify-packages.sh --version "${CI_VERSION}" --output artifacts/packages
 
       - name: Upload packed packages
@@ -91,6 +91,9 @@ jobs:
       - name: Run Roslyn analyzer verification suite
         run: dotnet run --project tests/LiteVerify.Analyzers.Verify/LiteVerify.Analyzers.Verify.csproj -c Release --no-build
 
+      - name: Run LiteVerify verification test suite
+        run: dotnet run --project tests/LiteVerify.Verification/LiteVerify.Verification.csproj -c Release --no-build
+
       - name: Run core and Z3 theorem smoke suite
         run: |
           dotnet run --project smoke/LiteVerify.Smoke/LiteVerify.Smoke.csproj -c Release --no-build -- --report-json TestResults/smoke.json --slowest 5
@@ -120,6 +123,9 @@ jobs:
 
       - name: Run Roslyn analyzer verification suite
         run: dotnet run --project tests/LiteVerify.Analyzers.Verify/LiteVerify.Analyzers.Verify.csproj -c Release --no-build
+
+      - name: Run LiteVerify verification test suite
+        run: dotnet run --project tests/LiteVerify.Verification/LiteVerify.Verification.csproj -c Release --no-build
 
       - name: Run SQLite fixture smoke suite
         run: dotnet run --project smoke/LiteVerify.Smoke.Sqlite/LiteVerify.Smoke.Sqlite.csproj -c Release --no-build

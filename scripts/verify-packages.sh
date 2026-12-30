@@ -52,7 +52,10 @@ PROJECTS=(
   "src/LiteVerify.TestingPlatform/LiteVerify.TestingPlatform.csproj"
   "src/LiteVerify.Extensions.Microsoft.DependencyInjection/LiteVerify.Extensions.Microsoft.DependencyInjection.csproj"
   "src/LiteVerify.Fixtures.PostgreSql/LiteVerify.Fixtures.PostgreSql.csproj"
+  "src/LiteVerify.Fixtures.Roslyn/LiteVerify.Fixtures.Roslyn.csproj"
   "src/LiteVerify.Fixtures.Sqlite/LiteVerify.Fixtures.Sqlite.csproj"
+  "src/LiteVerify.Fixtures.Workspace/LiteVerify.Fixtures.Workspace.csproj"
+  "src/LiteVerify.Snapshots/LiteVerify.Snapshots.csproj"
   "src/LiteVerify.Theorems.Z3/LiteVerify.Theorems.Z3.csproj"
   "src/LiteVerify.Harnesses.LiteBus/LiteVerify.Harnesses.LiteBus.csproj"
 )
@@ -83,7 +86,10 @@ expected_runtime = {
     "LiteVerify.TestingPlatform",
     "LiteVerify.Extensions.Microsoft.DependencyInjection",
     "LiteVerify.Fixtures.PostgreSql",
+    "LiteVerify.Fixtures.Roslyn",
     "LiteVerify.Fixtures.Sqlite",
+    "LiteVerify.Fixtures.Workspace",
+    "LiteVerify.Snapshots",
     "LiteVerify.Theorems.Z3",
     "LiteVerify.Harnesses.LiteBus",
 }
@@ -152,6 +158,15 @@ for pkg_path in nupkgs:
 
         if pkg_id == "LiteVerify.Extensions.Microsoft.DependencyInjection" and dep_ids != {"LiteVerify.Abstractions", "LiteVerify"}:
             errors.append(f"{pkg_id} unexpected dependencies: {sorted(dep_ids)}")
+
+        if pkg_id == "LiteVerify.Fixtures.Workspace" and dep_ids != {"LiteVerify.Abstractions"}:
+            errors.append(f"LiteVerify.Fixtures.Workspace must depend only on LiteVerify.Abstractions, found: {sorted(dep_ids)}")
+
+        if pkg_id == "LiteVerify.Snapshots" and dep_ids != {"LiteVerify.Abstractions"}:
+            errors.append(f"LiteVerify.Snapshots must depend only on LiteVerify.Abstractions, found: {sorted(dep_ids)}")
+
+        if pkg_id == "LiteVerify.Fixtures.Roslyn" and dep_ids != {"LiteVerify.Abstractions", "Microsoft.CodeAnalysis.CSharp"}:
+            errors.append(f"LiteVerify.Fixtures.Roslyn must depend only on LiteVerify.Abstractions and Microsoft.CodeAnalysis.CSharp, found: {sorted(dep_ids)}")
 
         if pkg_id == "LiteVerify.SourceGen":
             if "analyzers/dotnet/cs/LiteVerify.SourceGen.dll" not in names:

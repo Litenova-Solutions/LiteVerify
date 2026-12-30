@@ -148,6 +148,261 @@ public sealed class AnalyzerRulesVerification
         Expect.That(diagnostics.Any(d => d.Id == "LV1002" && d.GetMessage().Contains("RealCheck"))).IsFalse();
     }
 
+    [Test]
+    public async ValueTask LV1002_AcceptsCustomHelperAnnotatedWithAssertionMethod()
+    {
+        const string source = """
+            using LiteVerify.Abstractions.Assertions;
+            using LiteVerify.Abstractions.Attributes;
+
+            public sealed class CustomAssertionProof
+            {
+                [AssertionMethod]
+                private static void AssertValid(int value)
+                {
+                    if (value <= 0)
+                    {
+                        throw new System.InvalidOperationException("Expected positive value.");
+                    }
+                }
+
+                [Test]
+                public void UsesCustomAssertionMethod()
+                {
+                    var value = 21 + 21;
+                    AssertValid(value);
+                }
+            }
+            """;
+
+        var diagnostics = await RunAnalyzerAsync(source, requireProductionReference: false);
+        Expect.That(diagnostics.Any(d => d.Id == "LV1002")).IsFalse();
+        Expect.That(diagnostics.Any(d => d.Id == "LV1004")).IsFalse();
+    }
+
+    [Test]
+    public async ValueTask LV1002_FlagsMethodCallingUnmarkedHelperWithoutExpectation()
+    {
+        const string source = """
+            using LiteVerify.Abstractions.Attributes;
+
+            public sealed class UnmarkedHelperProof
+            {
+                private static void CheckValue(int value)
+                {
+                    _ = value;
+                }
+
+                [Test]
+                public void CallsUnmarkedHelperOnly()
+                {
+                    var value = 42;
+                    CheckValue(value);
+                }
+            }
+            """;
+
+        var diagnostics = await RunAnalyzerAsync(source, requireProductionReference: false);
+        Expect.That(diagnostics.Any(d => d.Id == "LV1002" && d.GetMessage().Contains("CallsUnmarkedHelperOnly"))).IsTrue();
+    }
+
+    [Test]
+    public async ValueTask LV1005_FlagsGenericTaskAndValueTaskReturnTypesAndAllowsValidReturns()
+    {
+        const string source = """
+            using System.Threading.Tasks;
+            using LiteVerify.Abstractions.Assertions;
+            using LiteVerify.Abstractions.Attributes;
+
+            public sealed class ReturnTypeProof
+            {
+                [Test]
+                public Task<int> InvalidTaskOfIntTest()
+                {
+                    var result = 1 + 1;
+                    Expect.That(result).IsEqualTo(2);
+                    return Task.FromResult(result);
+                }
+
+                [Test]
+                public ValueTask<string> InvalidValueTaskOfStringTest()
+                {
+                    var result = "ok";
+                    Expect.That(result.Length).IsGreaterThan(0);
+                    return ValueTask.FromResult(result);
+                }
+
+                [Test]
+                public void ValidVoidTest()
+                {
+                    var result = 1 + 1;
+                    Expect.That(result).IsEqualTo(2);
+                }
+
+                [Test]
+                public Task ValidTaskTest()
+                {
+                    var result = 1 + 1;
+                    Expect.That(result).IsEqualTo(2);
+                    return Task.CompletedTask;
+                }
+
+                [Test]
+                public ValueTask ValidValueTaskTest()
+                {
+                    var result = 1 + 1;
+                    Expect.That(result).IsEqualTo(2);
+                    return ValueTask.CompletedTask;
+                }
+            }
+            """;
+
+        var diagnostics = await RunAnalyzerAsync(source, requireProductionReference: false);
+        var lv1005 = diagnostics.Where(d => d.Id == "LV1005").ToArray();
+        Expect.That(lv1005.Length).IsEqualTo(2);
+        Expect.That(lv1005.Any(d => d.GetMessage().Contains("InvalidTaskOfIntTest"))).IsTrue();
+        Expect.That(lv1005.Any(d => d.GetMessage().Contains("InvalidValueTaskOfStringTest"))).IsTrue();
+        Expect.That(lv1005.Any(d => d.GetMessage().Contains("ValidVoidTest"))).IsFalse();
+        Expect.That(lv1005.Any(d => d.GetMessage().Contains("ValidTaskTest"))).IsFalse();
+        Expect.That(lv1005.Any(d => d.GetMessage().Contains("ValidValueTaskTest"))).IsFalse();
+    }
+
+    [Test]
+    public async ValueTask LV1006_WarnsOnNonPublicMethodsAndOpenGenericTypesOrMethods()
+    {
+        const string source = """
+            using LiteVerify.Abstractions.Assertions;
+            using LiteVerify.Abstractions.Attributes;
+
+            public class VisibilityAndGenericsProof
+            {
+                [Test]
+                internal void InternalMethodTest()
+                {
+                    var value = 1 + 1;
+                    Expect.That(value).IsEqualTo(2);
+                }
+
+                [Test]
+                private void PrivateMethodTest()
+                {
+                    var value = 1 + 1;
+                    Expect.That(value).IsEqualTo(2);
+                }
+
+                [Test]
+                protected void ProtectedMethodTest()
+                {
+                    var value = 1 + 1;
+                    Expect.That(value).IsEqualTo(2);
+                }
+
+                [Test]
+                public void GenericMethodTest<T>()
+                {
+                    var value = 1 + 1;
+                    Expect.That(value).IsEqualTo(2);
+                }
+
+                [Test]
+                public void ValidPublicTest()
+                {
+                    var value = 1 + 1;
+                    Expect.That(value).IsEqualTo(2);
+                }
+            }
+
+            public sealed class OpenGenericSuite<T>
+            {
+                [Test]
+                public void TestInsideOpenGenericClass()
+                {
+                    var value = 1 + 1;
+                    Expect.That(value).IsEqualTo(2);
+                }
+            }
+            """;
+
+        var diagnostics = await RunAnalyzerAsync(source, requireProductionReference: false);
+        var lv1006 = diagnostics.Where(d => d.Id == "LV1006").ToArray();
+        Expect.That(lv1006.Length).IsEqualTo(5);
+        Expect.That(lv1006.All(d => d.Severity == DiagnosticSeverity.Warning)).IsTrue();
+        Expect.That(lv1006.Any(d => d.GetMessage().Contains("InternalMethodTest"))).IsTrue();
+        Expect.That(lv1006.Any(d => d.GetMessage().Contains("PrivateMethodTest"))).IsTrue();
+        Expect.That(lv1006.Any(d => d.GetMessage().Contains("ProtectedMethodTest"))).IsTrue();
+        Expect.That(lv1006.Any(d => d.GetMessage().Contains("GenericMethodTest"))).IsTrue();
+        Expect.That(lv1006.Any(d => d.GetMessage().Contains("TestInsideOpenGenericClass"))).IsTrue();
+        Expect.That(lv1006.Any(d => d.GetMessage().Contains("ValidPublicTest"))).IsFalse();
+    }
+
+    [Test]
+    public async ValueTask LV1007_EnforcesFixtureBindingsOnConcreteTypesAndSkipsAbstractBases()
+    {
+        const string source = """
+            using System.Threading;
+            using System.Threading.Tasks;
+            using LiteVerify.Abstractions.Assertions;
+            using LiteVerify.Abstractions.Attributes;
+            using LiteVerify.Abstractions.Fixtures;
+
+            public sealed class StringFixture : ITestFixture<string>
+            {
+                public ValueTask InitializeAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+                public ValueTask<FixtureLease<string>> LeaseAsync(IsolationMode isolation, CancellationToken cancellationToken) =>
+                    ValueTask.FromResult(new FixtureLease<string>("ready", isolation, static () => ValueTask.CompletedTask));
+
+                public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+            }
+
+            public abstract class AbstractContractBase
+            {
+                [Test]
+                public void AbstractBaseTest(FixtureLease<string> lease)
+                {
+                    Expect.That(lease.State.Length).IsGreaterThan(0);
+                }
+            }
+
+            public sealed class UnboundFixtureSuite
+            {
+                [Test]
+                public void MissingFixtureTest(FixtureLease<string> lease)
+                {
+                    Expect.That(lease.State.Length).IsGreaterThan(0);
+                }
+            }
+
+            [UseFixture<StringFixture>]
+            public sealed class ClassBoundFixtureSuite
+            {
+                [Test]
+                public void ClassBoundTest(FixtureLease<string> lease)
+                {
+                    Expect.That(lease.State.Length).IsGreaterThan(0);
+                }
+            }
+
+            public sealed class MethodBoundFixtureSuite
+            {
+                [Test]
+                [UseFixture<StringFixture>]
+                public void MethodBoundTest(FixtureLease<string> lease)
+                {
+                    Expect.That(lease.State.Length).IsGreaterThan(0);
+                }
+            }
+            """;
+
+        var diagnostics = await RunAnalyzerAsync(source, requireProductionReference: false);
+        var lv1007 = diagnostics.Where(d => d.Id == "LV1007").ToArray();
+        Expect.That(lv1007.Length).IsEqualTo(1);
+        Expect.That(lv1007[0].GetMessage().Contains("MissingFixtureTest")).IsTrue();
+        Expect.That(lv1007.Any(d => d.GetMessage().Contains("AbstractBaseTest"))).IsFalse();
+        Expect.That(lv1007.Any(d => d.GetMessage().Contains("ClassBoundTest"))).IsFalse();
+        Expect.That(lv1007.Any(d => d.GetMessage().Contains("MethodBoundTest"))).IsFalse();
+    }
+
     private static async Task<ImmutableArray<Diagnostic>> RunAnalyzerAsync(
         string source,
         bool requireProductionReference)

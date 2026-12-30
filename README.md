@@ -42,7 +42,7 @@ Legacy .NET test stacks combine runtime reflection scanning, VSTest host overhea
 | Failure reproduction | Intermittent CI flakes re-run until green | 64-bit `--seed` replay with `StateMachine<TState>` `ddmin` shrinking |
 | Real database isolation | Per-fixture containers or repeated migrations | Pre-baked `FILE_COPY` PG 18 / WAL SQLite templates + savepoint pools |
 | Verification depth | Hand-written example cases only | `[Test]`, `[Property]`, `[Simulation]`, and Z3 `[Theorem]` in one suite |
-| Assertion integrity | Empty or tautological tests pass silently | Compile-time errors (`LV1002`, `LV1003`, `LV1004`) |
+| Assertion integrity | Empty or tautological tests pass silently | Compile-time errors (`LV1002`-`LV1005`, `LV1007`) and warning (`LV1006`) |
 
 ## Performance
 
@@ -83,7 +83,7 @@ dotnet publish smoke/LiteVerify.Smoke/LiteVerify.Smoke.csproj -c Release -p:Smok
 
 ## Packages and Installation
 
-LiteVerify ships 9 role-explicit packages so every project installs only what it uses.
+LiteVerify ships 12 role-explicit packages so every project installs only what it uses.
 
 ### What to Install When
 
@@ -96,17 +96,20 @@ dotnet add package LiteVerify.SourceGen
 dotnet add package LiteVerify.TestingPlatform
 ```
 
-**2. Add real database isolation (install only the engine you run in production):**
+**2. Add real database, workspace, or Roslyn fixtures (install only what you use):**
 
 ```bash
 dotnet add package LiteVerify.Fixtures.PostgreSql   # Real PostgreSQL 18 templates and savepoint pools
 dotnet add package LiteVerify.Fixtures.Sqlite       # Real SQLite WAL snapshots and /dev/shm clones
+dotnet add package LiteVerify.Fixtures.Workspace    # Isolated directories, git templates, and process runner
+dotnet add package LiteVerify.Fixtures.Roslyn       # Zero-xUnit Roslyn analyzer and generator verification
 ```
 
-**3. Add formal SMT mathematical proofs (requires system `libz3`):**
+**3. Add formal SMT mathematical proofs or golden snapshots:**
 
 ```bash
-dotnet add package LiteVerify.Theorems.Z3
+dotnet add package LiteVerify.Theorems.Z3           # NativeAOT libz3 theorem proving (requires system libz3)
+dotnet add package LiteVerify.Snapshots             # Normalized golden snapshot testing with unified diffs
 ```
 
 **4. Add virtual-clock Microsoft DI or deterministic LiteBus 8.3 testing:**
@@ -122,11 +125,14 @@ dotnet add package LiteVerify.Harnesses.LiteBus                         # LiteBu
 | :--- | :---: | :--- |
 | [`LiteVerify.Abstractions`](https://www.nuget.org/packages/LiteVerify.Abstractions) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Abstractions.svg)](https://www.nuget.org/packages/LiteVerify.Abstractions) | Writing any verification class, attribute, assertion, or reusable fixture library (zero NuGet dependencies) |
 | [`LiteVerify`](https://www.nuget.org/packages/LiteVerify) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.svg)](https://www.nuget.org/packages/LiteVerify) | Running verification suites, `StateMachine<TState>` shrinking, `DeterministicClock`, or JSON reports |
-| [`LiteVerify.SourceGen`](https://www.nuget.org/packages/LiteVerify.SourceGen) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.SourceGen.svg)](https://www.nuget.org/packages/LiteVerify.SourceGen) | Every test project (generates zero-reflection discovery manifests and enforces `LV1001`-`LV1004` at build time) |
+| [`LiteVerify.SourceGen`](https://www.nuget.org/packages/LiteVerify.SourceGen) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.SourceGen.svg)](https://www.nuget.org/packages/LiteVerify.SourceGen) | Every test project (generates zero-reflection discovery manifests and enforces `LV1001`-`LV1007` at build time) |
 | [`LiteVerify.TestingPlatform`](https://www.nuget.org/packages/LiteVerify.TestingPlatform) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.TestingPlatform.svg)](https://www.nuget.org/packages/LiteVerify.TestingPlatform) | Every executable test host (wires `dotnet test`, IDE Test Explorers, TRX, CLI flags, and NativeAOT) |
 | [`LiteVerify.Extensions.Microsoft.DependencyInjection`](https://www.nuget.org/packages/LiteVerify.Extensions.Microsoft.DependencyInjection) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Extensions.Microsoft.DependencyInjection.svg)](https://www.nuget.org/packages/LiteVerify.Extensions.Microsoft.DependencyInjection) | Swapping `TimeProvider` for `SimulatedClock` in any `IServiceCollection` without installing LiteBus |
 | [`LiteVerify.Fixtures.PostgreSql`](https://www.nuget.org/packages/LiteVerify.Fixtures.PostgreSql) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Fixtures.PostgreSql.svg)](https://www.nuget.org/packages/LiteVerify.Fixtures.PostgreSql) | Verifying real PostgreSQL 18 schemas, constraints, locks, and races with `FILE_COPY` templates and savepoints |
 | [`LiteVerify.Fixtures.Sqlite`](https://www.nuget.org/packages/LiteVerify.Fixtures.Sqlite) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Fixtures.Sqlite.svg)](https://www.nuget.org/packages/LiteVerify.Fixtures.Sqlite) | Verifying real SQLite schemas and WAL concurrency with quiesced snapshots and `/dev/shm` clones |
+| [`LiteVerify.Fixtures.Workspace`](https://www.nuget.org/packages/LiteVerify.Fixtures.Workspace) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Fixtures.Workspace.svg)](https://www.nuget.org/packages/LiteVerify.Fixtures.Workspace) | Running tests with isolated temporary directories, pre-baked git repo templates, worktrees, and processes |
+| [`LiteVerify.Fixtures.Roslyn`](https://www.nuget.org/packages/LiteVerify.Fixtures.Roslyn) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Fixtures.Roslyn.svg)](https://www.nuget.org/packages/LiteVerify.Fixtures.Roslyn) | Verifying Roslyn compilations, diagnostic analyzers, and incremental source generators without xUnit |
+| [`LiteVerify.Snapshots`](https://www.nuget.org/packages/LiteVerify.Snapshots) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Snapshots.svg)](https://www.nuget.org/packages/LiteVerify.Snapshots) | Comparing normalized text and JSON golden snapshots with unified diffs and `--update-snapshots` |
 | [`LiteVerify.Theorems.Z3`](https://www.nuget.org/packages/LiteVerify.Theorems.Z3) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Theorems.Z3.svg)](https://www.nuget.org/packages/LiteVerify.Theorems.Z3) | Proving money, rounding, quota, or policy invariants mathematically with NativeAOT `libz3` bindings |
 | [`LiteVerify.Harnesses.LiteBus`](https://www.nuget.org/packages/LiteVerify.Harnesses.LiteBus) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Harnesses.LiteBus.svg)](https://www.nuget.org/packages/LiteVerify.Harnesses.LiteBus) | Driving LiteBus 8.3 mediation, synchronous outbox delivery, virtual-clock recurring jobs, and fault injection |
 
@@ -210,7 +216,7 @@ See [Getting Started](docs/getting-started.md) for `global.json` setup and `[Sim
 
 ## Architecture
 
-At compile time, `LiteVerify.SourceGen` emits sorted static `IVerificationManifest` delegates with ECMA-335 identities and enforces `LV1001`-`LV1004` before any test executes. At runtime, `LiteVerify` runs deterministic FNV-1a / `--seed` sweeps, binary and `ddmin` shrinking, virtual clocks, and atomic JSON reporting behind `Microsoft.Testing.Platform`, while optional packages depend strictly inward on `LiteVerify.Abstractions`.
+At compile time, `LiteVerify.SourceGen` emits sorted static `IVerificationManifest` delegates with ECMA-335 identities and enforces `LV1001`-`LV1007` before any test executes. At runtime, `LiteVerify` runs deterministic FNV-1a / `--seed` sweeps, binary and `ddmin` shrinking, virtual clocks, and atomic JSON reporting behind `Microsoft.Testing.Platform`, while optional packages depend strictly inward on `LiteVerify.Abstractions`.
 
 For the full package dependency graph, execution pipeline, database template internals, and NativeAOT `libz3` interop details, read [How LiteVerify Works](docs/internals.md) and [Architecture and Canonical Vocabulary](docs/architecture.md).
 
@@ -229,8 +235,8 @@ Browse the complete documentation index in **[docs/README.md](docs/README.md)**:
 | Capabilities | [Database Isolation](docs/database-isolation.md) | Pre-baked PostgreSQL 18 (`FILE_COPY`, warm pools) and SQLite (quiesced WAL, `/dev/shm`) fixtures |
 | Capabilities | [Formal Verification](docs/formal-verification.md) | Installing `libz3` per OS and proving theorems with `SmtSolver` and `ProofOutcome` |
 | Capabilities | [LiteBus Verification Harness](docs/litebus.md) | `LiteBusVerificationHost`, `OutboxDriver`, `RecurringJobDriver`, and `UseLiteVerifyClock` |
-| Reference | [Compile-Time Analyzers](docs/analyzers.md) | Rule triggers, configuration, and fixes for `LV1001`-`LV1004` |
-| Reference | [CLI and Reporting](docs/cli-and-reporting.md) | `--seed`, `--filter`, `--tag`, `--kind`, `--slowest`, TRX, and `--report-json` schema |
+| Reference | [Compile-Time Analyzers](docs/analyzers.md) | Rule triggers, configuration, and fixes for `LV1001`-`LV1007` |
+| Reference | [CLI and Reporting](docs/cli-and-reporting.md) | `--seed`, `--filter`, `--filter-not`, `--tag`, `--exclude-tag`, `--kind`, `--shard`, `--fail-on-skip`, `--update-snapshots`, `--slowest`, TRX, and `--report-json` schema |
 | Reference | [Changelog](CHANGELOG.md) | Release history and shipped features |
 
 ## Community and Security

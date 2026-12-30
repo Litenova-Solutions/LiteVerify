@@ -1,6 +1,6 @@
 # Architecture and Canonical Vocabulary
 
-LiteVerify is structured as nine single-responsibility packages whose dependencies point strictly inward toward `LiteVerify.Abstractions`. Optional packages use a role-explicit naming grammar (`Fixtures.*`, `Theorems.*`, `Harnesses.*`, and `Extensions.*`) so each package's purpose is clear from its name alone.
+LiteVerify is structured as twelve single-responsibility packages whose dependencies point strictly inward toward `LiteVerify.Abstractions`. Optional packages use a role-explicit naming grammar (`Fixtures.*`, `Theorems.*`, `Harnesses.*`, `Extensions.*`, and role packages such as `LiteVerify.Snapshots`) so each package's purpose is clear from its name alone.
 
 ## Package Graph
 
@@ -8,11 +8,14 @@ LiteVerify is structured as nine single-responsibility packages whose dependenci
 flowchart TB
     Abs["LiteVerify.Abstractions (zero NuGet deps)"]
     Core["LiteVerify (Runner, PCG64, Scheduler, StateMachine, JSON Reports)"]
-    SG["LiteVerify.SourceGen (Manifest Generator + LV1001-LV1004)"]
+    SG["LiteVerify.SourceGen (Manifest Generator + LV1001-LV1007)"]
     MTP["LiteVerify.TestingPlatform (MTP ITestFramework + CLI + TRX)"]
     DI["LiteVerify.Extensions.Microsoft.DependencyInjection"]
     PG["LiteVerify.Fixtures.PostgreSql (PG 18 FILE_COPY + Savepoints)"]
     SQ["LiteVerify.Fixtures.Sqlite (WAL Snapshots + /dev/shm)"]
+    WS["LiteVerify.Fixtures.Workspace (Temp Dirs, Git Templates, Processes)"]
+    RS["LiteVerify.Fixtures.Roslyn (Analyzer & Generator Verification)"]
+    SN["LiteVerify.Snapshots (Golden Snapshots + Unified Diffs)"]
     Z3["LiteVerify.Theorems.Z3 (NativeAOT libz3 SMT Solver)"]
     LB["LiteVerify.Harnesses.LiteBus (Host, OutboxDriver, RecurringJobDriver)"]
 
@@ -26,6 +29,9 @@ flowchart TB
     PG --> Abs
     SQ --> Core
     SQ --> Abs
+    WS --> Abs
+    RS --> Abs
+    SN --> Abs
     Z3 --> Core
     Z3 --> Abs
     LB --> DI
@@ -39,11 +45,14 @@ flowchart TB
 | :--- | :--- | :--- |
 | `LiteVerify.Abstractions` | Contracts, attributes, assertions, determinism interfaces, fixture interfaces, and outcomes | None |
 | `LiteVerify` | Runner, parallel executor, PCG64 generator, `StateMachine<TState>`, scheduler, fixture pool, and JSON report writer | None |
-| `LiteVerify.SourceGen` | Compile-time manifest generator (`IVerificationManifest`) and `LV1001`-`LV1004` analyzers | `Microsoft.CodeAnalysis.CSharp` (`PrivateAssets=all`) |
-| `LiteVerify.TestingPlatform` | `Microsoft.Testing.Platform` `ITestFramework` adapter, CLI argument parser, and TRX support | `Microsoft.Testing.Platform`, `Microsoft.Testing.Extensions.TrxReport` |
+| `LiteVerify.SourceGen` | Compile-time manifest generator (`IVerificationManifest`) and `LV1001`-`LV1007` analyzers | `Microsoft.CodeAnalysis.CSharp` (`PrivateAssets=all`) |
+| `LiteVerify.TestingPlatform` | `Microsoft.Testing.Platform` `ITestFramework` adapter, CLI argument parser, `ICommandLineOptionsProvider`, and TRX support | `Microsoft.Testing.Platform`, `Microsoft.Testing.Extensions.TrxReport` |
 | `LiteVerify.Extensions.Microsoft.DependencyInjection` | `IServiceCollection` extensions wiring `SimulatedClock` as `TimeProvider` | None (uses .NET 11 built-in DI abstractions) |
 | `LiteVerify.Fixtures.PostgreSql` | Shared PostgreSQL 18 server, schema-hash cached `FILE_COPY` templates, warm savepoint pools, and isolated clones | `Npgsql`, `Testcontainers.PostgreSql` |
 | `LiteVerify.Fixtures.Sqlite` | Quiesced WAL SQLite template snapshots, `/dev/shm` `tmpfs` clones, savepoint pools, and read-only leases | `Microsoft.Data.Sqlite` |
+| `LiteVerify.Fixtures.Workspace` | Isolated temporary directories, pre-baked git repository templates, worktrees, and process runner utilities | None |
+| `LiteVerify.Fixtures.Roslyn` | Zero-xUnit Roslyn compilation, diagnostic analyzer, and incremental source generator verification | `Microsoft.CodeAnalysis.CSharp` |
+| `LiteVerify.Snapshots` | NativeAOT-compatible golden snapshot verification with line-ending/JSON normalization, unified diffs, and update mode | None |
 | `LiteVerify.Theorems.Z3` | NativeAOT `[LibraryImport("libz3")]` SMT solver and typed term DSL | None (loads native `libz3` at runtime) |
 | `LiteVerify.Harnesses.LiteBus` | Deterministic in-process LiteBus 8.3 host, outbox driver, recurring job driver, and fault-injecting dispatcher | `LiteBus.*` abstractions and `LiteBus.Commands.Recurring` |
 
