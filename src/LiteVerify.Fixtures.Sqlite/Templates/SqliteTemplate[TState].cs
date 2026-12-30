@@ -343,19 +343,19 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
     /// <param name="path">The database file path.</param>
     /// <param name="readOnly">Whether to open in read-only mode.</param>
     /// <returns>The connection string.</returns>
-    private static string BuildConnectionString(string path, bool readOnly) =>
+    private string BuildConnectionString(string path, bool readOnly) =>
         new SqliteConnectionStringBuilder
         {
             DataSource = path,
             Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate,
-            Cache = SqliteCacheMode.Shared,
+            Cache = _options.CacheMode,
         }.ToString();
 
     /// <summary>
     ///     Clears any pooled connections for <paramref name="dbPath" /> and deletes the main, WAL, and SHM files.
     /// </summary>
     /// <param name="dbPath">The SQLite database path.</param>
-    private static void ClearPoolAndDeleteFiles(string dbPath)
+    private void ClearPoolAndDeleteFiles(string dbPath)
     {
         try
         {

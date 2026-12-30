@@ -1,21 +1,33 @@
+using LiteVerify.Abstractions.Execution;
 using LiteVerify.Abstractions.Fixtures;
 
 namespace LiteVerify.Fixtures;
 
 /// <summary>
-///     Manages lazy, thread-safe initialization and disposal of registered <see cref="ITestFixture{TState}" /> instances.
+///     Manages lazy, thread-safe initialization, availability probing, and reverse-order disposal of registered
+///     <see cref="ITestFixture{TState}" /> instances.
 /// </summary>
 internal sealed class FixtureRegistry : IFixtureRegistry
 {
     /// <summary>
     ///     Stores registered fixture factories keyed by concrete fixture type.
     /// </summary>
-    private readonly IReadOnlyDictionary<Type, Func<IAsyncDisposable>> _factories;
+    private readonly IReadOnlyDictionary<Type, Func<IFixtureRegistry, IAsyncDisposable>> _factories;
 
     /// <summary>
     ///     Stores initialized fixture instances keyed by concrete fixture type.
     /// </summary>
     private readonly Dictionary<Type, IAsyncDisposable> _instances = [];
+
+    /// <summary>
+    ///     Tracks initialized fixtures in creation order so disposal runs in reverse order.
+    /// </summary>
+    private readonly List<IAsyncDisposable> _creationOrder = [];
+
+    /// <summary>
+    ///     Caches unavailability reasons for fixture types whose availability probe returned unavailable.
+    /// </summary>
+    private readonly Dictionary<Type, string> _unavailableReasons = [];
 
     /// <summary>
     ///     Serializes lazy fixture instantiation and initialization.
@@ -31,7 +43,7 @@ internal sealed class FixtureRegistry : IFixtureRegistry
     ///     Initializes a new instance of the <see cref="FixtureRegistry" /> class.
     /// </summary>
     /// <param name="factories">Registered fixture factories.</param>
-    public FixtureRegistry(IReadOnlyDictionary<Type, Func<IAsyncDisposable>> factories)
+    public FixtureRegistry(IReadOnlyDictionary<Type, Func<IFixtureRegistry, IAsyncDisposable>> factories)
     {
         _factories = factories ?? throw new ArgumentNullException(nameof(factories));
     }
@@ -48,7 +60,7 @@ internal sealed class FixtureRegistry : IFixtureRegistry
     }
 
     /// <summary>
-    ///     Disposes every initialized fixture instance created during this session.
+    ///     Disposes every initialized fixture instance created during this session in reverse creation order.
     /// </summary>
     /// <returns>A task representing cleanup completion.</returns>
     public async ValueTask DisposeAsync()
@@ -62,24 +74,26 @@ internal sealed class FixtureRegistry : IFixtureRegistry
         await _initGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
-            created = [.. _instances.Values];
+            created = [.. _creationOrder];
+            _creationOrder.Clear();
             _instances.Clear();
+            _unavailableReasons.Clear();
         }
         finally
         {
             _initGate.Release();
         }
 
-        foreach (var instance in created)
+        for (var i = created.Length - 1; i >= 0; i--)
         {
-            await instance.DisposeAsync().ConfigureAwait(false);
+            await created[i].DisposeAsync().ConfigureAwait(false);
         }
 
         _initGate.Dispose();
     }
 
     /// <summary>
-    ///     Returns an already-initialized fixture or creates and initializes it once.
+    ///     Returns an already-initialized fixture or creates, probes availability, and initializes it once.
     /// </summary>
     /// <typeparam name="TFixture">The fixture implementation type.</typeparam>
     /// <typeparam name="TState">The fixture state type.</typeparam>
@@ -98,16 +112,32 @@ internal sealed class FixtureRegistry : IFixtureRegistry
                 return (TFixture)existing;
             }
 
+            if (_unavailableReasons.TryGetValue(key, out var cachedReason))
+            {
+                throw new TestSkippedException(cachedReason);
+            }
+
             if (!_factories.TryGetValue(key, out var factory))
             {
                 throw new InvalidOperationException(
                     $"Fixture '{key.FullName}' is not registered. Call builder.RegisterFixture<{key.Name}>(...) during startup.");
             }
 
-            var created = (TFixture)factory();
+            var created = (TFixture)factory(this);
             var initialized = false;
             try
             {
+                if (created is IFixtureAvailability probe)
+                {
+                    var availability = await probe.CheckAvailabilityAsync(cancellationToken).ConfigureAwait(false);
+                    if (!availability.IsAvailable)
+                    {
+                        var reason = availability.UnavailableReason ?? $"Fixture '{key.Name}' is unavailable.";
+                        _unavailableReasons[key] = reason;
+                        throw new TestSkippedException(reason);
+                    }
+                }
+
                 await created.InitializeAsync(cancellationToken).ConfigureAwait(false);
                 initialized = true;
             }
@@ -120,6 +150,7 @@ internal sealed class FixtureRegistry : IFixtureRegistry
             }
 
             _instances[key] = created;
+            _creationOrder.Add(created);
             return created;
         }
         finally

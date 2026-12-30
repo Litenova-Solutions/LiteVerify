@@ -16,7 +16,7 @@ internal sealed class MtpTestFramework : ITestFramework, IDataProducer
     /// <summary>
     ///     Resolved framework semantic version read once from assembly metadata.
     /// </summary>
-    private static readonly string FrameworkVersion = ResolveFrameworkVersion();
+    private static readonly string ResolvedFrameworkVersion = ResolveFrameworkVersion();
 
     /// <summary>
     ///     Runner factory creating the session-scoped verification runner.
@@ -58,6 +58,11 @@ internal sealed class MtpTestFramework : ITestFramework, IDataProducer
 
     /// <inheritdoc />
     public Type[] DataTypesProduced => [typeof(TestNodeUpdateMessage)];
+
+    /// <summary>
+    ///     Resolved semantic version reported by LiteVerify MTP extensions.
+    /// </summary>
+    internal static string FrameworkVersion => ResolvedFrameworkVersion;
 
     /// <inheritdoc />
     public Task<bool> IsEnabledAsync()
@@ -155,18 +160,28 @@ internal sealed class MtpTestFramework : ITestFramework, IDataProducer
     }
 
     /// <summary>
-    ///     Applies consumer-agnostic <see cref="RunOptions" /> CLI filters (<c>--filter</c>, <c>--tag</c>, <c>--kind</c>).
+    ///     Applies consumer-agnostic <see cref="RunOptions" /> CLI filters (<c>--filter</c>, <c>--filter-not</c>,
+    ///     <c>--tag</c>, <c>--exclude-tag</c>, <c>--kind</c>) and deterministic sharding (<c>--shard</c>).
     /// </summary>
     /// <param name="descriptors">All discovered descriptors.</param>
     /// <param name="options">Active run options.</param>
-    /// <returns>The filtered descriptors.</returns>
+    /// <returns>The filtered and optionally sharded descriptors.</returns>
     private static IReadOnlyList<TestDescriptor> ApplyRunOptionsFilters(
         IReadOnlyList<TestDescriptor> descriptors,
         RunOptions options)
     {
+        var hasSharding = options.ShardIndex is { } shardIndex &&
+            options.ShardCount is { } shardCount &&
+            shardCount >= 1 &&
+            shardIndex >= 1 &&
+            shardIndex <= shardCount;
+
         if (options.NameFilters.Count == 0 &&
+            options.ExcludeNameFilters.Count == 0 &&
             options.TagFilters.Count == 0 &&
-            options.KindFilters.Count == 0)
+            options.ExcludeTagFilters.Count == 0 &&
+            options.KindFilters.Count == 0 &&
+            !hasSharding)
         {
             return descriptors;
         }
@@ -184,12 +199,41 @@ internal sealed class MtpTestFramework : ITestFramework, IDataProducer
                 continue;
             }
 
+            if (options.ExcludeTagFilters.Count > 0 && HasAnyTag(descriptor.Tags, options.ExcludeTagFilters))
+            {
+                continue;
+            }
+
             if (options.NameFilters.Count > 0 && !MatchesAnyPattern(descriptor, options.NameFilters))
             {
                 continue;
             }
 
+            if (options.ExcludeNameFilters.Count > 0 && MatchesAnyPattern(descriptor, options.ExcludeNameFilters))
+            {
+                continue;
+            }
+
             matched.Add(descriptor);
+        }
+
+        if (options.ShardIndex is { } activeIndex &&
+            options.ShardCount is { } activeCount &&
+            activeCount >= 1 &&
+            activeIndex >= 1 &&
+            activeIndex <= activeCount)
+        {
+            matched.Sort(static (left, right) => string.Compare(left.Id.Value, right.Id.Value, StringComparison.Ordinal));
+            var sharded = new List<TestDescriptor>((matched.Count / activeCount) + 1);
+            for (var i = 0; i < matched.Count; i++)
+            {
+                if (i % activeCount == activeIndex - 1)
+                {
+                    sharded.Add(matched[i]);
+                }
+            }
+
+            return sharded;
         }
 
         return matched;
@@ -293,8 +337,15 @@ internal sealed class MtpTestFramework : ITestFramework, IDataProducer
             var matched = new List<TestDescriptor>(descriptors.Count);
             foreach (var d in descriptors)
             {
-                var path = $"/{d.AssemblyFullName}/{d.Namespace}/{d.TypeName}/{d.MethodName}";
-                if (treeFilter.MatchesFilter(path, new PropertyBag()))
+                var asm = string.IsNullOrEmpty(d.AssemblyName) ? d.AssemblyFullName : d.AssemblyName;
+                var path = $"/{asm}/{d.Namespace}/{d.TypeName}/{d.MethodName}";
+                var bag = new PropertyBag();
+                foreach (var tag in d.Tags)
+                {
+                    bag.Add(new TestMetadataProperty("tag", tag));
+                }
+
+                if (treeFilter.MatchesFilter(path, bag))
                 {
                     matched.Add(d);
                 }

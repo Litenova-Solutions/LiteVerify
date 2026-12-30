@@ -9,7 +9,8 @@ namespace LiteVerify.SourceGen.Analyzers;
 /// <summary>
 ///     Compile-time analyzer enforcing determinism inside <c>[Simulation]</c> methods (<c>LV1001</c>),
 ///     non-empty assertions inside verification methods (<c>LV1002</c>), production assembly references (<c>LV1003</c>),
-///     and non-tautological <c>Expect.That(...)</c> expectations (<c>LV1004</c>).
+///     non-tautological <c>Expect.That(...)</c> expectations (<c>LV1004</c>), valid return types (<c>LV1005</c>),
+///     discoverable method signatures (<c>LV1006</c>), and matching fixture bindings (<c>LV1007</c>).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class VerificationRulesAnalyzer : DiagnosticAnalyzer
@@ -18,6 +19,26 @@ public sealed class VerificationRulesAnalyzer : DiagnosticAnalyzer
     ///     Base documentation URI for <c>LV1xxx</c> compile-time analyzer diagnostics.
     /// </summary>
     private const string HelpLinkBaseUri = "https://github.com/Litenova-Solutions/LiteVerify/blob/main/docs/analyzers.md#";
+
+    /// <summary>
+    ///     Full metadata name of <c>AssertionMethodAttribute</c>.
+    /// </summary>
+    private const string AssertionMethodAttributeName = "LiteVerify.Abstractions.Assertions.AssertionMethodAttribute";
+
+    /// <summary>
+    ///     Full metadata name of generic <c>UseFixtureAttribute&lt;TFixture&gt;</c>.
+    /// </summary>
+    private const string UseFixtureAttributeName = "LiteVerify.Abstractions.Attributes.UseFixtureAttribute`1";
+
+    /// <summary>
+    ///     Full metadata name of <c>ITestFixture&lt;TState&gt;</c>.
+    /// </summary>
+    private const string TestFixtureInterfaceName = "LiteVerify.Abstractions.Fixtures.ITestFixture`1";
+
+    /// <summary>
+    ///     Full metadata name of <c>FixtureLease&lt;TState&gt;</c>.
+    /// </summary>
+    private const string FixtureLeaseTypeName = "LiteVerify.Abstractions.Fixtures.FixtureLease`1";
 
     /// <summary>
     ///     Diagnostic reported when a <c>[Simulation]</c> method uses non-deterministic time, sleeps, or unseeded randomness.
@@ -37,7 +58,7 @@ public sealed class VerificationRulesAnalyzer : DiagnosticAnalyzer
     public static readonly DiagnosticDescriptor MissingExpectation = new(
         id: "LV1002",
         title: "Verification method contains no expectation",
-        messageFormat: "Verification method '{0}' performs no Expect, StateMachine.RunAsync, OutboxDriver assertion, or Prove call and cannot falsify invalid behavior",
+        messageFormat: "Verification method '{0}' performs no Expect, [AssertionMethod], StateMachine.RunAsync, or Prove call and cannot falsify invalid behavior",
         category: "LiteVerify.Integrity",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
@@ -69,6 +90,43 @@ public sealed class VerificationRulesAnalyzer : DiagnosticAnalyzer
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBaseUri + "lv1004");
 
+    /// <summary>
+    ///     Diagnostic reported when a verification method returns <c>Task&lt;T&gt;</c> or <c>ValueTask&lt;T&gt;</c>.
+    /// </summary>
+    public static readonly DiagnosticDescriptor InvalidReturnType = new(
+        id: "LV1005",
+        title: "Verification method has unsupported return type",
+        messageFormat: "Verification method '{0}' returns '{1}'; verification methods must return void, Task, or ValueTask",
+        category: "LiteVerify.Integrity",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBaseUri + "lv1005");
+
+    /// <summary>
+    ///     Diagnostic reported when a verification attribute is applied to a non-public or open-generic method or type.
+    /// </summary>
+    public static readonly DiagnosticDescriptor UndiscoverableVerificationMethod = new(
+        id: "LV1006",
+        title: "Verification method cannot be discovered",
+        messageFormat: "Verification method '{0}' cannot be discovered: {1}",
+        category: "LiteVerify.Discovery",
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBaseUri + "lv1006");
+
+    /// <summary>
+    ///     Diagnostic reported when a <c>FixtureLease&lt;TState&gt;</c> parameter on a concrete verification method
+    ///     has no matching <c>[UseFixture&lt;TFixture&gt;]</c> attribute providing <c>TState</c>.
+    /// </summary>
+    public static readonly DiagnosticDescriptor MissingFixtureBinding = new(
+        id: "LV1007",
+        title: "FixtureLease parameter has no matching [UseFixture]",
+        messageFormat: "Verification method '{0}' requests FixtureLease<{1}> but no [UseFixture<TFixture>] on the method or class provides that state type",
+        category: "LiteVerify.Discovery",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBaseUri + "lv1007");
+
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
     [
@@ -76,6 +134,9 @@ public sealed class VerificationRulesAnalyzer : DiagnosticAnalyzer
         MissingExpectation,
         MissingProductionReference,
         TautologicalExpectation,
+        InvalidReturnType,
+        UndiscoverableVerificationMethod,
+        MissingFixtureBinding,
     ];
 
     /// <inheritdoc />
@@ -88,7 +149,8 @@ public sealed class VerificationRulesAnalyzer : DiagnosticAnalyzer
     }
 
     /// <summary>
-    ///     Analyzes a candidate verification method for <c>LV1001</c>, <c>LV1002</c>, and <c>LV1004</c>.
+    ///     Analyzes a candidate verification method for <c>LV1001</c>, <c>LV1002</c>, <c>LV1004</c>,
+    ///     <c>LV1005</c>, <c>LV1006</c>, and <c>LV1007</c>.
     /// </summary>
     /// <param name="context">The syntax node analysis context.</param>
     private static void AnalyzeMethod(SyntaxNodeAnalysisContext context)
@@ -124,6 +186,57 @@ public sealed class VerificationRulesAnalyzer : DiagnosticAnalyzer
         }
 
         if (!isVerified)
+        {
+            return;
+        }
+
+        // LV1005: Reject Task<T> and ValueTask<T> return types.
+        var returnMetadataName = GetFullMetadataName(method.ReturnType.OriginalDefinition);
+        if (returnMetadataName is "System.Threading.Tasks.Task`1" or "System.Threading.Tasks.ValueTask`1")
+        {
+            context.ReportDiagnostic(Diagnostic.Create(
+                InvalidReturnType,
+                methodSyntax.ReturnType.GetLocation(),
+                method.Name,
+                method.ReturnType.ToDisplayString()));
+        }
+
+        // LV1006: Warn on non-public or open-generic verification methods and types.
+        if (method.DeclaredAccessibility != Accessibility.Public)
+        {
+            context.ReportDiagnostic(Diagnostic.Create(
+                UndiscoverableVerificationMethod,
+                methodSyntax.Identifier.GetLocation(),
+                method.Name,
+                "verification methods must be public"));
+        }
+        else if (method.IsGenericMethod || method.Arity > 0)
+        {
+            context.ReportDiagnostic(Diagnostic.Create(
+                UndiscoverableVerificationMethod,
+                methodSyntax.Identifier.GetLocation(),
+                method.Name,
+                "generic verification methods are not supported"));
+        }
+        else if (method.ContainingType is not null && IsOpenGeneric(method.ContainingType))
+        {
+            context.ReportDiagnostic(Diagnostic.Create(
+                UndiscoverableVerificationMethod,
+                methodSyntax.Identifier.GetLocation(),
+                method.Name,
+                "open-generic containing types cannot be discovered directly"));
+        }
+
+        // LV1007: Verify every FixtureLease<TState> parameter on a concrete type has a matching [UseFixture<TFixture>].
+        var containingType = method.ContainingType;
+        var isAbstractClass = containingType is not null && containingType.IsAbstract && !containingType.IsStatic;
+        if (containingType is not null && !isAbstractClass && !IsOpenGeneric(containingType))
+        {
+            AnalyzeFixtureBindings(context, methodSyntax, method, containingType);
+        }
+
+        // Skip body-based checks on abstract or extern methods without an implementation body.
+        if (methodSyntax.Body is null && methodSyntax.ExpressionBody is null)
         {
             return;
         }
@@ -189,17 +302,129 @@ public sealed class VerificationRulesAnalyzer : DiagnosticAnalyzer
     }
 
     /// <summary>
+    ///     Reports <c>LV1007</c> when a <c>FixtureLease&lt;TState&gt;</c> parameter has no matching
+    ///     <c>[UseFixture&lt;TFixture&gt;]</c> attribute on the method or class hierarchy.
+    /// </summary>
+    /// <param name="context">The syntax node analysis context.</param>
+    /// <param name="methodSyntax">The method declaration syntax.</param>
+    /// <param name="method">The declared method symbol.</param>
+    /// <param name="containingType">The concrete containing type symbol.</param>
+    private static void AnalyzeFixtureBindings(
+        SyntaxNodeAnalysisContext context,
+        MethodDeclarationSyntax methodSyntax,
+        IMethodSymbol method,
+        INamedTypeSymbol containingType)
+    {
+        List<ITypeSymbol>? providedStates = null;
+
+        for (var i = 0; i < method.Parameters.Length; i++)
+        {
+            var param = method.Parameters[i];
+            if (param.Type is not INamedTypeSymbol paramType ||
+                paramType.TypeArguments.Length != 1 ||
+                GetFullMetadataName(paramType.OriginalDefinition) != FixtureLeaseTypeName)
+            {
+                continue;
+            }
+
+            if (providedStates is null)
+            {
+                providedStates = CollectProvidedFixtureStates(method, containingType);
+            }
+
+            var requiredState = paramType.TypeArguments[0];
+            var matched = false;
+            foreach (var state in providedStates)
+            {
+                if (SymbolEqualityComparer.Default.Equals(state, requiredState))
+                {
+                    matched = true;
+                    break;
+                }
+            }
+
+            if (!matched)
+            {
+                var location = i < methodSyntax.ParameterList.Parameters.Count
+                    ? methodSyntax.ParameterList.Parameters[i].GetLocation()
+                    : methodSyntax.Identifier.GetLocation();
+
+                context.ReportDiagnostic(Diagnostic.Create(
+                    MissingFixtureBinding,
+                    location,
+                    method.Name,
+                    requiredState.ToDisplayString()));
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Collects all <c>TState</c> types provided by <c>[UseFixture&lt;TFixture&gt;]</c> attributes on
+    ///     <paramref name="method" /> and the inheritance hierarchy of <paramref name="containingType" />.
+    /// </summary>
+    /// <param name="method">The verification method symbol.</param>
+    /// <param name="containingType">The declaring concrete type symbol.</param>
+    /// <returns>The list of provided fixture state types.</returns>
+    private static List<ITypeSymbol> CollectProvidedFixtureStates(IMethodSymbol method, INamedTypeSymbol containingType)
+    {
+        var states = new List<ITypeSymbol>();
+        AddFixtureStatesFromSymbol(method, states);
+
+        var current = containingType;
+        while (current is not null && current.SpecialType != SpecialType.System_Object)
+        {
+            AddFixtureStatesFromSymbol(current, states);
+            current = current.BaseType;
+        }
+
+        return states;
+    }
+
+    /// <summary>
+    ///     Extracts <c>ITestFixture&lt;TState&gt;</c> state types from <c>[UseFixture&lt;TFixture&gt;]</c>
+    ///     attributes on a single symbol.
+    /// </summary>
+    /// <param name="symbol">The method or class symbol to inspect.</param>
+    /// <param name="states">The destination list of state types.</param>
+    private static void AddFixtureStatesFromSymbol(ISymbol symbol, List<ITypeSymbol> states)
+    {
+        foreach (var attr in symbol.GetAttributes())
+        {
+            if (attr.AttributeClass is not INamedTypeSymbol { TypeArguments.Length: 1 } attrClass ||
+                GetFullMetadataName(attrClass.OriginalDefinition) != UseFixtureAttributeName)
+            {
+                continue;
+            }
+
+            var fixtureType = attrClass.TypeArguments[0];
+            foreach (var iface in fixtureType.AllInterfaces)
+            {
+                if (GetFullMetadataName(iface.OriginalDefinition) == TestFixtureInterfaceName &&
+                    iface.TypeArguments.Length == 1)
+                {
+                    states.Add(iface.TypeArguments[0]);
+                }
+            }
+        }
+    }
+
+    /// <summary>
     ///     Determines whether a resolved invocation counts as a real verification assertion or proof primitive.
     /// </summary>
     /// <param name="containing">The containing type full display name.</param>
     /// <param name="symbol">The invoked method symbol.</param>
-    /// <returns><see langword="true" /> when the invocation performs a real assertion, state-machine run, outbox assertion, or SMT proof.</returns>
+    /// <returns><see langword="true" /> when the invocation performs a real assertion, state-machine run, or SMT proof.</returns>
     private static bool CountsAsVerificationAssertion(string containing, IMethodSymbol symbol)
     {
+        if (HasAssertionMethodAttribute(symbol))
+        {
+            return true;
+        }
+
         if (containing.StartsWith("LiteVerify.Abstractions.Assertions.", StringComparison.Ordinal))
         {
-            // Expect.That(...) alone without a terminal assertion method does not assert anything.
-            return symbol.Name != "That";
+            // Expect.That(...), Sequence(...), and CollectAsync(...) alone do not assert anything.
+            return symbol.Name is not ("That" or "Sequence" or "CollectAsync");
         }
 
         if (containing.StartsWith("LiteVerify.Theorems.Z3.", StringComparison.Ordinal))
@@ -213,10 +438,33 @@ public sealed class VerificationRulesAnalyzer : DiagnosticAnalyzer
             return true;
         }
 
-        if (containing == "LiteVerify.Harnesses.LiteBus.Outbox.OutboxDriver"
-            && symbol.Name is "AssertNoDeadLettersAsync" or "RequeueDeadLetterAsync" or "DeliverOneHopAsync" or "DrainToSettledAsync")
+        return false;
+    }
+
+    /// <summary>
+    ///     Determines whether a method symbol or its original definition carries <c>[AssertionMethod]</c>.
+    /// </summary>
+    /// <param name="symbol">The invoked method symbol.</param>
+    /// <returns><see langword="true" /> when annotated with <c>AssertionMethodAttribute</c>.</returns>
+    private static bool HasAssertionMethodAttribute(IMethodSymbol symbol)
+    {
+        foreach (var attr in symbol.GetAttributes())
         {
-            return true;
+            if (GetFullMetadataName(attr.AttributeClass) == AssertionMethodAttributeName)
+            {
+                return true;
+            }
+        }
+
+        if (!SymbolEqualityComparer.Default.Equals(symbol, symbol.OriginalDefinition))
+        {
+            foreach (var attr in symbol.OriginalDefinition.GetAttributes())
+            {
+                if (GetFullMetadataName(attr.AttributeClass) == AssertionMethodAttributeName)
+                {
+                    return true;
+                }
+            }
         }
 
         return false;
@@ -343,6 +591,38 @@ public sealed class VerificationRulesAnalyzer : DiagnosticAnalyzer
         string.Concat(UnwrapParentheses(expression).ToString().Where(c => !char.IsWhiteSpace(c)));
 
     /// <summary>
+    ///     Determines whether a type or any of its enclosing types is an open generic definition.
+    /// </summary>
+    /// <param name="type">The type symbol to inspect.</param>
+    /// <returns><see langword="true" /> when open generic.</returns>
+    private static bool IsOpenGeneric(INamedTypeSymbol type)
+    {
+        var current = type;
+        while (current is not null)
+        {
+            if (current.IsUnboundGenericType)
+            {
+                return true;
+            }
+
+            if (current.IsGenericType)
+            {
+                foreach (var arg in current.TypeArguments)
+                {
+                    if (arg.TypeKind == TypeKind.TypeParameter)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            current = current.ContainingType;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     ///     Checks compilation references for <c>LV1003</c> when a project opts into strict proof-reference enforcement.
     /// </summary>
     /// <param name="context">The compilation analysis context.</param>
@@ -398,5 +678,30 @@ public sealed class VerificationRulesAnalyzer : DiagnosticAnalyzer
     {
         return (containingType is "System.DateTime" or "System.DateTimeOffset" && propertyName is "Now" or "UtcNow" or "Today")
             || (containingType == "System.Random" && propertyName == "Shared");
+    }
+
+    /// <summary>
+    ///     Formats a symbol's full metadata name including namespace and generic arity.
+    /// </summary>
+    /// <param name="symbol">The symbol to format.</param>
+    /// <returns>The full metadata name.</returns>
+    private static string GetFullMetadataName(ISymbol? symbol)
+    {
+        if (symbol is null)
+        {
+            return string.Empty;
+        }
+
+        var parts = new Stack<string>();
+        parts.Push(symbol.MetadataName);
+
+        var current = symbol.ContainingSymbol;
+        while (current is INamedTypeSymbol or INamespaceSymbol { IsGlobalNamespace: false })
+        {
+            parts.Push(current.MetadataName);
+            current = current.ContainingSymbol;
+        }
+
+        return string.Join(".", parts);
     }
 }

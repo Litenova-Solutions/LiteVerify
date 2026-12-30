@@ -97,6 +97,27 @@ public sealed class LiteBusVerificationHost : IAsyncDisposable
     }
 
     /// <summary>
+    ///     Sends a command returning <typeparamref name="TResult" /> inside a fresh DI scope without requiring
+    ///     callers to repeat the command type argument.
+    /// </summary>
+    /// <typeparam name="TResult">The command result type.</typeparam>
+    /// <param name="command">The command instance.</param>
+    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <returns>The command result.</returns>
+    public async ValueTask<TResult> SendAsync<TResult>(
+        ICommand<TResult> command,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var scope = _services.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            var mediator = scope.ServiceProvider.GetRequiredService<ICommandMediator>();
+            return await mediator.SendAsync(command, commandMediationSettings: null, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     ///     Sends a command returning <typeparamref name="TResult" /> inside a fresh DI scope.
     /// </summary>
     /// <typeparam name="TCommand">The command type.</typeparam>
@@ -117,6 +138,26 @@ public sealed class LiteBusVerificationHost : IAsyncDisposable
         {
             var mediator = scope.ServiceProvider.GetRequiredService<ICommandMediator>();
             return await mediator.SendAsync(command, settings, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    ///     Executes a query inside a fresh DI scope without requiring callers to repeat the query type argument.
+    /// </summary>
+    /// <typeparam name="TResult">The query result type.</typeparam>
+    /// <param name="query">The query instance.</param>
+    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <returns>The query result.</returns>
+    public async ValueTask<TResult> QueryAsync<TResult>(
+        IQuery<TResult> query,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var scope = _services.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            var mediator = scope.ServiceProvider.GetRequiredService<IQueryMediator>();
+            return await mediator.QueryAsync(query, queryMediationSettings: null, cancellationToken).ConfigureAwait(false);
         }
     }
 

@@ -19,7 +19,7 @@ namespace LiteVerify.Fixtures.PostgreSql.Templates;
 ///     <see cref="FixtureLease{TState}" />. All isolation modes are safe for concurrent test execution.
 /// </remarks>
 /// <typeparam name="TState">The typed test state exposed inside each <see cref="FixtureLease{TState}" />.</typeparam>
-public abstract class PostgresTemplate<TState> : ITestFixture<TState>
+public abstract class PostgresTemplate<TState> : ITestFixture<TState>, IFixtureAvailability
 {
     /// <summary>
     ///     Maximum retry attempts when concurrent processes clone the same template database (SQLSTATE 55006).
@@ -110,6 +110,13 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
     ///     Whether the last <see cref="InitializeAsync" /> hit a warm cached template database.
     /// </summary>
     public bool ReusedCachedTemplate { get; private set; }
+
+    /// <inheritdoc />
+    public ValueTask<FixtureAvailability> CheckAvailabilityAsync(CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        return _server.CheckAvailabilityAsync(cancellationToken);
+    }
 
     /// <inheritdoc />
     public async ValueTask InitializeAsync(CancellationToken cancellationToken)

@@ -29,20 +29,82 @@ public sealed class DeterministicClock : SimulatedClock
     private long _timestampTicks;
 
     /// <summary>
+    ///     Current local timezone returned by <see cref="LocalTimeZone" />.
+    /// </summary>
+    private TimeZoneInfo _localTimeZone;
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="DeterministicClock" /> class.
     /// </summary>
     /// <param name="startUtc">The initial virtual UTC time.</param>
-    public DeterministicClock(DateTimeOffset startUtc)
+    /// <param name="localTimeZone">Optional local timezone; defaults to <see cref="TimeZoneInfo.Utc" />.</param>
+    public DeterministicClock(DateTimeOffset startUtc, TimeZoneInfo? localTimeZone = null)
     {
         _utcNow = startUtc.ToUniversalTime();
         _timestampTicks = 0;
+        _localTimeZone = localTimeZone ?? TimeZoneInfo.Utc;
     }
 
     /// <inheritdoc />
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
     /// <inheritdoc />
-    public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+    public override TimeZoneInfo LocalTimeZone
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _localTimeZone;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public override void SetLocalTimeZone(TimeZoneInfo timeZone)
+    {
+        ArgumentNullException.ThrowIfNull(timeZone);
+        lock (_sync)
+        {
+            _localTimeZone = timeZone;
+        }
+    }
+
+    /// <inheritdoc />
+    public override bool AdvanceToNextTimer()
+    {
+        SimulatedTimer? earliest = null;
+
+        lock (_sync)
+        {
+            foreach (var timer in _timers)
+            {
+                if (!timer.IsActive)
+                {
+                    continue;
+                }
+
+                if (earliest is null || timer.NextDueUtc < earliest.NextDueUtc)
+                {
+                    earliest = timer;
+                }
+            }
+
+            if (earliest is null)
+            {
+                return false;
+            }
+
+            var targetUtc = earliest.NextDueUtc > _utcNow ? earliest.NextDueUtc : _utcNow;
+            var deltaTicks = (targetUtc - _utcNow).Ticks;
+            _utcNow = targetUtc;
+            _timestampTicks += deltaTicks;
+            earliest.AdvanceSchedule(targetUtc);
+        }
+
+        earliest.InvokeCallback();
+        return true;
+    }
 
     /// <inheritdoc />
     public override DateTimeOffset GetUtcNow()

@@ -24,7 +24,7 @@ public sealed class LiteVerifyBuilder
     /// <summary>
     ///     Registered fixture factories keyed by concrete fixture type.
     /// </summary>
-    private readonly Dictionary<Type, Func<IAsyncDisposable>> _fixtureFactories = [];
+    private readonly Dictionary<Type, Func<IFixtureRegistry, IAsyncDisposable>> _fixtureFactories = [];
 
     /// <summary>
     ///     Registered typed service factories keyed by exact service contract type.
@@ -82,7 +82,23 @@ public sealed class LiteVerifyBuilder
         where TFixture : ITestFixture<TState>
     {
         ArgumentNullException.ThrowIfNull(factory);
-        _fixtureFactories[typeof(TFixture)] = () => factory();
+        _fixtureFactories[typeof(TFixture)] = _ => factory();
+        return this;
+    }
+
+    /// <summary>
+    ///     Registers a fixture factory for <typeparamref name="TFixture" /> that receives the session
+    ///     <see cref="IFixtureRegistry" /> for composing dependent fixtures.
+    /// </summary>
+    /// <typeparam name="TFixture">The concrete fixture type.</typeparam>
+    /// <typeparam name="TState">The fixture state type.</typeparam>
+    /// <param name="factory">The factory creating the fixture instance on first use.</param>
+    /// <returns>This builder for fluent composition.</returns>
+    public LiteVerifyBuilder RegisterFixture<TFixture, TState>(Func<IFixtureRegistry, TFixture> factory)
+        where TFixture : ITestFixture<TState>
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        _fixtureFactories[typeof(TFixture)] = registry => factory(registry);
         return this;
     }
 
@@ -107,7 +123,8 @@ public sealed class LiteVerifyBuilder
     /// <returns>The configured verification runner.</returns>
     public VerificationRunner Build()
     {
-        var fixtures = new FixtureRegistry(new Dictionary<Type, Func<IAsyncDisposable>>(_fixtureFactories));
+        var fixtures = new FixtureRegistry(
+            new Dictionary<Type, Func<IFixtureRegistry, IAsyncDisposable>>(_fixtureFactories));
         var services = new Dictionary<Type, Func<object>>(_serviceFactories);
         return new VerificationRunner([.. _manifests], fixtures, services, [.. _sessionResources]);
     }

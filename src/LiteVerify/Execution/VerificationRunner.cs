@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using LiteVerify.Abstractions.Discovery;
 using LiteVerify.Abstractions.Fixtures;
 using LiteVerify.Abstractions.Outcomes;
@@ -32,6 +33,11 @@ public sealed class VerificationRunner : IAsyncDisposable
     ///     Session-scoped resources disposed after all fixtures are torn down.
     /// </summary>
     private readonly IReadOnlyList<IAsyncDisposable> _sessionResources;
+
+    /// <summary>
+    ///     Named exclusive resource locks acquired in canonical ordinal order.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _resourceLocks = new(StringComparer.Ordinal);
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="VerificationRunner" /> class.
@@ -107,9 +113,21 @@ public sealed class VerificationRunner : IAsyncDisposable
             tasks[i] = Task.Run(
                 async () =>
                 {
-                    await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    var resourceLocks = ResolveOrderedResourceLocks(descriptor.ExclusiveResources);
+                    var acquiredResources = 0;
+                    var semaphoreAcquired = false;
+
                     try
                     {
+                        foreach (var resourceLock in resourceLocks)
+                        {
+                            await resourceLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+                            acquiredResources++;
+                        }
+
+                        await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
+                        semaphoreAcquired = true;
+
                         if (effectiveOptions.FailFast && Volatile.Read(ref failed) != 0)
                         {
                             var skipped = new TestReport
@@ -134,7 +152,11 @@ public sealed class VerificationRunner : IAsyncDisposable
                         }
 
                         var report = await _executor
-                            .ExecuteAsync(descriptor, effectiveOptions.ExplicitSeed, cancellationToken)
+                            .ExecuteAsync(
+                                descriptor,
+                                effectiveOptions.ExplicitSeed,
+                                effectiveOptions.FailOnSkip,
+                                cancellationToken)
                             .ConfigureAwait(false);
 
                         reports[index] = report;
@@ -151,7 +173,15 @@ public sealed class VerificationRunner : IAsyncDisposable
                     }
                     finally
                     {
-                        semaphore.Release();
+                        if (semaphoreAcquired)
+                        {
+                            semaphore.Release();
+                        }
+
+                        for (var r = acquiredResources - 1; r >= 0; r--)
+                        {
+                            resourceLocks[r].Release();
+                        }
                     }
                 },
                 cancellationToken);
@@ -162,7 +192,7 @@ public sealed class VerificationRunner : IAsyncDisposable
     }
 
     /// <summary>
-    ///     Disposes the underlying fixture registry and all session resources.
+    ///     Disposes the underlying fixture registry, session resources, and exclusive resource locks.
     /// </summary>
     /// <returns>A task representing cleanup completion.</returns>
     public async ValueTask DisposeAsync()
@@ -172,5 +202,44 @@ public sealed class VerificationRunner : IAsyncDisposable
         {
             await _sessionResources[i].DisposeAsync().ConfigureAwait(false);
         }
+
+        foreach (var resourceLock in _resourceLocks.Values)
+        {
+            resourceLock.Dispose();
+        }
+
+        _resourceLocks.Clear();
+    }
+
+    /// <summary>
+    ///     Resolves distinct exclusive resource names into canonically sorted semaphores.
+    /// </summary>
+    /// <param name="exclusiveResources">The resource names declared on the descriptor.</param>
+    /// <returns>An array of semaphores ordered by ordinal resource name.</returns>
+    private SemaphoreSlim[] ResolveOrderedResourceLocks(IReadOnlyList<string> exclusiveResources)
+    {
+        if (exclusiveResources.Count == 0)
+        {
+            return [];
+        }
+
+        var orderedNames = exclusiveResources
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+
+        if (orderedNames.Length == 0)
+        {
+            return [];
+        }
+
+        var locks = new SemaphoreSlim[orderedNames.Length];
+        for (var i = 0; i < orderedNames.Length; i++)
+        {
+            locks[i] = _resourceLocks.GetOrAdd(orderedNames[i], static _ => new SemaphoreSlim(1, 1));
+        }
+
+        return locks;
     }
 }

@@ -1,3 +1,6 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using LiteVerify.Abstractions.Fixtures;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -23,6 +26,16 @@ public sealed class PostgresServer : IAsyncDisposable
     ///     Serializes lazy startup.
     /// </summary>
     private readonly SemaphoreSlim _startGate = new(1, 1);
+
+    /// <summary>
+    ///     Serializes availability probing.
+    /// </summary>
+    private readonly SemaphoreSlim _availabilityGate = new(1, 1);
+
+    /// <summary>
+    ///     Memoized availability result for this server instance.
+    /// </summary>
+    private FixtureAvailability? _availability;
 
     /// <summary>
     ///     Managed container when not using an external server.
@@ -68,6 +81,59 @@ public sealed class PostgresServer : IAsyncDisposable
     ///     Connection string targeting the <c>postgres</c> maintenance database.
     /// </summary>
     public string MaintenanceConnectionString => BuildConnectionString("postgres");
+
+    /// <summary>
+    ///     Probes whether the configured PostgreSQL environment is available before starting the server.
+    /// </summary>
+    /// <remarks>
+    ///     The probe result is memoized once per <see cref="PostgresServer" /> instance.
+    /// </remarks>
+    /// <param name="cancellationToken">Cancels probing.</param>
+    /// <returns>The availability result.</returns>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when the server has already been disposed.
+    /// </exception>
+    public async ValueTask<FixtureAvailability> CheckAvailabilityAsync(CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        if (_availability is { } cached)
+        {
+            return cached;
+        }
+
+        await _availabilityGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed != 0, this);
+            if (_availability is { } existing)
+            {
+                return existing;
+            }
+
+            FixtureAvailability result;
+            if (Options.Mode is PostgresHostMode.ExternalMode external)
+            {
+                result = string.IsNullOrWhiteSpace(external.ConnectionString)
+                    ? FixtureAvailability.Unavailable("LITEVERIFY_POSTGRES_URL is not configured for PostgresHostMode.External.")
+                    : FixtureAvailability.Available;
+            }
+            else if (ResolveExternalConnectionString(Options.Mode) is not null)
+            {
+                result = FixtureAvailability.Available;
+            }
+            else
+            {
+                result = await ProbeDockerAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            _availability = result;
+            return result;
+        }
+        finally
+        {
+            _availabilityGate.Release();
+        }
+    }
 
     /// <summary>
     ///     Ensures the shared PostgreSQL 18 server is running and ready to accept connections.
@@ -184,6 +250,78 @@ public sealed class PostgresServer : IAsyncDisposable
         }
 
         _startGate.Dispose();
+        _availabilityGate.Dispose();
+    }
+
+    /// <summary>
+    ///     Runs a fast non-blocking <c>docker info</c> check with a 5-second timeout to verify daemon availability.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels probing.</param>
+    /// <returns>The availability result.</returns>
+    private static async ValueTask<FixtureAvailability> ProbeDockerAsync(CancellationToken cancellationToken)
+    {
+        const string unavailableReason = "Docker daemon is unavailable for PostgreSQL container fixture.";
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
+
+        var startInfo = new ProcessStartInfo("docker")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        startInfo.ArgumentList.Add("info");
+
+        try
+        {
+            using var process = Process.Start(startInfo);
+            if (process is null)
+            {
+                return FixtureAvailability.Unavailable(unavailableReason);
+            }
+
+            try
+            {
+                await process.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                try
+                {
+                    if (!process.HasExited)
+                    {
+                        process.Kill(entireProcessTree: true);
+                    }
+                }
+                catch (InvalidOperationException)
+                {
+                    // Process already exited.
+                }
+                catch (Win32Exception)
+                {
+                    // Ignore process termination errors.
+                }
+
+                return FixtureAvailability.Unavailable(unavailableReason);
+            }
+
+            return process.ExitCode == 0
+                ? FixtureAvailability.Available
+                : FixtureAvailability.Unavailable(unavailableReason);
+        }
+        catch (Win32Exception)
+        {
+            return FixtureAvailability.Unavailable(unavailableReason);
+        }
+        catch (IOException)
+        {
+            return FixtureAvailability.Unavailable(unavailableReason);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return FixtureAvailability.Unavailable(unavailableReason);
+        }
     }
 
     /// <summary>

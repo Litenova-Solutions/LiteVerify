@@ -1,3 +1,5 @@
+using Microsoft.Data.Sqlite;
+
 namespace LiteVerify.Fixtures.Sqlite.Host;
 
 /// <summary>
@@ -23,6 +25,13 @@ public sealed class SqliteTemplateOptions
     ///     Defaults to <see langword="true" />.
     /// </summary>
     public bool EnableWalOnClones { get; init; } = true;
+
+    /// <summary>
+    ///     SQLite cache mode applied to template and clone connection strings. Defaults to
+    ///     <see cref="SqliteCacheMode.Private" /> to avoid shared-cache lock deadlocks when multi-connection WAL
+    ///     concurrency tests run on <see cref="LiteVerify.Abstractions.Fixtures.IsolationMode.ClonedDatabase" /> leases.
+    /// </summary>
+    public SqliteCacheMode CacheMode { get; init; } = SqliteCacheMode.Private;
 
     /// <summary>
     ///     Resolves and creates a unique session directory under the configured storage root.

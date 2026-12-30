@@ -109,6 +109,7 @@ public sealed class OutboxDriver
     /// </param>
     /// <param name="cancellationToken">Cancels delivery.</param>
     /// <returns>The processor pass result.</returns>
+    [AssertionMethod]
     public async ValueTask<ProcessorPassResult> DeliverOneHopAsync(
         bool allowDeadLetters = false,
         CancellationToken cancellationToken = default)
@@ -138,6 +139,7 @@ public sealed class OutboxDriver
     /// </param>
     /// <param name="cancellationToken">Cancels draining.</param>
     /// <returns>A summary of passes executed and remaining counts.</returns>
+    [AssertionMethod]
     public async ValueTask<OutboxDrainSummary> DrainToSettledAsync(
         int maxPasses = 50,
         bool allowDeadLetters = false,
@@ -242,6 +244,7 @@ public sealed class OutboxDriver
     /// <param name="allowDeadLetters">Whether dead-lettered outcomes are allowed.</param>
     /// <param name="cancellationToken">Cancels redelivery.</param>
     /// <returns>The processor pass result after requeuing.</returns>
+    [AssertionMethod]
     public async ValueTask<ProcessorPassResult> RequeueDeadLetterAsync(
         Guid messageId,
         bool allowDeadLetters = false,
@@ -301,6 +304,7 @@ public sealed class OutboxDriver
     /// </summary>
     /// <param name="cancellationToken">Cancels the check.</param>
     /// <returns>A task completing when zero dead letters exist.</returns>
+    [AssertionMethod]
     public async ValueTask AssertNoDeadLettersAsync(CancellationToken cancellationToken = default)
     {
         var deadLetters = await ReadEnvelopesAsync(OutboxStatus.DeadLettered, cancellationToken: cancellationToken)

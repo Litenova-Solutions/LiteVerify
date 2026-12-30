@@ -24,6 +24,11 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
     private const string CaseAttributeName = "LiteVerify.Abstractions.Attributes.CaseAttribute";
 
     /// <summary>
+    ///     Full metadata name of <c>CaseSourceAttribute</c>.
+    /// </summary>
+    private const string CaseSourceAttributeName = "LiteVerify.Abstractions.Attributes.CaseSourceAttribute";
+
+    /// <summary>
     ///     Full metadata name of <c>PropertyAttribute</c>.
     /// </summary>
     private const string PropertyAttributeName = "LiteVerify.Abstractions.Attributes.PropertyAttribute";
@@ -44,9 +49,19 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
     private const string UseFixtureAttributeName = "LiteVerify.Abstractions.Attributes.UseFixtureAttribute`1";
 
     /// <summary>
+    ///     Full metadata name prefix of generic <c>ContractSuiteAttribute&lt;TContract&gt;</c>.
+    /// </summary>
+    private const string ContractSuiteAttributeName = "LiteVerify.Abstractions.Attributes.ContractSuiteAttribute`1";
+
+    /// <summary>
     ///     Full metadata name of <c>TagAttribute</c>.
     /// </summary>
     private const string TagAttributeName = "LiteVerify.Abstractions.Attributes.TagAttribute";
+
+    /// <summary>
+    ///     Full metadata name of <c>ExclusiveAttribute</c>.
+    /// </summary>
+    private const string ExclusiveAttributeName = "LiteVerify.Abstractions.Attributes.ExclusiveAttribute";
 
     /// <summary>
     ///     Full metadata name of <c>ITestFixture&lt;TState&gt;</c>.
@@ -57,6 +72,11 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
     ///     Full metadata name of <c>FixtureLease&lt;TState&gt;</c>.
     /// </summary>
     private const string FixtureLeaseTypeName = "LiteVerify.Abstractions.Fixtures.FixtureLease`1";
+
+    /// <summary>
+    ///     Full metadata name of <c>SimulatedClock</c>.
+    /// </summary>
+    private const string SimulatedClockName = "LiteVerify.Abstractions.Determinism.SimulatedClock";
 
     /// <summary>
     ///     Full metadata name of <c>PropertyContext</c>.
@@ -76,41 +96,221 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var methodModels = context.SyntaxProvider
+        var typeModels = context.SyntaxProvider
             .CreateSyntaxProvider(
-                static (node, _) => node is MethodDeclarationSyntax method && method.AttributeLists.Count > 0,
-                static (ctx, ct) => TryExtractMethod(ctx, ct))
-            .Where(static model => model is not null)
+                static (node, _) => node is ClassDeclarationSyntax or RecordDeclarationSyntax,
+                static (ctx, ct) => ExtractMethodsFromType(ctx, ct))
+            .Where(static models => models.Length > 0)
             .Collect();
 
-        var assemblyAndMethods = context.CompilationProvider.Combine(methodModels);
+        var assemblyAndTypes = context.CompilationProvider.Combine(typeModels);
 
         context.RegisterSourceOutput(
-            assemblyAndMethods,
+            assemblyAndTypes,
             static (spc, pair) => EmitManifest(spc, pair.Left, pair.Right));
     }
 
     /// <summary>
-    ///     Extracts compile-time descriptor metadata for a candidate verification method.
+    ///     Extracts all discovered verification method models (direct, inherited, and contract-composed)
+    ///     for a single concrete class declaration.
     /// </summary>
     /// <param name="context">The generator syntax context.</param>
     /// <param name="cancellationToken">Cancels extraction.</param>
-    /// <returns>The extracted method descriptor model, or <see langword="null" />.</returns>
-    private static DiscoveredMethodModel? TryExtractMethod(
+    /// <returns>The extracted method models, or an empty array when the type is skipped.</returns>
+    private static ImmutableArray<DiscoveredMethodModel> ExtractMethodsFromType(
         GeneratorSyntaxContext context,
         CancellationToken cancellationToken)
     {
-        var methodSyntax = (MethodDeclarationSyntax)context.Node;
-        if (context.SemanticModel.GetDeclaredSymbol(methodSyntax, cancellationToken) is not IMethodSymbol method)
+        var typeSyntax = (TypeDeclarationSyntax)context.Node;
+        if (context.SemanticModel.GetDeclaredSymbol(typeSyntax, cancellationToken) is not INamedTypeSymbol hostType)
         {
-            return null;
+            return [];
         }
 
-        if (method.DeclaredAccessibility != Accessibility.Public || method.ContainingType is null)
+        if (hostType.TypeKind != TypeKind.Class)
         {
-            return null;
+            return [];
         }
 
+        // Skip abstract (non-static) classes and open-generic classes.
+        // Note: static classes report IsAbstract == true && IsStatic == true in Roslyn.
+        if ((hostType.IsAbstract && !hostType.IsStatic) || IsOpenGeneric(hostType))
+        {
+            return [];
+        }
+
+        var discovered = new List<DiscoveredMethodModel>();
+        var hostHierarchy = BuildHierarchyBaseFirst(hostType);
+
+        // 1. Collect direct and inherited verification methods on hostType.
+        CollectVerificationMethodsFromHierarchy(
+            hostType: hostType,
+            targetType: hostType,
+            targetHierarchy: hostHierarchy,
+            isContractComposition: false,
+            hostHierarchyForMerge: null,
+            discovered: discovered);
+
+        // 2. Collect verification methods composed via [ContractSuite<TContract>] on hostType.
+        foreach (var attr in hostType.GetAttributes())
+        {
+            if (attr.AttributeClass is not INamedTypeSymbol { TypeArguments.Length: 1 } attrClass ||
+                GetFullMetadataName(attrClass.OriginalDefinition) != ContractSuiteAttributeName)
+            {
+                continue;
+            }
+
+            if (attrClass.TypeArguments[0] is not INamedTypeSymbol contractType || IsOpenGeneric(contractType))
+            {
+                continue;
+            }
+
+            var contractHierarchy = BuildHierarchyBaseFirst(contractType);
+            CollectVerificationMethodsFromHierarchy(
+                hostType: hostType,
+                targetType: contractType,
+                targetHierarchy: contractHierarchy,
+                isContractComposition: true,
+                hostHierarchyForMerge: hostHierarchy,
+                discovered: discovered);
+        }
+
+        if (discovered.Count == 0)
+        {
+            return [];
+        }
+
+        // Disambiguate IdPrefix when multiple composed methods share the same MethodName on one host class.
+        var nameCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var item in discovered)
+        {
+            nameCounts[item.MethodName] = nameCounts.TryGetValue(item.MethodName, out var count)
+                ? count + 1
+                : 1;
+        }
+
+        var result = ImmutableArray.CreateBuilder<DiscoveredMethodModel>(discovered.Count);
+        foreach (var item in discovered)
+        {
+            if (item.IsContractComposition && nameCounts[item.MethodName] > 1)
+            {
+                var baseId = string.IsNullOrEmpty(item.Namespace)
+                    ? $"{item.TypeName}.{item.TargetSimpleName}.{item.MethodName}"
+                    : $"{item.Namespace}.{item.TypeName}.{item.TargetSimpleName}.{item.MethodName}";
+                result.Add(item.WithBaseId(baseId));
+            }
+            else
+            {
+                result.Add(item);
+            }
+        }
+
+        return result.ToImmutable();
+    }
+
+    /// <summary>
+    ///     Walks the inheritance hierarchy of <paramref name="targetType" /> from derived to base and extracts
+    ///     public verification methods not overridden or hidden in a more derived type.
+    /// </summary>
+    /// <param name="hostType">The concrete host class owning the emitted test descriptors.</param>
+    /// <param name="targetType">The class whose members are walked (same as hostType, or a contract class).</param>
+    /// <param name="targetHierarchy">The base-first hierarchy list for <paramref name="targetType" />.</param>
+    /// <param name="isContractComposition">Whether this walk comes from <c>[ContractSuite&lt;TContract&gt;]</c>.</param>
+    /// <param name="hostHierarchyForMerge">Optional base-first host hierarchy to merge for contract composition.</param>
+    /// <param name="discovered">Destination list of discovered method models.</param>
+    private static void CollectVerificationMethodsFromHierarchy(
+        INamedTypeSymbol hostType,
+        INamedTypeSymbol targetType,
+        List<INamedTypeSymbol> targetHierarchy,
+        bool isContractComposition,
+        List<INamedTypeSymbol>? hostHierarchyForMerge,
+        List<DiscoveredMethodModel> discovered)
+    {
+        var overriddenMethods = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
+        var seenSignatures = new HashSet<string>(StringComparer.Ordinal);
+        var targetIsAbstract = targetType.IsAbstract && !targetType.IsStatic;
+
+        // Walk derived-to-base so overrides take precedence over base declarations.
+        for (var i = targetHierarchy.Count - 1; i >= 0; i--)
+        {
+            var currentType = targetHierarchy[i];
+            foreach (var member in currentType.GetMembers())
+            {
+                if (member is not IMethodSymbol method || method.MethodKind != MethodKind.Ordinary)
+                {
+                    continue;
+                }
+
+                // Track overridden base methods so they are never emitted twice.
+                var overridden = method.OverriddenMethod;
+                while (overridden is not null)
+                {
+                    overriddenMethods.Add(overridden);
+                    overridden = overridden.OverriddenMethod;
+                }
+
+                if (method.DeclaredAccessibility != Accessibility.Public)
+                {
+                    continue;
+                }
+
+                if (method.IsGenericMethod || method.Arity > 0 || method.IsAbstract)
+                {
+                    continue;
+                }
+
+                if (overriddenMethods.Contains(method))
+                {
+                    continue;
+                }
+
+                var signatureKey = BuildMethodSignatureKey(method);
+                if (!seenSignatures.Add(signatureKey))
+                {
+                    continue;
+                }
+
+                // Instance methods on an abstract contract class cannot be instantiated with new TContract().
+                if (isContractComposition && !method.IsStatic && targetIsAbstract)
+                {
+                    continue;
+                }
+
+                var model = TryBuildMethodModel(
+                    hostType: hostType,
+                    targetType: targetType,
+                    targetHierarchy: targetHierarchy,
+                    isContractComposition: isContractComposition,
+                    hostHierarchyForMerge: hostHierarchyForMerge,
+                    method: method);
+
+                if (model is not null)
+                {
+                    discovered.Add(model);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Builds a <see cref="DiscoveredMethodModel" /> when <paramref name="method" /> carries a LiteVerify
+    ///     verification attribute.
+    /// </summary>
+    /// <param name="hostType">The concrete host class owning the emitted test descriptor.</param>
+    /// <param name="targetType">The type instantiated for instance calls (host or contract).</param>
+    /// <param name="targetHierarchy">Base-first hierarchy of <paramref name="targetType" />.</param>
+    /// <param name="isContractComposition">Whether this method is composed from a contract suite.</param>
+    /// <param name="hostHierarchyForMerge">Optional base-first host hierarchy to merge for contract composition.</param>
+    /// <param name="method">The candidate verification method symbol.</param>
+    /// <returns>The constructed model, or <see langword="null" /> when not a verification method.</returns>
+    private static DiscoveredMethodModel? TryBuildMethodModel(
+        INamedTypeSymbol hostType,
+        INamedTypeSymbol targetType,
+        List<INamedTypeSymbol> targetHierarchy,
+        bool isContractComposition,
+        List<INamedTypeSymbol>? hostHierarchyForMerge,
+        IMethodSymbol method)
+    {
         AttributeData? kindAttribute = null;
         var kind = string.Empty;
 
@@ -160,36 +360,23 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
             _ => 1,
         };
         var maxSteps = kind == "Simulation" ? GetNamedInt(kindAttribute, "MaxSteps", 250) : 0;
-        var timeoutMs = kind == "Test" ? GetNamedInt(kindAttribute, "TimeoutMilliseconds", 0) : 0;
+        var timeoutMs = GetNamedInt(kindAttribute, "TimeoutMilliseconds", 0);
 
-        string? fixtureTypeFullName = null;
-        string? fixtureStateFullName = null;
-        var isolationMode = 0;
+        // Merge fixtures: target hierarchy (base->derived) -> host hierarchy (when contract) -> method.
+        var fixtures = CollectFixtures(targetHierarchy, hostHierarchyForMerge, method);
 
-        var fixtureAttr = FindUseFixtureAttribute(method) ?? FindUseFixtureAttribute(method.ContainingType);
-        if (fixtureAttr?.AttributeClass is INamedTypeSymbol { TypeArguments.Length: 1 } fixtureAttrClass)
-        {
-            var fixtureType = fixtureAttrClass.TypeArguments[0];
-            fixtureTypeFullName = fixtureType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            isolationMode = GetNamedInt(fixtureAttr, "Isolation", 0);
+        // Merge tags and exclusive resources from target hierarchy, host hierarchy, and method.
+        var tags = CollectTags(targetHierarchy, hostHierarchyForMerge, method);
+        var exclusiveResources = CollectExclusiveResources(targetHierarchy, hostHierarchyForMerge, method);
 
-            foreach (var iface in fixtureType.AllInterfaces)
-            {
-                if (GetFullMetadataName(iface.OriginalDefinition) == TestFixtureInterfaceName &&
-                    iface.TypeArguments.Length == 1)
-                {
-                    fixtureStateFullName = iface.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                    break;
-                }
-            }
-        }
-
-        var cases = new List<ImmutableArray<string>>();
+        var cases = new List<CaseModel>();
+        var caseSources = new List<CaseSourceModel>();
         if (kind == "Test")
         {
             foreach (var attr in method.GetAttributes())
             {
-                if (GetFullMetadataName(attr.AttributeClass) == CaseAttributeName &&
+                var fullName = GetFullMetadataName(attr.AttributeClass);
+                if (fullName == CaseAttributeName &&
                     attr.ConstructorArguments.Length == 1 &&
                     attr.ConstructorArguments[0].Kind == TypedConstantKind.Array)
                 {
@@ -199,7 +386,16 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
                         argsBuilder.Add(FormatTypedConstant(arg));
                     }
 
-                    cases.Add(argsBuilder.ToImmutable());
+                    var caseDisplayName = GetNamedString(attr, "DisplayName");
+                    cases.Add(new CaseModel(argsBuilder.ToImmutable(), caseDisplayName));
+                }
+                else if (fullName == CaseSourceAttributeName)
+                {
+                    var sourceModel = TryResolveCaseSource(attr, method.ContainingType);
+                    if (sourceModel is not null)
+                    {
+                        caseSources.Add(sourceModel);
+                    }
                 }
             }
         }
@@ -207,30 +403,46 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
         var parameters = new List<ParameterModel>();
         foreach (var param in method.Parameters)
         {
-            var paramKind = ClassifyParameter(param.Type);
+            var paramKind = ClassifyParameter(param.Type, out var leaseStateFullName);
             parameters.Add(new ParameterModel(
                 param.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                 GetEcmaTypeName(param.Type),
                 paramKind,
+                leaseStateFullName,
                 ImplementsAsyncDisposable(param.Type),
                 ImplementsDisposable(param.Type)));
         }
 
-        var lineSpan = methodSyntax.Identifier.GetLocation().GetLineSpan();
-        var filePath = lineSpan.Path ?? string.Empty;
-        var line = lineSpan.StartLinePosition.Line + 1;
-        var column = lineSpan.StartLinePosition.Character + 1;
+        var filePath = string.Empty;
+        var line = 0;
+        var column = 0;
+        if (method.Locations.Length > 0 && method.Locations[0].IsInSource)
+        {
+            var lineSpan = method.Locations[0].GetLineSpan();
+            filePath = lineSpan.Path ?? string.Empty;
+            line = lineSpan.StartLinePosition.Line + 1;
+            column = lineSpan.StartLinePosition.Character + 1;
+        }
 
-        var tags = CollectTags(method.ContainingType, method);
         var returnKind = ClassifyReturnType(method.ReturnType);
-        var ns = method.ContainingType.ContainingNamespace.IsGlobalNamespace
+        var ns = hostType.ContainingNamespace.IsGlobalNamespace
             ? string.Empty
-            : method.ContainingType.ContainingNamespace.ToDisplayString();
+            : hostType.ContainingNamespace.ToDisplayString();
+        var baseId = string.IsNullOrEmpty(ns)
+            ? $"{hostType.Name}.{method.Name}"
+            : $"{ns}.{hostType.Name}.{method.Name}";
 
         return new DiscoveredMethodModel(
             @namespace: ns,
-            typeName: method.ContainingType.Name,
-            typeFullName: method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            typeName: hostType.Name,
+            typeFullName: hostType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            targetSimpleName: targetType.Name,
+            targetTypeFullName: targetType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            staticCallTypeFullName: method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+            targetImplementsAsyncDisposable: ImplementsAsyncDisposable(targetType),
+            targetImplementsDisposable: ImplementsDisposable(targetType),
+            isContractComposition: isContractComposition,
+            baseId: baseId,
             methodName: method.Name,
             isStatic: method.IsStatic,
             kind: kind,
@@ -239,9 +451,7 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
             runs: runs,
             maxSteps: maxSteps,
             timeoutMs: timeoutMs,
-            fixtureTypeFullName: fixtureTypeFullName,
-            fixtureStateFullName: fixtureStateFullName,
-            isolationMode: isolationMode,
+            fixtures: fixtures,
             returnTypeEcmaName: GetEcmaTypeName(method.ReturnType),
             returnKind: returnKind,
             filePath: filePath,
@@ -249,7 +459,9 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
             column: column,
             parameters: [.. parameters],
             cases: [.. cases],
-            tags: tags);
+            caseSources: [.. caseSources],
+            tags: tags,
+            exclusiveResources: exclusiveResources);
     }
 
     /// <summary>
@@ -257,27 +469,46 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
     /// </summary>
     /// <param name="context">The source production context.</param>
     /// <param name="compilation">The current compilation.</param>
-    /// <param name="methods">The discovered verification methods.</param>
+    /// <param name="typeBatches">Batches of discovered verification methods per syntax declaration.</param>
     private static void EmitManifest(
         SourceProductionContext context,
         Compilation compilation,
-        ImmutableArray<DiscoveredMethodModel?> methods)
+        ImmutableArray<ImmutableArray<DiscoveredMethodModel>> typeBatches)
     {
         var validMethods = new List<DiscoveredMethodModel>();
-        foreach (var item in methods)
+        var dedupeKeys = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var batch in typeBatches)
         {
-            if (item is not null)
+            foreach (var item in batch)
             {
-                validMethods.Add(item);
+                var key = item.BuildDedupeKey();
+                if (dedupeKeys.Add(key))
+                {
+                    validMethods.Add(item);
+                }
             }
         }
 
         validMethods.Sort(static (left, right) =>
-            StringComparer.Ordinal.Compare(
-                left.TypeFullName + "." + left.MethodName,
-                right.TypeFullName + "." + right.MethodName));
+        {
+            var cmp = StringComparer.Ordinal.Compare(left.BaseId, right.BaseId);
+            if (cmp != 0)
+            {
+                return cmp;
+            }
+
+            cmp = StringComparer.Ordinal.Compare(left.TypeFullName, right.TypeFullName);
+            if (cmp != 0)
+            {
+                return cmp;
+            }
+
+            return StringComparer.Ordinal.Compare(left.BuildDedupeKey(), right.BuildDedupeKey());
+        });
 
         var assemblyFullName = compilation.Assembly.Identity.GetDisplayName();
+        var assemblyName = compilation.AssemblyName ?? string.Empty;
         var manifestClassName = BuildManifestClassName(compilation.AssemblyName);
         var sb = new StringBuilder(4096);
         sb.AppendLine("// <auto-generated />");
@@ -307,25 +538,38 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
         sb.AppendLine($"    /// <summary>Initializes a new instance of the <see cref=\"{manifestClassName}\" /> class.</summary>");
         sb.AppendLine($"    private {manifestClassName}()");
         sb.AppendLine("    {");
-        sb.AppendLine("        _tests =");
-        sb.AppendLine("        [");
+        sb.AppendLine("        var __tests = new List<TestDescriptor>");
+        sb.AppendLine("        {");
 
+        var methodsWithCaseSources = new List<DiscoveredMethodModel>();
         foreach (var method in validMethods)
         {
-            if (method.Cases.Length == 0)
+            if (method.Cases.Length == 0 && method.CaseSources.Length == 0)
             {
-                EmitDescriptor(sb, assemblyFullName, method, null, -1);
+                EmitDescriptor(sb, assemblyFullName, assemblyName, method, null, -1, null, "            ");
             }
             else
             {
                 for (var caseIndex = 0; caseIndex < method.Cases.Length; caseIndex++)
                 {
-                    EmitDescriptor(sb, assemblyFullName, method, method.Cases[caseIndex], caseIndex);
+                    EmitDescriptor(sb, assemblyFullName, assemblyName, method, method.Cases[caseIndex], caseIndex, null, "            ");
+                }
+
+                if (method.CaseSources.Length > 0)
+                {
+                    methodsWithCaseSources.Add(method);
                 }
             }
         }
 
-        sb.AppendLine("        ];");
+        sb.AppendLine("        };");
+
+        foreach (var method in methodsWithCaseSources)
+        {
+            EmitCaseSourceLoops(sb, assemblyFullName, assemblyName, method);
+        }
+
+        sb.AppendLine("        _tests = __tests;");
         sb.AppendLine("    }");
         sb.AppendLine();
         sb.AppendLine("    /// <inheritdoc />");
@@ -351,38 +595,110 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
     }
 
     /// <summary>
-    ///     Emits one <c>TestDescriptor</c> initializer entry into <paramref name="sb" />.
+    ///     Emits zero-reflection <c>foreach</c> loops for all <c>[CaseSource]</c> attributes on a test method.
+    /// </summary>
+    /// <param name="sb">The output builder.</param>
+    /// <param name="assemblyFullName">The ECMA-335 assembly full name.</param>
+    /// <param name="assemblyName">The simple assembly name.</param>
+    /// <param name="method">The method model containing one or more case sources.</param>
+    private static void EmitCaseSourceLoops(
+        StringBuilder sb,
+        string assemblyFullName,
+        string assemblyName,
+        DiscoveredMethodModel method)
+    {
+        sb.AppendLine("        {");
+        sb.AppendLine("            var __srcIdx = 0;");
+        foreach (var source in method.CaseSources)
+        {
+            sb.AppendLine($"            foreach (var __row in {source.MemberCallExpression})");
+            sb.AppendLine("            {");
+            sb.AppendLine("                var __rowCopy = __row;");
+            sb.AppendLine("                var __idxCopy = __srcIdx++;");
+            sb.Append("                __tests.Add(");
+            EmitDescriptorInline(sb, assemblyFullName, assemblyName, method, null, -1, source, "                ");
+            sb.AppendLine(");");
+            sb.AppendLine("            }");
+        }
+
+        sb.AppendLine("        }");
+    }
+
+    /// <summary>
+    ///     Emits one <c>TestDescriptor</c> initializer entry into a list initializer.
     /// </summary>
     /// <param name="sb">The output builder.</param>
     /// <param name="assemblyFullName">The assembly full name.</param>
+    /// <param name="assemblyName">The simple assembly name.</param>
     /// <param name="method">The discovered method model.</param>
-    /// <param name="caseArgs">Optional case literal expressions.</param>
+    /// <param name="caseModel">Optional explicit case model.</param>
     /// <param name="caseIndex">Zero-based case index, or -1 for non-case descriptors.</param>
+    /// <param name="caseSource">Optional case-source model when emitting inside a foreach loop.</param>
+    /// <param name="indent">Leading indentation string.</param>
     private static void EmitDescriptor(
         StringBuilder sb,
         string assemblyFullName,
+        string assemblyName,
         DiscoveredMethodModel method,
-        ImmutableArray<string>? caseArgs,
-        int caseIndex)
+        CaseModel? caseModel,
+        int caseIndex,
+        CaseSourceModel? caseSource,
+        string indent)
     {
-        var baseId = string.IsNullOrEmpty(method.Namespace)
-            ? $"{method.TypeName}.{method.MethodName}"
-            : $"{method.Namespace}.{method.TypeName}.{method.MethodName}";
-        var id = caseIndex >= 0 ? $"{baseId}[{caseIndex}]" : baseId;
-        var display = method.DisplayName ?? (caseIndex >= 0 && caseArgs is { } args
-            ? $"{method.MethodName}({string.Join(", ", args)})"
-            : method.MethodName);
+        sb.Append(indent);
+        EmitDescriptorInline(sb, assemblyFullName, assemblyName, method, caseModel, caseIndex, caseSource, indent);
+        sb.AppendLine(",");
+    }
 
-        sb.AppendLine("            new TestDescriptor");
-        sb.AppendLine("            {");
-        sb.AppendLine($"                Id = new TestId({Quote(id)}),");
-        sb.AppendLine($"                DisplayName = {Quote(display)},");
-        sb.AppendLine($"                Kind = TestKind.{method.Kind},");
-        sb.AppendLine($"                AssemblyFullName = {Quote(assemblyFullName)},");
-        sb.AppendLine($"                Namespace = {Quote(method.Namespace)},");
-        sb.AppendLine($"                TypeName = {Quote(method.TypeName)},");
-        sb.AppendLine($"                MethodName = {Quote(method.MethodName)},");
-        sb.Append("                ParameterTypeFullNames = [");
+    /// <summary>
+    ///     Emits the <c>new TestDescriptor { ... }</c> expression with no trailing comma or newline.
+    /// </summary>
+    /// <param name="sb">The output builder.</param>
+    /// <param name="assemblyFullName">The assembly full name.</param>
+    /// <param name="assemblyName">The simple assembly name.</param>
+    /// <param name="method">The discovered method model.</param>
+    /// <param name="caseModel">Optional explicit case model.</param>
+    /// <param name="caseIndex">Zero-based case index, or -1 for non-case descriptors.</param>
+    /// <param name="caseSource">Optional case-source model when emitting inside a foreach loop.</param>
+    /// <param name="indent">Leading indentation string.</param>
+    private static void EmitDescriptorInline(
+        StringBuilder sb,
+        string assemblyFullName,
+        string assemblyName,
+        DiscoveredMethodModel method,
+        CaseModel? caseModel,
+        int caseIndex,
+        CaseSourceModel? caseSource,
+        string indent)
+    {
+        var inner = indent + "    ";
+        sb.AppendLine("new TestDescriptor");
+        sb.AppendLine($"{indent}{{");
+
+        if (caseSource is not null)
+        {
+            sb.AppendLine($"{inner}Id = new TestId($\"{EscapeInterpolated(method.BaseId)}[src:{{__idxCopy}}]\"),");
+            sb.AppendLine($"{inner}DisplayName = $\"{EscapeInterpolated(method.MethodName)}(case {{__idxCopy}})\",");
+        }
+        else
+        {
+            var id = caseIndex >= 0 ? $"{method.BaseId}[{caseIndex}]" : method.BaseId;
+            var display = caseModel?.DisplayName
+                ?? method.DisplayName
+                ?? (caseIndex >= 0 && caseModel is not null
+                    ? $"{method.MethodName}({string.Join(", ", caseModel.Arguments)})"
+                    : method.MethodName);
+            sb.AppendLine($"{inner}Id = new TestId({Quote(id)}),");
+            sb.AppendLine($"{inner}DisplayName = {Quote(display)},");
+        }
+
+        sb.AppendLine($"{inner}Kind = TestKind.{method.Kind},");
+        sb.AppendLine($"{inner}AssemblyFullName = {Quote(assemblyFullName)},");
+        sb.AppendLine($"{inner}AssemblyName = {Quote(assemblyName)},");
+        sb.AppendLine($"{inner}Namespace = {Quote(method.Namespace)},");
+        sb.AppendLine($"{inner}TypeName = {Quote(method.TypeName)},");
+        sb.AppendLine($"{inner}MethodName = {Quote(method.MethodName)},");
+        sb.Append($"{inner}ParameterTypeFullNames = [");
         for (var i = 0; i < method.Parameters.Length; i++)
         {
             if (i > 0)
@@ -394,25 +710,39 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
         }
 
         sb.AppendLine("],");
-        sb.AppendLine($"                ReturnTypeFullName = {Quote(method.ReturnTypeEcmaName)},");
-        sb.AppendLine($"                Location = new SourceLocation({Quote(method.FilePath)}, {method.Line}, {method.Column}),");
+        sb.AppendLine($"{inner}ReturnTypeFullName = {Quote(method.ReturnTypeEcmaName)},");
+        sb.AppendLine($"{inner}Location = new SourceLocation({Quote(method.FilePath)}, {method.Line}, {method.Column}),");
         if (method.SkipReason is not null)
         {
-            sb.AppendLine($"                SkipReason = {Quote(method.SkipReason)},");
+            sb.AppendLine($"{inner}SkipReason = {Quote(method.SkipReason)},");
         }
 
-        if (method.FixtureTypeFullName is not null)
+        if (method.Fixtures.Length > 0)
         {
-            sb.AppendLine($"                FixtureType = typeof({method.FixtureTypeFullName}),");
-            sb.AppendLine($"                IsolationMode = (IsolationMode){method.IsolationMode},");
+            var first = method.Fixtures[0];
+            sb.AppendLine($"{inner}FixtureType = typeof({first.FixtureTypeFullName}),");
+            sb.AppendLine($"{inner}IsolationMode = (IsolationMode){first.IsolationMode},");
+            sb.Append($"{inner}Fixtures = [");
+            for (var i = 0; i < method.Fixtures.Length; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(", ");
+                }
+
+                var binding = method.Fixtures[i];
+                sb.Append($"new FixtureBinding {{ FixtureType = typeof({binding.FixtureTypeFullName}), IsolationMode = (IsolationMode){binding.IsolationMode} }}");
+            }
+
+            sb.AppendLine("],");
         }
 
-        sb.AppendLine($"                Runs = {method.Runs},");
-        sb.AppendLine($"                MaxSteps = {method.MaxSteps},");
-        sb.AppendLine($"                TimeoutMilliseconds = {method.TimeoutMs},");
+        sb.AppendLine($"{inner}Runs = {method.Runs},");
+        sb.AppendLine($"{inner}MaxSteps = {method.MaxSteps},");
+        sb.AppendLine($"{inner}TimeoutMilliseconds = {method.TimeoutMs},");
         if (method.Tags.Length > 0)
         {
-            sb.Append("                Tags = [");
+            sb.Append($"{inner}Tags = [");
             for (var i = 0; i < method.Tags.Length; i++)
             {
                 if (i > 0)
@@ -426,11 +756,28 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
             sb.AppendLine("],");
         }
 
-        sb.AppendLine("                InvokeAsync = static async ctx =>");
-        sb.AppendLine("                {");
-        EmitInvocationBody(sb, method, caseArgs);
-        sb.AppendLine("                },");
-        sb.AppendLine("            },");
+        if (method.ExclusiveResources.Length > 0)
+        {
+            sb.Append($"{inner}ExclusiveResources = [");
+            for (var i = 0; i < method.ExclusiveResources.Length; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(", ");
+                }
+
+                sb.Append(Quote(method.ExclusiveResources[i]));
+            }
+
+            sb.AppendLine("],");
+        }
+
+        var lambdaPrefix = caseSource is not null ? "async ctx =>" : "static async ctx =>";
+        sb.AppendLine($"{inner}InvokeAsync = {lambdaPrefix}");
+        sb.AppendLine($"{inner}{{");
+        EmitInvocationBody(sb, method, caseModel?.Arguments, caseSource, inner + "    ");
+        sb.AppendLine($"{inner}}},");
+        sb.Append($"{indent}}}");
     }
 
     /// <summary>
@@ -439,12 +786,17 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
     /// <param name="sb">The output builder.</param>
     /// <param name="method">The discovered method model.</param>
     /// <param name="caseArgs">Optional case literal arguments.</param>
+    /// <param name="caseSource">Optional case-source model supplying <c>__rowCopy</c>.</param>
+    /// <param name="indent">Leading indentation string.</param>
     private static void EmitInvocationBody(
         StringBuilder sb,
         DiscoveredMethodModel method,
-        ImmutableArray<string>? caseArgs)
+        ImmutableArray<string>? caseArgs,
+        CaseSourceModel? caseSource,
+        string indent)
     {
-        var hasLease = false;
+        var emittedAwait = false;
+        var leasedFixtureVars = new Dictionary<int, string>();
         var serviceIndex = 0;
         var caseArgIndex = 0;
         var argExpressions = new List<string>(method.Parameters.Length);
@@ -454,14 +806,29 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
             switch (param.Kind)
             {
                 case ParameterKind.FixtureLease:
-                    if (!hasLease && method.FixtureTypeFullName is not null && method.FixtureStateFullName is not null)
+                    var bindingIndex = FindFixtureBindingIndex(method.Fixtures, param.LeaseStateFullName);
+                    if (bindingIndex >= 0)
                     {
-                        sb.AppendLine(
-                            $"                    await using var __lease = await ctx.Fixtures.LeaseAsync<{method.FixtureTypeFullName}, {method.FixtureStateFullName}>((IsolationMode){method.IsolationMode}, ctx.CancellationToken).ConfigureAwait(false);");
-                        hasLease = true;
+                        if (!leasedFixtureVars.TryGetValue(bindingIndex, out var leaseVar))
+                        {
+                            leaseVar = $"__lease{bindingIndex}";
+                            var binding = method.Fixtures[bindingIndex];
+                            sb.AppendLine(
+                                $"{indent}await using var {leaseVar} = await ctx.Fixtures.LeaseAsync<{binding.FixtureTypeFullName}, {binding.FixtureStateFullName}>((IsolationMode){binding.IsolationMode}, ctx.CancellationToken).ConfigureAwait(false);");
+                            leasedFixtureVars[bindingIndex] = leaseVar;
+                            emittedAwait = true;
+                        }
+
+                        argExpressions.Add(leaseVar);
+                    }
+                    else
+                    {
+                        argExpressions.Add($"default({param.FullName})!");
                     }
 
-                    argExpressions.Add("__lease");
+                    break;
+                case ParameterKind.SimulatedClock:
+                    argExpressions.Add("ctx.Clock ?? throw new InvalidOperationException(\"SimulatedClock was not initialized.\")");
                     break;
                 case ParameterKind.PropertyContext:
                     argExpressions.Add("ctx.Property ?? throw new InvalidOperationException(\"PropertyContext was not initialized.\")");
@@ -476,7 +843,12 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
                     argExpressions.Add("ctx.CancellationToken");
                     break;
                 case ParameterKind.CaseValue:
-                    if (caseArgs is { } supplied && caseArgIndex < supplied.Length)
+                    if (caseSource is not null)
+                    {
+                        argExpressions.Add(FormatCaseSourceArgument(param.FullName, caseSource.RowKind, caseArgIndex));
+                        caseArgIndex++;
+                    }
+                    else if (caseArgs is { } supplied && caseArgIndex < supplied.Length)
                     {
                         argExpressions.Add($"({param.FullName})({supplied[caseArgIndex]})");
                         caseArgIndex++;
@@ -491,15 +863,16 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
                     var varName = $"__svc{serviceIndex++}";
                     if (param.ImplementsAsyncDisposable)
                     {
-                        sb.AppendLine($"                    await using var {varName} = ctx.GetRequiredService<{param.FullName}>();");
+                        sb.AppendLine($"{indent}await using var {varName} = ctx.GetRequiredService<{param.FullName}>();");
+                        emittedAwait = true;
                     }
                     else if (param.ImplementsDisposable)
                     {
-                        sb.AppendLine($"                    using var {varName} = ctx.GetRequiredService<{param.FullName}>();");
+                        sb.AppendLine($"{indent}using var {varName} = ctx.GetRequiredService<{param.FullName}>();");
                     }
                     else
                     {
-                        sb.AppendLine($"                    var {varName} = ctx.GetRequiredService<{param.FullName}>();");
+                        sb.AppendLine($"{indent}var {varName} = ctx.GetRequiredService<{param.FullName}>();");
                     }
 
                     argExpressions.Add(varName);
@@ -510,40 +883,363 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
         string target;
         if (method.IsStatic)
         {
-            target = method.TypeFullName;
+            target = method.StaticCallTypeFullName;
         }
         else
         {
-            sb.AppendLine($"                    var __target = new {method.TypeFullName}();");
+            if (method.TargetImplementsAsyncDisposable)
+            {
+                sb.AppendLine($"{indent}await using var __target = new {method.TargetTypeFullName}();");
+                emittedAwait = true;
+            }
+            else if (method.TargetImplementsDisposable)
+            {
+                sb.AppendLine($"{indent}using var __target = new {method.TargetTypeFullName}();");
+            }
+            else
+            {
+                sb.AppendLine($"{indent}var __target = new {method.TargetTypeFullName}();");
+            }
+
             target = "__target";
         }
 
         var call = $"{target}.{method.MethodName}({string.Join(", ", argExpressions)})";
         if (method.ReturnKind is ReturnKind.Task or ReturnKind.ValueTask)
         {
-            sb.AppendLine($"                    await {call}.ConfigureAwait(false);");
+            sb.AppendLine($"{indent}await {call}.ConfigureAwait(false);");
         }
         else
         {
-            sb.AppendLine($"                    {call};");
-            if (!hasLease)
+            sb.AppendLine($"{indent}{call};");
+            if (!emittedAwait)
             {
-                sb.AppendLine("                    await Task.CompletedTask.ConfigureAwait(false);");
+                sb.AppendLine($"{indent}await Task.CompletedTask.ConfigureAwait(false);");
             }
         }
     }
 
     /// <summary>
-    ///     Collects distinct <c>[Tag("...")]</c> values from a declaring type and method.
+    ///     Formats one argument expression sourced from <c>__rowCopy</c> inside a <c>[CaseSource]</c> loop.
     /// </summary>
-    /// <param name="containingType">The declaring type symbol.</param>
+    /// <param name="paramTypeFullName">The target parameter fully qualified C# type name.</param>
+    /// <param name="rowKind">The element shape yielded by the case source.</param>
+    /// <param name="index">Zero-based case parameter index.</param>
+    /// <returns>The C# argument expression.</returns>
+    private static string FormatCaseSourceArgument(string paramTypeFullName, CaseSourceRowKind rowKind, int index)
+    {
+        return rowKind switch
+        {
+            CaseSourceRowKind.ObjectArray => $"(({paramTypeFullName})__rowCopy[{index}]!)",
+            CaseSourceRowKind.Tuple => $"({paramTypeFullName})__rowCopy.{GetTupleItemAccess(index)}",
+            _ => $"({paramTypeFullName})__rowCopy",
+        };
+    }
+
+    /// <summary>
+    ///     Formats a <c>ValueTuple</c> element accessor path (handling nested <c>Rest</c> tuples above 7 elements).
+    /// </summary>
+    /// <param name="index">Zero-based tuple element index.</param>
+    /// <returns>The member access path such as <c>Item1</c> or <c>Rest.Item2</c>.</returns>
+    private static string GetTupleItemAccess(int index)
+    {
+        var sb = new StringBuilder();
+        var remaining = index;
+        while (remaining >= 7)
+        {
+            sb.Append("Rest.");
+            remaining -= 7;
+        }
+
+        sb.Append("Item");
+        sb.Append((remaining + 1).ToString(CultureInfo.InvariantCulture));
+        return sb.ToString();
+    }
+
+    /// <summary>
+    ///     Finds the index of the fixture binding providing <paramref name="leaseStateFullName" />.
+    /// </summary>
+    /// <param name="fixtures">The resolved fixture bindings for a method.</param>
+    /// <param name="leaseStateFullName">The fully qualified <c>TState</c> type name required by the parameter.</param>
+    /// <returns>The matching binding index, or <c>-1</c> when unmatched.</returns>
+    private static int FindFixtureBindingIndex(
+        ImmutableArray<FixtureBindingModel> fixtures,
+        string? leaseStateFullName)
+    {
+        if (leaseStateFullName is null)
+        {
+            return -1;
+        }
+
+        for (var i = 0; i < fixtures.Length; i++)
+        {
+            if (string.Equals(fixtures[i].FixtureStateFullName, leaseStateFullName, StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    ///     Resolves a <c>[CaseSource]</c> attribute into a zero-reflection static invocation expression and row shape.
+    /// </summary>
+    /// <param name="attribute">The <c>CaseSourceAttribute</c> data.</param>
+    /// <param name="defaultType">The declaring type of the test method.</param>
+    /// <returns>The resolved case-source model, or <see langword="null" /> when unresolved.</returns>
+    private static CaseSourceModel? TryResolveCaseSource(AttributeData attribute, INamedTypeSymbol defaultType)
+    {
+        if (attribute.ConstructorArguments.Length < 1 ||
+            attribute.ConstructorArguments[0].Value is not string rawMemberName ||
+            string.IsNullOrWhiteSpace(rawMemberName))
+        {
+            return null;
+        }
+
+        var memberName = rawMemberName.Trim();
+        var memberType = defaultType;
+        if (attribute.ConstructorArguments.Length > 1 &&
+            attribute.ConstructorArguments[1].Value is INamedTypeSymbol explicitType)
+        {
+            memberType = explicitType;
+        }
+
+        var current = memberType;
+        while (current is not null && current.SpecialType != SpecialType.System_Object)
+        {
+            foreach (var member in current.GetMembers(memberName))
+            {
+                if (!member.IsStatic)
+                {
+                    continue;
+                }
+
+                ITypeSymbol? returnType = null;
+                string? callSuffix = null;
+
+                if (member is IMethodSymbol method && method.Parameters.Length == 0)
+                {
+                    returnType = method.ReturnType;
+                    callSuffix = $"{memberName}()";
+                }
+                else if (member is IPropertySymbol prop && prop.GetMethod is not null)
+                {
+                    returnType = prop.Type;
+                    callSuffix = memberName;
+                }
+
+                if (returnType is null || callSuffix is null)
+                {
+                    continue;
+                }
+
+                var elementType = TryGetEnumerableElementType(returnType);
+                if (elementType is null)
+                {
+                    continue;
+                }
+
+                var rowKind = ClassifyCaseSourceRow(elementType);
+                var typeFull = current.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                return new CaseSourceModel($"{typeFull}.{callSuffix}", rowKind);
+            }
+
+            current = current.BaseType;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Extracts <c>T</c> from a type that is or implements <c>IEnumerable&lt;T&gt;</c>.
+    /// </summary>
+    /// <param name="type">The return type of the case-source member.</param>
+    /// <returns>The element type symbol, or <see langword="null" />.</returns>
+    private static ITypeSymbol? TryGetEnumerableElementType(ITypeSymbol type)
+    {
+        if (type is INamedTypeSymbol named &&
+            named.TypeArguments.Length == 1 &&
+            GetFullMetadataName(named.OriginalDefinition) == "System.Collections.Generic.IEnumerable`1")
+        {
+            return named.TypeArguments[0];
+        }
+
+        foreach (var iface in type.AllInterfaces)
+        {
+            if (iface.TypeArguments.Length == 1 &&
+                GetFullMetadataName(iface.OriginalDefinition) == "System.Collections.Generic.IEnumerable`1")
+            {
+                return iface.TypeArguments[0];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Classifies how a <c>[CaseSource]</c> element type maps onto test method parameters.
+    /// </summary>
+    /// <param name="elementType">The yielded element type <c>T</c>.</param>
+    /// <returns>The row unpacking shape.</returns>
+    private static CaseSourceRowKind ClassifyCaseSourceRow(ITypeSymbol elementType)
+    {
+        if (elementType is IArrayTypeSymbol arrayType &&
+            arrayType.ElementType.SpecialType == SpecialType.System_Object)
+        {
+            return CaseSourceRowKind.ObjectArray;
+        }
+
+        if (elementType.IsTupleType)
+        {
+            return CaseSourceRowKind.Tuple;
+        }
+
+        var fullMeta = GetFullMetadataName(elementType.OriginalDefinition);
+        if (fullMeta.StartsWith("System.ValueTuple`", StringComparison.Ordinal))
+        {
+            return CaseSourceRowKind.Tuple;
+        }
+
+        return CaseSourceRowKind.SingleValue;
+    }
+
+    /// <summary>
+    ///     Builds the inheritance chain of <paramref name="type" /> ordered from base-most class (excluding
+    ///     <see cref="object" />) to <paramref name="type" /> itself.
+    /// </summary>
+    /// <param name="type">The starting type symbol.</param>
+    /// <returns>The base-first hierarchy list.</returns>
+    private static List<INamedTypeSymbol> BuildHierarchyBaseFirst(INamedTypeSymbol type)
+    {
+        var list = new List<INamedTypeSymbol>();
+        var current = type;
+        while (current is not null && current.SpecialType != SpecialType.System_Object)
+        {
+            list.Add(current);
+            current = current.BaseType;
+        }
+
+        list.Reverse();
+        return list;
+    }
+
+    /// <summary>
+    ///     Collects and merges all <c>[UseFixture&lt;TFixture&gt;]</c> bindings in precedence order:
+    ///     target hierarchy (base to derived), host hierarchy (when composing a contract), and method.
+    ///     Same <c>TFixture</c> overrides; distinct <c>TFixture</c> types compose.
+    /// </summary>
+    /// <param name="targetHierarchy">Base-first hierarchy of the declaring/contract class.</param>
+    /// <param name="hostHierarchyForMerge">Optional base-first hierarchy of the concrete host class.</param>
+    /// <param name="method">The verification method symbol.</param>
+    /// <returns>Ordered immutable fixture bindings.</returns>
+    private static ImmutableArray<FixtureBindingModel> CollectFixtures(
+        List<INamedTypeSymbol> targetHierarchy,
+        List<INamedTypeSymbol>? hostHierarchyForMerge,
+        IMethodSymbol method)
+    {
+        var order = new List<string>();
+        var map = new Dictionary<string, FixtureBindingModel>(StringComparer.Ordinal);
+
+        foreach (var type in targetHierarchy)
+        {
+            CollectSymbolFixtures(type, order, map);
+        }
+
+        if (hostHierarchyForMerge is not null)
+        {
+            foreach (var type in hostHierarchyForMerge)
+            {
+                CollectSymbolFixtures(type, order, map);
+            }
+        }
+
+        CollectSymbolFixtures(method, order, map);
+
+        if (order.Count == 0)
+        {
+            return [];
+        }
+
+        var builder = ImmutableArray.CreateBuilder<FixtureBindingModel>(order.Count);
+        foreach (var key in order)
+        {
+            builder.Add(map[key]);
+        }
+
+        return builder.ToImmutable();
+    }
+
+    /// <summary>
+    ///     Extracts all <c>[UseFixture&lt;TFixture&gt;]</c> bindings from a single symbol into <paramref name="map" />.
+    /// </summary>
+    /// <param name="symbol">The symbol to inspect.</param>
+    /// <param name="order">Insertion order list of fixture type full names.</param>
+    /// <param name="map">Map from fixture type full name to binding model.</param>
+    private static void CollectSymbolFixtures(
+        ISymbol symbol,
+        List<string> order,
+        Dictionary<string, FixtureBindingModel> map)
+    {
+        foreach (var attr in symbol.GetAttributes())
+        {
+            if (attr.AttributeClass is not INamedTypeSymbol { TypeArguments.Length: 1 } fixtureAttrClass ||
+                GetFullMetadataName(fixtureAttrClass.OriginalDefinition) != UseFixtureAttributeName)
+            {
+                continue;
+            }
+
+            var fixtureType = fixtureAttrClass.TypeArguments[0];
+            var fixtureTypeFullName = fixtureType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            var isolationMode = GetNamedInt(attr, "Isolation", 0);
+            string? fixtureStateFullName = null;
+
+            foreach (var iface in fixtureType.AllInterfaces)
+            {
+                if (GetFullMetadataName(iface.OriginalDefinition) == TestFixtureInterfaceName &&
+                    iface.TypeArguments.Length == 1)
+                {
+                    fixtureStateFullName = iface.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                    break;
+                }
+            }
+
+            if (!map.ContainsKey(fixtureTypeFullName))
+            {
+                order.Add(fixtureTypeFullName);
+            }
+
+            map[fixtureTypeFullName] = new FixtureBindingModel(fixtureTypeFullName, fixtureStateFullName, isolationMode);
+        }
+    }
+
+    /// <summary>
+    ///     Collects distinct <c>[Tag("...")]</c> values from class hierarchies and method.
+    /// </summary>
+    /// <param name="targetHierarchy">Base-first hierarchy of the declaring/contract class.</param>
+    /// <param name="hostHierarchyForMerge">Optional base-first hierarchy of the concrete host class.</param>
     /// <param name="method">The method symbol.</param>
     /// <returns>Sorted distinct tag names.</returns>
-    private static ImmutableArray<string> CollectTags(INamedTypeSymbol containingType, IMethodSymbol method)
+    private static ImmutableArray<string> CollectTags(
+        List<INamedTypeSymbol> targetHierarchy,
+        List<INamedTypeSymbol>? hostHierarchyForMerge,
+        IMethodSymbol method)
     {
         var tags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        CollectSymbolTags(containingType, tags);
-        CollectSymbolTags(method, tags);
+        foreach (var type in targetHierarchy)
+        {
+            CollectNamedStringAttribute(type, TagAttributeName, tags);
+        }
+
+        if (hostHierarchyForMerge is not null)
+        {
+            foreach (var type in hostHierarchyForMerge)
+            {
+                CollectNamedStringAttribute(type, TagAttributeName, tags);
+            }
+        }
+
+        CollectNamedStringAttribute(method, TagAttributeName, tags);
         if (tags.Count == 0)
         {
             return [];
@@ -555,20 +1251,61 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
     }
 
     /// <summary>
-    ///     Extracts <c>[Tag("...")]</c> names from a single symbol.
+    ///     Collects distinct <c>[Exclusive("...")]</c> resource names from class hierarchies and method.
+    /// </summary>
+    /// <param name="targetHierarchy">Base-first hierarchy of the declaring/contract class.</param>
+    /// <param name="hostHierarchyForMerge">Optional base-first hierarchy of the concrete host class.</param>
+    /// <param name="method">The method symbol.</param>
+    /// <returns>Ordinal-sorted distinct resource lock names.</returns>
+    private static ImmutableArray<string> CollectExclusiveResources(
+        List<INamedTypeSymbol> targetHierarchy,
+        List<INamedTypeSymbol>? hostHierarchyForMerge,
+        IMethodSymbol method)
+    {
+        var resources = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var type in targetHierarchy)
+        {
+            CollectNamedStringAttribute(type, ExclusiveAttributeName, resources);
+        }
+
+        if (hostHierarchyForMerge is not null)
+        {
+            foreach (var type in hostHierarchyForMerge)
+            {
+                CollectNamedStringAttribute(type, ExclusiveAttributeName, resources);
+            }
+        }
+
+        CollectNamedStringAttribute(method, ExclusiveAttributeName, resources);
+        if (resources.Count == 0)
+        {
+            return [];
+        }
+
+        var list = new List<string>(resources);
+        list.Sort(StringComparer.Ordinal);
+        return [.. list];
+    }
+
+    /// <summary>
+    ///     Extracts trimmed non-empty string values from single-argument attributes matching <paramref name="attributeFullName" />.
     /// </summary>
     /// <param name="symbol">The symbol to inspect.</param>
-    /// <param name="tags">The destination set.</param>
-    private static void CollectSymbolTags(ISymbol symbol, HashSet<string> tags)
+    /// <param name="attributeFullName">The attribute full metadata name.</param>
+    /// <param name="destination">The destination set.</param>
+    private static void CollectNamedStringAttribute(
+        ISymbol symbol,
+        string attributeFullName,
+        HashSet<string> destination)
     {
         foreach (var attr in symbol.GetAttributes())
         {
-            if (GetFullMetadataName(attr.AttributeClass) == TagAttributeName &&
+            if (GetFullMetadataName(attr.AttributeClass) == attributeFullName &&
                 attr.ConstructorArguments.Length == 1 &&
-                attr.ConstructorArguments[0].Value is string tag &&
-                !string.IsNullOrWhiteSpace(tag))
+                attr.ConstructorArguments[0].Value is string value &&
+                !string.IsNullOrWhiteSpace(value))
             {
-                tags.Add(tag.Trim());
+                destination.Add(value.Trim());
             }
         }
     }
@@ -610,35 +1347,83 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
     }
 
     /// <summary>
-    ///     Finds a <c>UseFixtureAttribute&lt;TFixture&gt;</c> applied to a symbol.
+    ///     Builds a signature key identifying a method for override/hiding deduplication.
     /// </summary>
-    /// <param name="symbol">The method or class symbol.</param>
-    /// <returns>The matching attribute data, or <see langword="null" />.</returns>
-    private static AttributeData? FindUseFixtureAttribute(ISymbol symbol)
+    /// <param name="method">The method symbol.</param>
+    /// <returns>A canonical signature string.</returns>
+    private static string BuildMethodSignatureKey(IMethodSymbol method)
     {
-        foreach (var attr in symbol.GetAttributes())
+        var sb = new StringBuilder(method.Name);
+        sb.Append('(');
+        for (var i = 0; i < method.Parameters.Length; i++)
         {
-            if (attr.AttributeClass is not null &&
-                GetFullMetadataName(attr.AttributeClass.OriginalDefinition) == UseFixtureAttributeName)
+            if (i > 0)
             {
-                return attr;
+                sb.Append(',');
             }
+
+            sb.Append(GetEcmaTypeName(method.Parameters[i].Type));
         }
 
-        return null;
+        sb.Append(')');
+        return sb.ToString();
+    }
+
+    /// <summary>
+    ///     Determines whether a type or any of its enclosing types is an open generic definition.
+    /// </summary>
+    /// <param name="type">The type symbol to inspect.</param>
+    /// <returns><see langword="true" /> when open generic.</returns>
+    private static bool IsOpenGeneric(INamedTypeSymbol type)
+    {
+        var current = type;
+        while (current is not null)
+        {
+            if (current.IsUnboundGenericType)
+            {
+                return true;
+            }
+
+            if (current.IsGenericType)
+            {
+                foreach (var arg in current.TypeArguments)
+                {
+                    if (arg.TypeKind == TypeKind.TypeParameter)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            current = current.ContainingType;
+        }
+
+        return false;
     }
 
     /// <summary>
     ///     Classifies a test method parameter for zero-reflection binding.
     /// </summary>
     /// <param name="type">The parameter type symbol.</param>
+    /// <param name="leaseStateFullName">When returning <see cref="ParameterKind.FixtureLease" />, receives the fully qualified <c>TState</c> name.</param>
     /// <returns>The classified parameter role.</returns>
-    private static ParameterKind ClassifyParameter(ITypeSymbol type)
+    private static ParameterKind ClassifyParameter(ITypeSymbol type, out string? leaseStateFullName)
     {
+        leaseStateFullName = null;
         var fullName = GetFullMetadataName(type.OriginalDefinition);
         if (fullName == FixtureLeaseTypeName)
         {
+            if (type is INamedTypeSymbol { TypeArguments.Length: 1 } named)
+            {
+                leaseStateFullName = named.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            }
+
             return ParameterKind.FixtureLease;
+        }
+
+        if (fullName == SimulatedClockName)
+        {
+            return ParameterKind.SimulatedClock;
         }
 
         if (fullName == PropertyContextName)
@@ -659,6 +1444,11 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
         if (fullName == "System.Threading.CancellationToken")
         {
             return ParameterKind.CancellationToken;
+        }
+
+        if (fullName == "System.Type" || type.TypeKind == TypeKind.Array)
+        {
+            return ParameterKind.CaseValue;
         }
 
         if (type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Byte or SpecialType.System_SByte
@@ -743,7 +1533,28 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
             return "null";
         }
 
-        return constant.Value switch
+        if (constant.Kind == TypedConstantKind.Type)
+        {
+            return constant.Value is ITypeSymbol typeSymbol
+                ? $"typeof({typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)})"
+                : "null";
+        }
+
+        if (constant.Kind == TypedConstantKind.Array)
+        {
+            var elementTypeName = constant.Type is IArrayTypeSymbol arrayType
+                ? arrayType.ElementType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                : "object";
+            var elements = new List<string>(constant.Values.Length);
+            foreach (var elem in constant.Values)
+            {
+                elements.Add(FormatTypedConstant(elem));
+            }
+
+            return $"new {elementTypeName}[] {{ {string.Join(", ", elements)} }}";
+        }
+
+        var formattedValue = constant.Value switch
         {
             string s => Quote(s),
             bool b => b ? "true" : "false",
@@ -756,6 +1567,14 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
             IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
             _ => constant.Value?.ToString() ?? "null",
         };
+
+        if (constant.Kind == TypedConstantKind.Enum && constant.Type is not null)
+        {
+            var enumType = constant.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            return $"({enumType})({formattedValue})";
+        }
+
+        return formattedValue;
     }
 
     /// <summary>
@@ -852,6 +1671,22 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
     }
 
     /// <summary>
+    ///     Escapes a string for embedding inside a C# interpolated string literal (<c>$"..."</c>).
+    /// </summary>
+    /// <param name="value">The raw string.</param>
+    /// <returns>The escaped text.</returns>
+    private static string EscapeInterpolated(string value)
+    {
+        return value
+            .Replace("\\", "\\\\")
+            .Replace("\"", "\\\"")
+            .Replace("{", "{{")
+            .Replace("}", "}}")
+            .Replace("\r", "\\r")
+            .Replace("\n", "\\n");
+    }
+
+    /// <summary>
     ///     Classifies parameter binding roles.
     /// </summary>
     private enum ParameterKind
@@ -860,6 +1695,11 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
         ///     Fixture lease parameter.
         /// </summary>
         FixtureLease,
+
+        /// <summary>
+        ///     Deterministic simulated clock parameter.
+        /// </summary>
+        SimulatedClock,
 
         /// <summary>
         ///     Property context parameter.
@@ -882,7 +1722,7 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
         CancellationToken,
 
         /// <summary>
-        ///     Literal tabular case value.
+        ///     Literal tabular case value or case-source argument.
         /// </summary>
         CaseValue,
 
@@ -914,6 +1754,118 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
     }
 
     /// <summary>
+    ///     Classifies how a <c>[CaseSource]</c> element maps onto test method parameters.
+    /// </summary>
+    private enum CaseSourceRowKind
+    {
+        /// <summary>
+        ///     Single value passed directly to one case parameter.
+        /// </summary>
+        SingleValue,
+
+        /// <summary>
+        ///     <c>ValueTuple</c> unpacked via <c>.Item1</c>, <c>.Item2</c>, etc.
+        /// </summary>
+        Tuple,
+
+        /// <summary>
+        ///     <c>object?[]</c> unpacked via indexer casts.
+        /// </summary>
+        ObjectArray,
+    }
+
+    /// <summary>
+    ///     Compile-time fixture binding metadata.
+    /// </summary>
+    private sealed class FixtureBindingModel
+    {
+        /// <summary>
+        ///     Initializes a new instance of the <see cref="FixtureBindingModel" /> class.
+        /// </summary>
+        /// <param name="fixtureTypeFullName">Fully qualified fixture implementation type name.</param>
+        /// <param name="fixtureStateFullName">Fully qualified <c>TState</c> type name, if implemented.</param>
+        /// <param name="isolationMode">Requested isolation mode integer value.</param>
+        public FixtureBindingModel(
+            string fixtureTypeFullName,
+            string? fixtureStateFullName,
+            int isolationMode)
+        {
+            FixtureTypeFullName = fixtureTypeFullName;
+            FixtureStateFullName = fixtureStateFullName;
+            IsolationMode = isolationMode;
+        }
+
+        /// <summary>
+        ///     Fully qualified fixture implementation type name.
+        /// </summary>
+        public string FixtureTypeFullName { get; }
+
+        /// <summary>
+        ///     Fully qualified fixture state type name.
+        /// </summary>
+        public string? FixtureStateFullName { get; }
+
+        /// <summary>
+        ///     Isolation mode integer value.
+        /// </summary>
+        public int IsolationMode { get; }
+    }
+
+    /// <summary>
+    ///     Compile-time explicit <c>[Case]</c> row metadata.
+    /// </summary>
+    private sealed class CaseModel
+    {
+        /// <summary>
+        ///     Initializes a new instance of the <see cref="CaseModel" /> class.
+        /// </summary>
+        /// <param name="arguments">Formatted C# argument expressions.</param>
+        /// <param name="displayName">Optional custom display name.</param>
+        public CaseModel(ImmutableArray<string> arguments, string? displayName)
+        {
+            Arguments = arguments;
+            DisplayName = displayName;
+        }
+
+        /// <summary>
+        ///     Formatted C# argument expressions.
+        /// </summary>
+        public ImmutableArray<string> Arguments { get; }
+
+        /// <summary>
+        ///     Optional display name from <c>CaseAttribute.DisplayName</c>.
+        /// </summary>
+        public string? DisplayName { get; }
+    }
+
+    /// <summary>
+    ///     Compile-time resolved <c>[CaseSource]</c> metadata.
+    /// </summary>
+    private sealed class CaseSourceModel
+    {
+        /// <summary>
+        ///     Initializes a new instance of the <see cref="CaseSourceModel" /> class.
+        /// </summary>
+        /// <param name="memberCallExpression">Zero-reflection C# call or property access expression.</param>
+        /// <param name="rowKind">Element unpacking shape.</param>
+        public CaseSourceModel(string memberCallExpression, CaseSourceRowKind rowKind)
+        {
+            MemberCallExpression = memberCallExpression;
+            RowKind = rowKind;
+        }
+
+        /// <summary>
+        ///     Fully qualified static method invocation or property access expression.
+        /// </summary>
+        public string MemberCallExpression { get; }
+
+        /// <summary>
+        ///     Element unpacking shape.
+        /// </summary>
+        public CaseSourceRowKind RowKind { get; }
+    }
+
+    /// <summary>
     ///     Compile-time parameter extraction record.
     /// </summary>
     private sealed class ParameterModel
@@ -924,18 +1876,21 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
         /// <param name="fullName">Fully qualified C# type name.</param>
         /// <param name="ecmaName">ECMA-335 metadata name.</param>
         /// <param name="kind">Parameter binding kind.</param>
+        /// <param name="leaseStateFullName">Optional fixture lease <c>TState</c> fully qualified type name.</param>
         /// <param name="implementsAsyncDisposable">Whether the parameter type is async disposable.</param>
         /// <param name="implementsDisposable">Whether the parameter type is disposable.</param>
         public ParameterModel(
             string fullName,
             string ecmaName,
             ParameterKind kind,
+            string? leaseStateFullName,
             bool implementsAsyncDisposable,
             bool implementsDisposable)
         {
             FullName = fullName;
             EcmaName = ecmaName;
             Kind = kind;
+            LeaseStateFullName = leaseStateFullName;
             ImplementsAsyncDisposable = implementsAsyncDisposable;
             ImplementsDisposable = implementsDisposable;
         }
@@ -956,6 +1911,11 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
         public ParameterKind Kind { get; }
 
         /// <summary>
+        ///     Fully qualified <c>TState</c> type name when <see cref="Kind" /> is <see cref="ParameterKind.FixtureLease" />.
+        /// </summary>
+        public string? LeaseStateFullName { get; }
+
+        /// <summary>
         ///     Whether the parameter implements <c>IAsyncDisposable</c>.
         /// </summary>
         public bool ImplementsAsyncDisposable { get; }
@@ -974,9 +1934,16 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
         /// <summary>
         ///     Initializes a new instance of the <see cref="DiscoveredMethodModel" /> class.
         /// </summary>
-        /// <param name="namespace">Declaring namespace.</param>
-        /// <param name="typeName">Declaring type simple name.</param>
-        /// <param name="typeFullName">Fully qualified declaring type name.</param>
+        /// <param name="namespace">Host declaring namespace.</param>
+        /// <param name="typeName">Host declaring type simple name.</param>
+        /// <param name="typeFullName">Fully qualified host declaring type name.</param>
+        /// <param name="targetSimpleName">Target class simple name (host or contract).</param>
+        /// <param name="targetTypeFullName">Fully qualified target class name to instantiate.</param>
+        /// <param name="staticCallTypeFullName">Fully qualified type name declaring static method.</param>
+        /// <param name="targetImplementsAsyncDisposable">Whether the target type implements <c>IAsyncDisposable</c>.</param>
+        /// <param name="targetImplementsDisposable">Whether the target type implements <see cref="IDisposable" />.</param>
+        /// <param name="isContractComposition">Whether this descriptor originates from <c>[ContractSuite]</c>.</param>
+        /// <param name="baseId">Base test identifier without case suffix.</param>
         /// <param name="methodName">Method name.</param>
         /// <param name="isStatic">Whether the method is static.</param>
         /// <param name="kind">Test kind name.</param>
@@ -985,21 +1952,28 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
         /// <param name="runs">Run or case count.</param>
         /// <param name="maxSteps">Max simulation steps.</param>
         /// <param name="timeoutMs">Timeout in milliseconds.</param>
-        /// <param name="fixtureTypeFullName">Optional fixture type name.</param>
-        /// <param name="fixtureStateFullName">Optional fixture state type name.</param>
-        /// <param name="isolationMode">Requested isolation mode integer value.</param>
+        /// <param name="fixtures">All composed fixture bindings.</param>
         /// <param name="returnTypeEcmaName">Return type ECMA-335 name.</param>
         /// <param name="returnKind">Return kind.</param>
         /// <param name="filePath">Source file path.</param>
         /// <param name="line">1-based line.</param>
         /// <param name="column">1-based column.</param>
         /// <param name="parameters">Extracted parameters.</param>
-        /// <param name="cases">Extracted tabular cases.</param>
+        /// <param name="cases">Extracted explicit tabular cases.</param>
+        /// <param name="caseSources">Extracted dynamic case sources.</param>
         /// <param name="tags">Collected classification tags.</param>
+        /// <param name="exclusiveResources">Collected exclusive resource lock names.</param>
         public DiscoveredMethodModel(
             string @namespace,
             string typeName,
             string typeFullName,
+            string targetSimpleName,
+            string targetTypeFullName,
+            string staticCallTypeFullName,
+            bool targetImplementsAsyncDisposable,
+            bool targetImplementsDisposable,
+            bool isContractComposition,
+            string baseId,
             string methodName,
             bool isStatic,
             string kind,
@@ -1008,21 +1982,28 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
             int runs,
             int maxSteps,
             int timeoutMs,
-            string? fixtureTypeFullName,
-            string? fixtureStateFullName,
-            int isolationMode,
+            ImmutableArray<FixtureBindingModel> fixtures,
             string returnTypeEcmaName,
             ReturnKind returnKind,
             string filePath,
             int line,
             int column,
             ImmutableArray<ParameterModel> parameters,
-            ImmutableArray<ImmutableArray<string>> cases,
-            ImmutableArray<string> tags)
+            ImmutableArray<CaseModel> cases,
+            ImmutableArray<CaseSourceModel> caseSources,
+            ImmutableArray<string> tags,
+            ImmutableArray<string> exclusiveResources)
         {
             Namespace = @namespace;
             TypeName = typeName;
             TypeFullName = typeFullName;
+            TargetSimpleName = targetSimpleName;
+            TargetTypeFullName = targetTypeFullName;
+            StaticCallTypeFullName = staticCallTypeFullName;
+            TargetImplementsAsyncDisposable = targetImplementsAsyncDisposable;
+            TargetImplementsDisposable = targetImplementsDisposable;
+            IsContractComposition = isContractComposition;
+            BaseId = baseId;
             MethodName = methodName;
             IsStatic = isStatic;
             Kind = kind;
@@ -1031,9 +2012,7 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
             Runs = runs;
             MaxSteps = maxSteps;
             TimeoutMs = timeoutMs;
-            FixtureTypeFullName = fixtureTypeFullName;
-            FixtureStateFullName = fixtureStateFullName;
-            IsolationMode = isolationMode;
+            Fixtures = fixtures;
             ReturnTypeEcmaName = returnTypeEcmaName;
             ReturnKind = returnKind;
             FilePath = filePath;
@@ -1041,23 +2020,60 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
             Column = column;
             Parameters = parameters;
             Cases = cases;
+            CaseSources = caseSources;
             Tags = tags;
+            ExclusiveResources = exclusiveResources;
         }
 
         /// <summary>
-        ///     Declaring namespace.
+        ///     Host declaring namespace.
         /// </summary>
         public string Namespace { get; }
 
         /// <summary>
-        ///     Declaring type simple name.
+        ///     Host declaring type simple name.
         /// </summary>
         public string TypeName { get; }
 
         /// <summary>
-        ///     Fully qualified declaring type name.
+        ///     Fully qualified host declaring type name.
         /// </summary>
         public string TypeFullName { get; }
+
+        /// <summary>
+        ///     Target class simple name (host or contract).
+        /// </summary>
+        public string TargetSimpleName { get; }
+
+        /// <summary>
+        ///     Fully qualified target class name to instantiate.
+        /// </summary>
+        public string TargetTypeFullName { get; }
+
+        /// <summary>
+        ///     Fully qualified type name declaring the static method.
+        /// </summary>
+        public string StaticCallTypeFullName { get; }
+
+        /// <summary>
+        ///     Whether the target type implements <c>IAsyncDisposable</c>.
+        /// </summary>
+        public bool TargetImplementsAsyncDisposable { get; }
+
+        /// <summary>
+        ///     Whether the target type implements <see cref="IDisposable" />.
+        /// </summary>
+        public bool TargetImplementsDisposable { get; }
+
+        /// <summary>
+        ///     Whether this descriptor originates from <c>[ContractSuite&lt;TContract&gt;]</c>.
+        /// </summary>
+        public bool IsContractComposition { get; }
+
+        /// <summary>
+        ///     Base test identifier without case suffix.
+        /// </summary>
+        public string BaseId { get; }
 
         /// <summary>
         ///     Method name.
@@ -1100,19 +2116,9 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
         public int TimeoutMs { get; }
 
         /// <summary>
-        ///     Optional fixture type name.
+        ///     All composed fixture bindings.
         /// </summary>
-        public string? FixtureTypeFullName { get; }
-
-        /// <summary>
-        ///     Optional fixture state type name.
-        /// </summary>
-        public string? FixtureStateFullName { get; }
-
-        /// <summary>
-        ///     Isolation mode value.
-        /// </summary>
-        public int IsolationMode { get; }
+        public ImmutableArray<FixtureBindingModel> Fixtures { get; }
 
         /// <summary>
         ///     ECMA-335 return type name.
@@ -1145,13 +2151,92 @@ public sealed class VerificationManifestGenerator : IIncrementalGenerator
         public ImmutableArray<ParameterModel> Parameters { get; }
 
         /// <summary>
-        ///     Extracted tabular case rows.
+        ///     Extracted explicit tabular case rows.
         /// </summary>
-        public ImmutableArray<ImmutableArray<string>> Cases { get; }
+        public ImmutableArray<CaseModel> Cases { get; }
+
+        /// <summary>
+        ///     Extracted dynamic case sources.
+        /// </summary>
+        public ImmutableArray<CaseSourceModel> CaseSources { get; }
 
         /// <summary>
         ///     Collected classification tags.
         /// </summary>
         public ImmutableArray<string> Tags { get; }
+
+        /// <summary>
+        ///     Collected exclusive resource lock names.
+        /// </summary>
+        public ImmutableArray<string> ExclusiveResources { get; }
+
+        /// <summary>
+        ///     Returns a copy of this model with an updated <see cref="BaseId" />.
+        /// </summary>
+        /// <param name="newBaseId">The replacement base test identifier.</param>
+        /// <returns>The updated model instance.</returns>
+        public DiscoveredMethodModel WithBaseId(string newBaseId)
+        {
+            return new DiscoveredMethodModel(
+                @namespace: Namespace,
+                typeName: TypeName,
+                typeFullName: TypeFullName,
+                targetSimpleName: TargetSimpleName,
+                targetTypeFullName: TargetTypeFullName,
+                staticCallTypeFullName: StaticCallTypeFullName,
+                targetImplementsAsyncDisposable: TargetImplementsAsyncDisposable,
+                targetImplementsDisposable: TargetImplementsDisposable,
+                isContractComposition: IsContractComposition,
+                baseId: newBaseId,
+                methodName: MethodName,
+                isStatic: IsStatic,
+                kind: Kind,
+                displayName: DisplayName,
+                skipReason: SkipReason,
+                runs: Runs,
+                maxSteps: MaxSteps,
+                timeoutMs: TimeoutMs,
+                fixtures: Fixtures,
+                returnTypeEcmaName: ReturnTypeEcmaName,
+                returnKind: ReturnKind,
+                filePath: FilePath,
+                line: Line,
+                column: Column,
+                parameters: Parameters,
+                cases: Cases,
+                caseSources: CaseSources,
+                tags: Tags,
+                exclusiveResources: ExclusiveResources);
+        }
+
+        /// <summary>
+        ///     Builds a canonical deduplication key stable across partial class declarations.
+        /// </summary>
+        /// <returns>The unique deduplication key.</returns>
+        public string BuildDedupeKey()
+        {
+            var sb = new StringBuilder();
+            sb.Append(TypeFullName);
+            sb.Append('|');
+            sb.Append(TargetTypeFullName);
+            sb.Append('|');
+            sb.Append(StaticCallTypeFullName);
+            sb.Append('|');
+            sb.Append(MethodName);
+            sb.Append('|');
+            sb.Append(IsContractComposition ? "C" : "D");
+            sb.Append('|');
+            for (var i = 0; i < Parameters.Length; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(',');
+                }
+
+                sb.Append(Parameters[i].EcmaName);
+            }
+
+            return sb.ToString();
+        }
     }
 }
