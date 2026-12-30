@@ -146,6 +146,8 @@ public sealed class PackagesHardeningVerification
                 }
             }
 
+            Expect.That(Directory.GetFileSystemEntries(rootDir)).IsEmpty();
+
             var failRoot = Path.Combine(rootDir, "fail-seed");
             Directory.CreateDirectory(failRoot);
             await using var failingTemplate = new FailingSqliteTemplate(new SqliteTemplateOptions

@@ -455,24 +455,36 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
             }.ToString());
 
     /// <summary>
-    ///     Clears any pooled connections for <paramref name="dbPath" /> and deletes the main, WAL, and SHM files.
+    ///     Clears any read-write and read-only pooled connections for <paramref name="dbPath" /> and deletes the main,
+    ///     WAL, and SHM files.
     /// </summary>
     /// <param name="dbPath">The SQLite database path.</param>
     private void ClearPoolAndDeleteFiles(string dbPath)
     {
+        ClearPool(dbPath, readOnly: false);
+        ClearPool(dbPath, readOnly: true);
+
+        TryDeleteFile(dbPath);
+        TryDeleteFile($"{dbPath}-wal");
+        TryDeleteFile($"{dbPath}-shm");
+    }
+
+    /// <summary>
+    ///     Clears the <see cref="SqliteConnection" /> pool associated with <paramref name="dbPath" /> and access mode.
+    /// </summary>
+    /// <param name="dbPath">The SQLite database path.</param>
+    /// <param name="readOnly">Whether to clear the read-only or read-write connection pool.</param>
+    private void ClearPool(string dbPath, bool readOnly)
+    {
         try
         {
-            using var conn = new SqliteConnection(BuildConnectionString(dbPath, readOnly: false));
+            using var conn = new SqliteConnection(BuildConnectionString(dbPath, readOnly));
             SqliteConnection.ClearPool(conn);
         }
         catch (SqliteException)
         {
             // Ignore cleanup errors.
         }
-
-        TryDeleteFile(dbPath);
-        TryDeleteFile($"{dbPath}-wal");
-        TryDeleteFile($"{dbPath}-shm");
     }
 
     /// <summary>
