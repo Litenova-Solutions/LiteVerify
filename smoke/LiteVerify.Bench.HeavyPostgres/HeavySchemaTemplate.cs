@@ -29,8 +29,8 @@ public sealed class HeavySchemaTemplate : PostgresTemplate<HeavySchemaState>
 
     public static readonly Guid SeededRecordId = Guid.Parse("20000000-0000-0000-0000-000000000001");
 
-    public HeavySchemaTemplate(PostgresServer server)
-        : base(server)
+    public HeavySchemaTemplate(PostgresHost host)
+        : base(host)
     {
     }
 

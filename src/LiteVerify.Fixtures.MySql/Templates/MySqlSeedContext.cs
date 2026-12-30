@@ -1,0 +1,48 @@
+using MySqlConnector;
+
+namespace LiteVerify.Fixtures.MySql.Templates;
+
+/// <summary>
+///     Context passed to <see cref="MySqlTemplate{TState}.SeedTemplateAsync" /> to initialize a database schema and seed rows.
+/// </summary>
+public sealed class MySqlSeedContext
+{
+    /// <summary>
+    ///     Creates a seed context targeting the database being seeded.
+    /// </summary>
+    /// <param name="databaseName">The database name being seeded.</param>
+    /// <param name="connectionString">The connection string targeting the database.</param>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="databaseName" /> or <paramref name="connectionString" /> is
+    ///     <see langword="null" />, empty, or whitespace.
+    /// </exception>
+    public MySqlSeedContext(string databaseName, string connectionString)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(databaseName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        DatabaseName = databaseName;
+        ConnectionString = connectionString;
+    }
+
+    /// <summary>
+    ///     Database name being seeded.
+    /// </summary>
+    public string DatabaseName { get; }
+
+    /// <summary>
+    ///     Connection string targeting the database during seeding.
+    /// </summary>
+    public string ConnectionString { get; }
+
+    /// <summary>
+    ///     Opens a new <see cref="MySqlConnection" /> against the database being seeded.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels opening the connection.</param>
+    /// <returns>An open MySQL connection.</returns>
+    public async ValueTask<MySqlConnection> OpenConnectionAsync(CancellationToken cancellationToken = default)
+    {
+        var connection = new MySqlConnection(ConnectionString);
+        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        return connection;
+    }
+}

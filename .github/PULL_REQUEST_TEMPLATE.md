@@ -11,4 +11,4 @@ Describe the user-visible change and the reason for it.
 
 ## AI Assistance
 
-If generative AI tools materially assisted this pull request, disclose what was assisted and confirm you reviewed and verified every changed line per [AI_POLICY.md](AI_POLICY.md).
+If generative AI tools materially assisted this pull request, disclose what was assisted and confirm you reviewed and verified every changed line per [AI_POLICY.md](https://github.com/Litenova-Solutions/LiteVerify/blob/main/AI_POLICY.md).

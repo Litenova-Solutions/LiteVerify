@@ -1,4 +1,6 @@
+using System.Runtime.ExceptionServices;
 using LiteVerify.Abstractions.Determinism;
+using LiteVerify.Abstractions.Execution;
 using LiteVerify.Abstractions.Outcomes;
 using LiteVerify.Randomness;
 
@@ -16,6 +18,28 @@ namespace LiteVerify.Simulation;
 ///     the exact seed and shrunk trace.
 /// </remarks>
 /// <typeparam name="TState">The simulated state type.</typeparam>
+/// <example>
+///     <code>
+///     var machine = new StateMachine&lt;List&lt;int&gt;&gt;(
+///         createInitialState: () =&gt; [],
+///         actions:
+///         [
+///             new StateAction&lt;List&lt;int&gt;&gt;(
+///                 "add",
+///                 (state, ctx, _) =&gt;
+///                 {
+///                     state.Add(ctx.Random.NextInt(1, 10));
+///                     return ValueTask.CompletedTask;
+///                 }),
+///         ],
+///         invariants:
+///         [
+///             new StateInvariant&lt;List&lt;int&gt;&gt;("non-negative", state =&gt; Expect.That(state.Count).IsAtLeast(0)),
+///         ]);
+///
+///     await machine.RunAsync(simulation, cancellationToken);
+///     </code>
+/// </example>
 public sealed class StateMachine<TState>
 {
     /// <summary>
@@ -44,7 +68,7 @@ public sealed class StateMachine<TState>
     private readonly IReadOnlyList<StateInvariant<TState>> _invariants;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="StateMachine{TState}" /> class.
+    ///     Creates a state-machine runner over an initial-state factory, action space, and invariant set.
     /// </summary>
     /// <param name="createInitialState">Creates a clean initial state for each run and shrink replay.</param>
     /// <param name="actions">The non-empty action space explored during simulation.</param>
@@ -85,8 +109,8 @@ public sealed class StateMachine<TState>
     ///     <see cref="SimulationFalsifiedException" /> carrying the minimal causal trace and replay seed.
     /// </remarks>
     /// <param name="simulation">The active simulation context.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
-    /// <returns>A task representing simulation completion.</returns>
+    /// <param name="cancellationToken">Stops simulation or shrinking when signaled.</param>
+    /// <returns>Completes once all planned steps and invariants pass.</returns>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="simulation" /> is <see langword="null" />.
     /// </exception>
@@ -116,6 +140,11 @@ public sealed class StateMachine<TState>
         if (failure is null)
         {
             return;
+        }
+
+        if (failure is TestSkippedException)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
         }
 
         // Truncate to the prefix that actually triggered the failure, then delta-shrink individual/chunk steps.
@@ -256,12 +285,12 @@ public sealed class StateMachine<TState>
                 var step = sequence[i];
                 var action = _actions[step.ActionIndex];
 
+                executed = i + 1;
                 if (action.CanExecute is not null && !action.CanExecute(state))
                 {
                     continue;
                 }
 
-                executed = i + 1;
                 var stepContext = new SimulationContext
                 {
                     Seed = step.StepSeed,
@@ -294,6 +323,17 @@ public sealed class StateMachine<TState>
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             return (ex, executed, trace.FormatTail(30));
+        }
+        finally
+        {
+            if (state is IAsyncDisposable asyncDisposable)
+            {
+                await asyncDisposable.DisposeAsync().ConfigureAwait(false);
+            }
+            else if (state is IDisposable disposable)
+            {
+                disposable.Dispose();
+            }
         }
     }
 

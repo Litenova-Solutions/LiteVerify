@@ -1,7 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>Deterministic in-process verification harness for LiteBus 8.3: scope-safe mediation, synchronous outbox stepping, redelivery, dead-letter control, virtual-clock recurring jobs, and fault-injecting dispatch.</Description>
-    <PackageTags>liteverify;testing;litebus;outbox;simulation;determinism;nativeaot</PackageTags>
+    <PackageTags>liteverify;testing;litebus;outbox;simulation;determinism</PackageTags>
+    <!-- LiteVerify harness code is reflection-free, while LiteBus 8.3 registration relies on JIT DI scanning. -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
   </PropertyGroup>
 
   <ItemGroup>

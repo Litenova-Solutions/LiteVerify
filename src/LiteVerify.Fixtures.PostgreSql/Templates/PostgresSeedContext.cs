@@ -8,10 +8,14 @@ namespace LiteVerify.Fixtures.PostgreSql.Templates;
 public sealed class PostgresSeedContext
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="PostgresSeedContext" /> class.
+    ///     Creates a seed context targeting the template database.
     /// </summary>
     /// <param name="databaseName">The template database name.</param>
     /// <param name="connectionString">The template database connection string.</param>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="databaseName" /> or <paramref name="connectionString" /> is
+    ///     <see langword="null" />, empty, or whitespace.
+    /// </exception>
     public PostgresSeedContext(string databaseName, string connectionString)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databaseName);
@@ -33,9 +37,9 @@ public sealed class PostgresSeedContext
     /// <summary>
     ///     Opens a new <see cref="NpgsqlConnection" /> against the template database.
     /// </summary>
-    /// <param name="cancellationToken">Cancels opening.</param>
+    /// <param name="cancellationToken">Cancels opening the PostgreSQL connection.</param>
     /// <returns>An open PostgreSQL connection.</returns>
-    public async ValueTask<NpgsqlConnection> OpenConnectionAsync(CancellationToken cancellationToken)
+    public async ValueTask<NpgsqlConnection> OpenConnectionAsync(CancellationToken cancellationToken = default)
     {
         var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);

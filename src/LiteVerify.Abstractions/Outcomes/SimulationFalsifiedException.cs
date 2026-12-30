@@ -9,7 +9,7 @@ namespace LiteVerify.Abstractions.Outcomes;
 public sealed class SimulationFalsifiedException : Exception
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="SimulationFalsifiedException" /> class.
+    ///     Creates a falsification exception carrying the reproducing seed and minimal shrunk trace.
     /// </summary>
     /// <param name="seed">The exact seed reproducing the failure.</param>
     /// <param name="message">The failure explanation.</param>
@@ -17,6 +17,12 @@ public sealed class SimulationFalsifiedException : Exception
     /// <param name="shrinkSteps">The number of delta-debugging attempts performed.</param>
     /// <param name="minimalTrace">The minimal causal step sequence reproducing the violation.</param>
     /// <param name="innerException">The underlying assertion or runtime exception.</param>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="message" /> is <see langword="null" />, empty, or whitespace.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="minimalTrace" /> is <see langword="null" />.
+    /// </exception>
     public SimulationFalsifiedException(
         Seed seed,
         string message,

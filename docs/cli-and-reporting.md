@@ -10,14 +10,36 @@ Pass LiteVerify options directly to the executable or after `--` with `dotnet ru
 | :--- | :--- | :--- |
 | `--seed` | Hex (`0x...`) or decimal `ulong` | Overrides random seed generation for deterministic replay of `[Property]` and `[Simulation]` runs. |
 | `--filter` | Substring or `*` wildcard | Selects descriptors whose assembly, ID, or display name matches any supplied pattern (repeatable). |
+| `--filter-not` | Substring or `*` wildcard | Excludes descriptors whose assembly, ID, or display name matches any supplied pattern (repeatable). |
 | `--tag` | Tag name | Selects descriptors carrying at least one matching `[Tag("...")]` (repeatable, case-insensitive). |
+| `--exclude-tag` | Tag name | Excludes descriptors carrying any matching `[Tag("...")]` (repeatable, case-insensitive). |
 | `--kind` | `Test`, `Property`, `Simulation`, or `Theorem` | Restricts execution to the specified verification primitive kinds (repeatable, case-insensitive). |
+| `--shard` | `<index>/<total>` (1-based) | Partitions the filtered descriptor set deterministically across CI jobs (`1 <= index <= total`). |
 | `--max-concurrency` | Positive integer | Caps concurrent test execution (defaults to `Environment.ProcessorCount`). |
 | `--fail-fast` | Flag | Stops scheduling new items after the first failing, falsified, or refuted item. |
+| `--fail-on-skip` | Flag | Treats skipped tests (including runtime `Skip.When`/`Skip.Unless`/`Skip.OnPlatform` skips) as failures for strict CI runs. |
 | `--slowest` | Positive integer | Prints the slowest `N` executed items sorted by wall-clock duration at session end. |
 | `--report-json` | File path (supports `--report-json=<path>`) | Writes an atomic, sorted JSON summary and per-test result report. |
+| `--update-snapshots` | Flag | Sets `LITEVERIFY_UPDATE_SNAPSHOTS=1` to update golden snapshot baselines during the run. |
 
-All remaining arguments are forwarded unchanged to `Microsoft.Testing.Platform`, including `--list-tests`, `--report-trx`, `--report-trx-filename`, `--results-directory`, and `--filter-uid`.
+All options are registered with `Microsoft.Testing.Platform` via `ICommandLineOptionsProvider` so they appear in `--help` and participate in MTP argument validation. All remaining arguments are forwarded unchanged to `Microsoft.Testing.Platform`, including `--list-tests`, `--report-trx`, `--report-trx-filename`, `--results-directory`, and `--filter-uid`.
+
+## Extending Microsoft.Testing.Platform (`configurePlatform`)
+
+`LiteVerifyApplication.RunAsync` accepts an optional `configurePlatform` callback (`Action<ITestApplicationBuilder>?`) invoked after `AddTrxReportProvider()`. Use it to register additional `Microsoft.Testing.Platform` extensions such as hang dumps or code coverage without replacing the LiteVerify host:
+
+```csharp
+using LiteVerify.Generated;
+using LiteVerify.TestingPlatform;
+
+return await LiteVerifyApplication.RunAsync(
+    args,
+    builder => builder.AddGeneratedManifest(),
+    configurePlatform: appBuilder =>
+    {
+        // Register additional MTP extensions such as HangDump or CodeCoverage here.
+    });
+```
 
 ## Common Invocations
 
@@ -27,6 +49,12 @@ dotnet run -c Release -- --list-tests
 
 # Run only simulations tagged "outbox" with an explicit replay seed
 dotnet run -c Release -- --kind Simulation --tag outbox --seed 0x0123456789ABCDEF
+
+# Run shard 2 of 4, excluding slow-tagged items, and fail if anything skips
+dotnet run -c Release -- --shard 2/4 --exclude-tag slow --fail-on-skip
+
+# Exclude matching names and update golden snapshot baselines
+dotnet run -c Release -- --filter-not "*Integration*" --update-snapshots
 
 # Emit both TRX (via MTP) and LiteVerify's NativeAOT JSON report
 dotnet run -c Release -- --report-trx --report-json TestResults/liteverify.json --slowest 10

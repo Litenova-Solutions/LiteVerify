@@ -1,3 +1,7 @@
+using System.Diagnostics;
+using LiteVerify.Abstractions.Assertions;
+using LiteVerify.Abstractions.Determinism;
+
 namespace LiteVerify.Abstractions.Concurrency;
 
 /// <summary>
@@ -110,5 +114,126 @@ public static class Verify
 
         await Task.WhenAll(firstTask, secondTask).ConfigureAwait(false);
         return (await firstTask.ConfigureAwait(false), await secondTask.ConfigureAwait(false));
+    }
+
+    /// <summary>
+    ///     Waits until <paramref name="condition" /> returns <see langword="true" /> or <paramref name="timeout" />
+    ///     elapses, advancing <paramref name="clock" /> deterministically when a <see cref="SimulatedClock" /> is
+    ///     supplied so timer-driven background loops settle without wall-clock sleeps.
+    /// </summary>
+    /// <param name="condition">Asynchronous predicate evaluated repeatedly until satisfied.</param>
+    /// <param name="timeout">Maximum virtual or wall-clock duration to wait.</param>
+    /// <param name="clock">Optional clock; when a <see cref="SimulatedClock" />, virtual time advances in deterministic steps.</param>
+    /// <param name="pollInterval">Step size between checks. Defaults to 10 milliseconds.</param>
+    /// <param name="because">Optional diagnostic message reported if the condition never becomes true.</param>
+    /// <param name="cancellationToken">Cancels waiting.</param>
+    /// <returns>Completes when <paramref name="condition" /> returns <see langword="true" />.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="condition" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="timeout" /> is negative or <paramref name="pollInterval" /> is zero or negative.
+    /// </exception>
+    /// <exception cref="AssertionException">Thrown when <paramref name="timeout" /> elapses before the condition holds.</exception>
+    [AssertionMethod]
+    public static async ValueTask WaitUntilAsync(
+        Func<CancellationToken, ValueTask<bool>> condition,
+        TimeSpan timeout,
+        TimeProvider? clock = null,
+        TimeSpan? pollInterval = null,
+        string? because = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        ArgumentOutOfRangeException.ThrowIfLessThan(timeout, TimeSpan.Zero);
+
+        var step = pollInterval ?? TimeSpan.FromMilliseconds(10);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(step, TimeSpan.Zero);
+
+        if (await condition(cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        if (clock is SimulatedClock simulatedClock)
+        {
+            var elapsed = TimeSpan.Zero;
+            while (elapsed < timeout)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var delta = timeout - elapsed < step ? timeout - elapsed : step;
+                simulatedClock.Advance(delta);
+                elapsed += delta;
+                await Task.Yield();
+                if (await condition(cancellationToken).ConfigureAwait(false))
+                {
+                    return;
+                }
+            }
+
+            throw new AssertionException(new AssertionFailure
+            {
+                Expression = "Verify.WaitUntilAsync",
+                Message = because ?? $"Condition was not satisfied within {timeout.TotalMilliseconds:F0} ms of virtual time.",
+                Actual = "False",
+                Expected = "True",
+            });
+        }
+
+        var startTimestamp = Stopwatch.GetTimestamp();
+        TimeSpan elapsedTime;
+        while ((elapsedTime = Stopwatch.GetElapsedTime(startTimestamp)) < timeout)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var remaining = timeout - elapsedTime;
+            var delay = remaining < step ? remaining : step;
+            if (delay > TimeSpan.Zero)
+            {
+                await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (await condition(cancellationToken).ConfigureAwait(false))
+            {
+                return;
+            }
+        }
+
+        throw new AssertionException(new AssertionFailure
+        {
+            Expression = "Verify.WaitUntilAsync",
+            Message = because ?? $"Condition was not satisfied within {timeout.TotalMilliseconds:F0} ms.",
+            Actual = "False",
+            Expected = "True",
+        });
+    }
+
+    /// <summary>
+    ///     Synchronous predicate overload of <see cref="WaitUntilAsync(Func{CancellationToken, ValueTask{bool}}, TimeSpan, TimeProvider?, TimeSpan?, string?, CancellationToken)" />.
+    /// </summary>
+    /// <param name="condition">Synchronous predicate evaluated until satisfied.</param>
+    /// <param name="timeout">Maximum virtual or wall-clock duration to wait.</param>
+    /// <param name="clock">Optional virtual or system clock.</param>
+    /// <param name="pollInterval">Step size between checks. Defaults to 10 milliseconds.</param>
+    /// <param name="because">Optional diagnostic message reported on timeout.</param>
+    /// <param name="cancellationToken">Cancels waiting.</param>
+    /// <returns>Completes when <paramref name="condition" /> returns <see langword="true" />.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="condition" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="timeout" /> is negative or <paramref name="pollInterval" /> is zero or negative.
+    /// </exception>
+    /// <exception cref="AssertionException">Thrown when <paramref name="timeout" /> elapses before the condition holds.</exception>
+    [AssertionMethod]
+    public static ValueTask WaitUntilAsync(
+        Func<bool> condition,
+        TimeSpan timeout,
+        TimeProvider? clock = null,
+        TimeSpan? pollInterval = null,
+        string? because = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        return WaitUntilAsync(_ => ValueTask.FromResult(condition()), timeout, clock, pollInterval, because, cancellationToken);
     }
 }

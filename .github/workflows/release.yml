@@ -148,24 +148,102 @@ jobs:
       - name: Publish to NuGet.org
         env:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+          RELEASE_VERSION: ${{ needs.verify.outputs.version }}
         run: |
-          for pkg in artifacts/packages/*.nupkg; do
+          PACKAGES=(
+            "LiteVerify.Abstractions"
+            "LiteVerify"
+            "LiteVerify.SourceGen"
+            "LiteVerify.TestingPlatform"
+            "LiteVerify.Extensions.Microsoft.DependencyInjection"
+            "LiteVerify.Fixtures.Containers"
+            "LiteVerify.Fixtures.PostgreSql"
+            "LiteVerify.Fixtures.SqlServer"
+            "LiteVerify.Fixtures.MySql"
+            "LiteVerify.Fixtures.Sqlite"
+            "LiteVerify.Fixtures.RabbitMq"
+            "LiteVerify.Fixtures.Kafka"
+            "LiteVerify.Fixtures.Workspace"
+            "LiteVerify.Fixtures.Roslyn"
+            "LiteVerify.Snapshots"
+            "LiteVerify.Theorems.Z3"
+            "LiteVerify.Harnesses.LiteBus"
+          )
+
+          actual_count="$(find artifacts/packages -maxdepth 1 -name '*.nupkg' | wc -l | tr -d '[:space:]')"
+          if [[ "${actual_count}" -ne "${#PACKAGES[@]}" ]]; then
+            echo "::error::Expected ${#PACKAGES[@]} .nupkg files in artifacts/packages, found ${actual_count}."
+            exit 1
+          fi
+
+          pushed=0
+          for pkg_id in "${PACKAGES[@]}"; do
+            pkg="artifacts/packages/${pkg_id}.${RELEASE_VERSION}.nupkg"
+            if [[ ! -f "${pkg}" ]]; then
+              echo "::error::Missing expected package file: ${pkg}"
+              exit 1
+            fi
             dotnet nuget push "${pkg}" \
               --api-key "${NUGET_API_KEY}" \
               --source https://api.nuget.org/v3/index.json \
               --skip-duplicate
+            pushed=$((pushed + 1))
           done
+
+          if [[ "${pushed}" -ne "${actual_count}" ]]; then
+            echo "::error::Pushed ${pushed} packages, expected ${actual_count}."
+            exit 1
+          fi
 
       - name: Publish to GitHub Packages
         env:
           GH_PACKAGES_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.verify.outputs.version }}
         run: |
-          for pkg in artifacts/packages/*.nupkg; do
+          PACKAGES=(
+            "LiteVerify.Abstractions"
+            "LiteVerify"
+            "LiteVerify.SourceGen"
+            "LiteVerify.TestingPlatform"
+            "LiteVerify.Extensions.Microsoft.DependencyInjection"
+            "LiteVerify.Fixtures.Containers"
+            "LiteVerify.Fixtures.PostgreSql"
+            "LiteVerify.Fixtures.SqlServer"
+            "LiteVerify.Fixtures.MySql"
+            "LiteVerify.Fixtures.Sqlite"
+            "LiteVerify.Fixtures.RabbitMq"
+            "LiteVerify.Fixtures.Kafka"
+            "LiteVerify.Fixtures.Workspace"
+            "LiteVerify.Fixtures.Roslyn"
+            "LiteVerify.Snapshots"
+            "LiteVerify.Theorems.Z3"
+            "LiteVerify.Harnesses.LiteBus"
+          )
+
+          actual_count="$(find artifacts/packages -maxdepth 1 -name '*.nupkg' | wc -l | tr -d '[:space:]')"
+          if [[ "${actual_count}" -ne "${#PACKAGES[@]}" ]]; then
+            echo "::error::Expected ${#PACKAGES[@]} .nupkg files in artifacts/packages, found ${actual_count}."
+            exit 1
+          fi
+
+          pushed=0
+          for pkg_id in "${PACKAGES[@]}"; do
+            pkg="artifacts/packages/${pkg_id}.${RELEASE_VERSION}.nupkg"
+            if [[ ! -f "${pkg}" ]]; then
+              echo "::error::Missing expected package file: ${pkg}"
+              exit 1
+            fi
             dotnet nuget push "${pkg}" \
               --api-key "${GH_PACKAGES_TOKEN}" \
               --source "https://nuget.pkg.github.com/${GITHUB_REPOSITORY_OWNER}/index.json" \
               --skip-duplicate
+            pushed=$((pushed + 1))
           done
+
+          if [[ "${pushed}" -ne "${actual_count}" ]]; then
+            echo "::error::Pushed ${pushed} packages, expected ${actual_count}."
+            exit 1
+          fi
 
       - name: Bundle release archive and checksums
         env:

@@ -1,0 +1,37 @@
+#nullable enable
+LiteVerify.Fixtures.Kafka.Host.KafkaBrokerKind
+LiteVerify.Fixtures.Kafka.Host.KafkaBrokerKind.Confluent = 1 -> LiteVerify.Fixtures.Kafka.Host.KafkaBrokerKind
+LiteVerify.Fixtures.Kafka.Host.KafkaBrokerKind.Redpanda = 0 -> LiteVerify.Fixtures.Kafka.Host.KafkaBrokerKind
+LiteVerify.Fixtures.Kafka.Host.KafkaFixture
+LiteVerify.Fixtures.Kafka.Host.KafkaFixture.KafkaFixture(LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions? options = null, LiteVerify.Fixtures.Containers.Host.DockerAvailabilityProbe? availabilityProbe = null) -> void
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.BrokerKind.get -> LiteVerify.Fixtures.Kafka.Host.KafkaBrokerKind
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.BrokerKind.init -> void
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.DefaultConfluentImage.get -> string!
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.DefaultConfluentImage.init -> void
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.DefaultRedpandaImage.get -> string!
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.DefaultRedpandaImage.init -> void
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.ExternalEndpointEnvironmentVariable.get -> string!
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.ExternalEndpointEnvironmentVariable.init -> void
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.KafkaHostOptions() -> void
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.Mode.get -> LiteVerify.Fixtures.Containers.Host.ContainerHostMode!
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.Mode.init -> void
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.ResourcePrefix.get -> string!
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.ResourcePrefix.init -> void
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.StartupTimeout.get -> System.TimeSpan
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.StartupTimeout.init -> void
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.WarmupTimeout.get -> System.TimeSpan
+LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions.WarmupTimeout.init -> void
+LiteVerify.Fixtures.Kafka.Leases.KafkaLease
+LiteVerify.Fixtures.Kafka.Leases.KafkaLease.BootstrapServers.get -> string!
+LiteVerify.Fixtures.Kafka.Leases.KafkaLease.ConsumerGroupId.get -> string!
+LiteVerify.Fixtures.Kafka.Leases.KafkaLease.CreateTopicAsync(string? topicName = null, int numPartitions = 1, short replicationFactor = 1, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
+LiteVerify.Fixtures.Kafka.Leases.KafkaLease.GetTrackedTopics() -> System.Collections.Generic.IReadOnlyList<string!>!
+LiteVerify.Fixtures.Kafka.Leases.KafkaLease.KafkaLease(string! bootstrapServers, string! topicName, string! consumerGroupId, string! resourcePrefix = "lv") -> void
+LiteVerify.Fixtures.Kafka.Leases.KafkaLease.NextConsumerGroupId(string? suffix = null) -> string!
+LiteVerify.Fixtures.Kafka.Leases.KafkaLease.NextTopicName(string? suffix = null) -> string!
+LiteVerify.Fixtures.Kafka.Leases.KafkaLease.TopicName.get -> string!
+LiteVerify.Fixtures.Kafka.Leases.KafkaLease.TrackTopic(string! topicName) -> void
+LiteVerify.Fixtures.Kafka.LiteVerifyKafkaExtensions
+const LiteVerify.Fixtures.Kafka.Host.KafkaFixture.DefaultExternalEndpointEnvironmentVariable = "LITEVERIFY_KAFKA_BOOTSTRAP_SERVERS" -> string!
+static LiteVerify.Fixtures.Kafka.LiteVerifyKafkaExtensions.UseKafka(this LiteVerify.LiteVerifyBuilder! builder, LiteVerify.Fixtures.Kafka.Host.KafkaHostOptions? options = null) -> LiteVerify.LiteVerifyBuilder!

@@ -1,6 +1,6 @@
 # How LiteVerify Works
 
-LiteVerify achieves sub-50 ms NativeAOT test runs, zero-reflection discovery, deterministic shrinking, and millisecond real-database isolation by shifting discovery to compile time and structuring execution as a compact, strictly layered pipeline. This page explains the internal architecture across all nine packages.
+LiteVerify achieves sub-50 ms NativeAOT test runs, zero-reflection discovery, deterministic shrinking, and millisecond real-database isolation by shifting discovery to compile time and structuring execution as a compact, strictly layered pipeline. This page explains the internal architecture across all seventeen packages.
 
 ## End-to-End Pipeline
 
@@ -8,7 +8,7 @@ LiteVerify achieves sub-50 ms NativeAOT test runs, zero-reflection discovery, de
 flowchart TB
     subgraph Build["1. Compile Time (dotnet build)"]
         Gen["VerificationManifestGenerator (static IVerificationManifest + delegates)"]
-        Rules["VerificationRulesAnalyzer (LV1001 - LV1004)"]
+        Rules["VerificationRulesAnalyzer (LV1001 - LV1007)"]
     end
 
     subgraph Host["2. Host and Execution Engine"]
@@ -18,7 +18,7 @@ flowchart TB
     end
 
     subgraph Primitives["3. Execution Modes and Adapters"]
-        T["[Test] + Fixtures.PostgreSql / Fixtures.Sqlite"]
+        T["[Test] + Fixtures (PostgreSql, SqlServer, MySql, Sqlite, RabbitMq, Kafka, Workspace, Roslyn) + Snapshots"]
         P["[Property] (parallel PCG64 sweep + Size shrinking)"]
         S["[Simulation] (DeterministicClock, Scheduler, StateMachine, Harnesses.LiteBus)"]
         Th["[Theorem] (Theorems.Z3 LibraryImport libz3 UNSAT/SAT)"]
@@ -55,7 +55,7 @@ During compilation, the incremental syntax provider filters for public method de
 
 ### Compile-Time Rules (`VerificationRulesAnalyzer`)
 
-In the same compilation pass, `VerificationRulesAnalyzer` checks method syntax/semantic trees for `LV1001` (banned non-deterministic calls in `[Simulation]`), `LV1002` (missing terminal assertion or proof call), `LV1004` (constant or self-comparable tautologies on `Expectation<TValue>`), and a compilation-end check for `LV1003` when `<LiteVerifyRequireProductionReference>true</LiteVerifyRequireProductionReference>` is enabled via `buildTransitive/LiteVerify.SourceGen.props`.
+In the same compilation pass, `VerificationRulesAnalyzer` checks method syntax/semantic trees for `LV1001` (banned non-deterministic calls in `[Simulation]` bodies, lambdas, local functions, and `using static` imports), `LV1002` (missing terminal assertion or proof call), `LV1004` (constant or self-comparable tautologies on `Expectation<TValue>`), `LV1005` (enforcing the strict allowlist of non-async `void`, `Task`, or `ValueTask` return types on verification methods), `LV1006` (`file`-local, inaccessible, or open-generic verification methods/types that cannot be discovered), `LV1007` (`FixtureLease<TState>` parameters with no matching `[UseFixture<TFixture>]`), and a compilation-end check for `LV1003` when `<LiteVerifyRequireProductionReference>true</LiteVerifyRequireProductionReference>` is enabled via `buildTransitive/LiteVerify.SourceGen.props`.
 
 ## Execution Engine, Seeding, and Shrinking (`LiteVerify`)
 
@@ -63,13 +63,13 @@ In the same compilation pass, `VerificationRulesAnalyzer` checks method syntax/s
 
 `VerificationRunner` collects descriptors from all registered `IVerificationManifest` instances and runs them concurrently under a `SemaphoreSlim(MaxConcurrency)` throttle (default `Environment.ProcessorCount`). When `--fail-fast` is active, the first failing, falsified, or refuted item cancels a linked token so queued items are skipped cleanly.
 
-`FixtureRegistry` instantiates and initializes each registered `ITestFixture<TState>` lazily on first lease request behind a `SemaphoreSlim(1, 1)` gate, cleaning up partially initialized fixtures on error. At session teardown, `VerificationRunner.DisposeAsync` disposes all fixtures first and then disposes session-scoped resources (such as `PostgresServer`) so cloned databases drop before their host container stops.
+`FixtureRegistry` instantiates and initializes each registered `ITestFixture<TState>` lazily on first lease request with lock-free cache hits, parallel initialization of independent fixtures, re-entrant composite fixture support with cycle detection, and cleanup of partially initialized fixtures on error. At session teardown, `VerificationRunner.DisposeAsync` disposes all fixtures first and then disposes session-scoped resources (such as `PostgresHost`, `SqlServerHost`, and `MySqlHost`) so cloned databases drop before their host containers stop.
 
 ### Deterministic Seeding and Parallel Sweeps (`TestExecutor`)
 
 When no `--seed` flag is supplied, `TestExecutor` computes a stable 64-bit FNV-1a hash of each descriptor's `TestId` as its root seed, and derives per-case or per-universe child seeds deterministically with `Seed.Derive(ulong)` (SplitMix64-style mixing).
 
-- **`[Property]` execution:** For sweeps with 64 or more cases (and no single-seed replay), cases fan out across CPU cores via `Parallel.ForAsync`. Complexity `Size` ramps linearly from `1` to `100`. If multiple cases fail concurrently, the executor locks and keeps the lowest `caseIndex` for deterministic selection, cancels remaining workers, and runs up to 32 binary-search steps reducing `Size` to isolate a smaller failing input.
+- **`[Property]` execution:** For sweeps with 64 or more cases (and no single-seed replay), cases fan out across CPU cores via `Parallel.ForAsync`. Complexity `Size` ramps linearly from `1` to `100`. If multiple cases fail concurrently, the executor locks and keeps the lowest `caseIndex` for deterministic selection, cancels remaining workers, and runs up to 32 binary-search steps reducing `Size` to isolate a smaller failing input (with choice shrinking capped at `MaximumChoiceShrinkAttempts = 64`).
 - **`[Simulation]` execution:** For sweeps with 8 or more universes, runs fan out via `Parallel.ForAsync`. Run index `0` always executes under `FaultProfile.None` (verifying baseline correctness without faults), while every subsequent seed samples a distinct `FaultProfile` through `FaultProfileSampler` (toggling duplicates, drops, transient errors, reordering, and lease expiry independently so different seeds stress different failure regimes). On failure, `TestExecutor` binary-shrinks `MaxSteps` (up to 32 steps) unless the test already threw a shrunk `SimulationFalsifiedException` from `StateMachine<TState>`.
 - **`StateMachine<TState>` delta shrinking (`ddmin`):** Plans a seeded list of `(actionIndex, stepSeed)` transitions up to `MaxSteps`, replays from a fresh `createInitialState()` instance while checking every `StateInvariant<TState>` after each step, truncates to the failing prefix, and runs chunk-and-element delta-debugging minimization (up to 128 fresh replays) to produce a minimal causal trace.
 
@@ -83,13 +83,13 @@ When no `--seed` flag is supplied, `TestExecutor` computes a stable 64-bit FNV-1
 
 ### PostgreSQL 18 (`LiteVerify.Fixtures.PostgreSql`)
 
-`PostgresServer` lazily starts one shared instance per verification session: connecting to `LITEVERIFY_POSTGRES_URL` when present in `Auto` mode, or launching one `postgres:18-alpine` container via Testcontainers with `fsync=off`, `synchronous_commit=off`, `full_page_writes=off`, configurable `max_connections` and `shared_buffers`, and an optional `/var/lib/postgresql` `tmpfs` mount.
+`PostgresHost` (derived from `SharedContainerHost<PostgreSqlContainer>`) lazily starts one shared instance per verification session: connecting to `LITEVERIFY_POSTGRES_URL` when present in `ContainerHostMode.Auto` mode, or launching one `postgres:18-alpine` container via Testcontainers with `fsync=off`, `synchronous_commit=off`, `full_page_writes=off`, configurable `max_connections` and `shared_buffers`, `StartupTimeout`, and an optional `/var/lib/postgresql` `tmpfs` mount.
 
 `PostgresTemplate<TState>` isolates tests through three cooperating mechanisms:
 
-1. **Cross-process schema-hash caching:** When `TemplateCacheKey` is set against an external PostgreSQL server, `InitializeAsync` hashes `"{DatabasePrefix}:{cacheKey}"` with SHA-256 and coordinates creation under `pg_advisory_lock(hashtext(@key))` so concurrent test processes safely share one seeded template database. After `SeedTemplateAsync`, it evicts Npgsql connection pools (`NpgsqlConnection.ClearPool`) and runs `pg_terminate_backend` so the template is immediately cloneable.
-2. **Bounded savepoint pools (`IsolationMode.Savepoint`):** Maintains a `Channel<string>` pool of up to `MaxSavepointPoolSize` cloned databases (default `Math.Clamp(Environment.ProcessorCount, 2, 8)`). On external servers with a cache key, those savepoint pool databases (`<prefix>_sp_<hash>_<slot>`) persist across runs under advisory locks. Each test acquires a pooled database, opens an `NpgsqlConnection` and `NpgsqlTransaction`, and rolls back and returns the database on lease disposal.
-3. **PostgreSQL 18 `FILE_COPY` cloning (`IsolationMode.ClonedDatabase`):** Runs `CREATE DATABASE ... TEMPLATE ... STRATEGY = FILE_COPY` serialized through a `SemaphoreSlim(1, 1)` gate with backoff retries (up to 16 attempts) on SQLSTATE `55006` (source database in use). On lease disposal, it clears the Npgsql pool and drops the clone via `DROP DATABASE IF EXISTS ... WITH (FORCE)`. `IsolationMode.ReadOnly` also clones an isolated database so read connections never hold locks against the template database during concurrent `FILE_COPY` clones.
+1. **Cross-process schema-hash caching:** When `TemplateCacheKey` is set against an external PostgreSQL server, `InitializeAsync` hashes `"{DatabasePrefix}:{cacheKey}"` with SHA-256 and coordinates creation under `pg_advisory_lock(hashtextextended(@key, 0))` so concurrent test processes safely share one seeded template database. After `SeedTemplateAsync`, it evicts Npgsql connection pools (`NpgsqlConnection.ClearPool`) and runs `pg_terminate_backend` so the template is immediately cloneable.
+2. **Bounded savepoint pools (`IsolationMode.Savepoint`):** Uses `SavepointDatabasePool` (a `Channel<string>` pool of up to `MaxSavepointPoolSize` cloned databases, defaulting to `SavepointDatabasePool.DefaultMaxPoolSize`). On external servers with a cache key, those savepoint pool databases (`<prefix>_sp_<hash>_<slot>`) persist across runs under advisory locks. Each test acquires a pooled database, opens an `NpgsqlConnection` and `NpgsqlTransaction`, and rolls back and returns the database on lease disposal.
+3. **PostgreSQL 18 `FILE_COPY` cloning (`IsolationMode.ClonedDatabase`):** Runs `CREATE DATABASE ... TEMPLATE ... STRATEGY = FILE_COPY` serialized through a `SemaphoreSlim(1, 1)` gate with backoff retries (up to 16 attempts) on SQLSTATE `55006` (source database in use). On lease disposal, `BackgroundDatabaseDropper` clears the Npgsql pool and drops the clone via `DROP DATABASE IF EXISTS ... WITH (FORCE)` asynchronously without stalling the next test. `IsolationMode.ReadOnly` shares one seeded read-only database rather than cloning per lease.
 
 ### SQLite (`LiteVerify.Fixtures.Sqlite`)
 
@@ -104,7 +104,7 @@ followed by `SqliteConnection.ClearPool`. Quiescing guarantees all WAL frames ar
 
 ## NativeAOT SMT Interop (`LiteVerify.Theorems.Z3`)
 
-Instead of wrapping a reflection-dependent managed Z3 package, `Z3Native` binds directly to the Z3 C API using .NET's source-generated `[LibraryImport("libz3")]` marshaler over raw `nint` handles. Its static constructor registers a `NativeLibrary.SetDllImportResolver` probing `libz3.so.4`, `libz3.so`, `libz3.dylib`, `libz3.dll`, and `z3.dll` across Linux, macOS, and Windows. `SmtSolver` tracks native context, solver, and model ref-counts deterministically, asserts the logical negation of the theorem, checks `Z3_solver_check` (`-1` = `UNSAT`, `1` = `SAT`), and evaluates every declared symbolic variable through `Z3_model_eval` to build concrete counterexample dictionaries.
+Instead of wrapping a reflection-dependent managed Z3 package, `Z3Native` binds directly to the Z3 C API using .NET's source-generated `[LibraryImport("libz3")]` marshaler over raw `nint` handles. Its static constructor registers a `NativeLibrary.SetDllImportResolver` probing `libz3.so.4`, `libz3.so`, `libz3.dylib`, `libz3.dll`, and `z3.dll` across Linux, macOS, and Windows. `SmtSolver(TimeSpan? timeout)` disables Z3's default aborting error handler via `Z3_set_error_handler(0)`, tracks native context, solver, and model ref-counts deterministically, isolates repeated `Check(...)` calls with `Z3_solver_push` / `Z3_solver_pop`, supports cooperative cancellation via `Interrupt()`, asserts the logical negation of the theorem, checks `Z3_solver_check` (`-1` = `UNSAT`, `1` = `SAT`), and evaluates every declared symbolic variable through `Z3_model_eval` to build concrete counterexample dictionaries.
 
 ## Microsoft.Testing.Platform and JSON Reporting
 

@@ -30,7 +30,7 @@ return await LiteVerifyApplication.RunAsync(args, builder =>
 });
 ```
 
-Each `[Theorem]` method receives a fresh `SmtSolver` instance that the runner disposes automatically after execution.
+Each `[Theorem]` method receives a fresh `SmtSolver` instance that the runner disposes automatically after execution. When constructing a solver manually, pass an optional timeout with `new SmtSolver(TimeSpan? timeout)` and call `Interrupt()` to cancel an in-flight Z3 check cooperatively.
 
 ## Writing Theorems
 
@@ -59,7 +59,7 @@ public void CreditNoteVat_NeverExceedsInvoiceVat(SmtSolver solver)
 
 ### Proof Outcomes (`ProofOutcome`)
 
-`solver.Check(BoolTerm)` returns a closed `ProofOutcome` hierarchy without throwing:
+`solver.Check(BoolTerm)` isolates each call with Z3 push/pop scopes so repeated `Check(...)` calls on the same solver do not leak negated theorem assertions across checks, and returns a closed `ProofOutcome` hierarchy without throwing:
 
 - `ProofOutcome.Proved`: Z3 proved that the negation of the theorem is unsatisfiable (`UNSAT`), so no input in the assumed domain violates it.
 - `ProofOutcome.Counterexample`: Z3 found a satisfiable violation (`SAT`) and populated `Assignments` with concrete values for every declared variable.

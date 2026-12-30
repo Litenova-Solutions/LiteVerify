@@ -29,20 +29,82 @@ public sealed class DeterministicClock : SimulatedClock
     private long _timestampTicks;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="DeterministicClock" /> class.
+    ///     Current local timezone returned by <see cref="LocalTimeZone" />.
+    /// </summary>
+    private TimeZoneInfo _localTimeZone;
+
+    /// <summary>
+    ///     Creates a deterministic clock starting at <paramref name="startUtc" />.
     /// </summary>
     /// <param name="startUtc">The initial virtual UTC time.</param>
-    public DeterministicClock(DateTimeOffset startUtc)
+    /// <param name="localTimeZone">Optional local timezone; defaults to <see cref="TimeZoneInfo.Utc" />.</param>
+    public DeterministicClock(DateTimeOffset startUtc, TimeZoneInfo? localTimeZone = null)
     {
         _utcNow = startUtc.ToUniversalTime();
         _timestampTicks = 0;
+        _localTimeZone = localTimeZone ?? TimeZoneInfo.Utc;
     }
 
     /// <inheritdoc />
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
     /// <inheritdoc />
-    public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+    public override TimeZoneInfo LocalTimeZone
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _localTimeZone;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public override void SetLocalTimeZone(TimeZoneInfo timeZone)
+    {
+        ArgumentNullException.ThrowIfNull(timeZone);
+        lock (_sync)
+        {
+            _localTimeZone = timeZone;
+        }
+    }
+
+    /// <inheritdoc />
+    public override bool AdvanceToNextTimer()
+    {
+        SimulatedTimer? earliest = null;
+
+        lock (_sync)
+        {
+            foreach (var timer in _timers)
+            {
+                if (!timer.IsActive)
+                {
+                    continue;
+                }
+
+                if (earliest is null || timer.NextDueUtc < earliest.NextDueUtc)
+                {
+                    earliest = timer;
+                }
+            }
+
+            if (earliest is null)
+            {
+                return false;
+            }
+
+            var targetUtc = earliest.NextDueUtc > _utcNow ? earliest.NextDueUtc : _utcNow;
+            var deltaTicks = (targetUtc - _utcNow).Ticks;
+            _utcNow = targetUtc;
+            _timestampTicks += deltaTicks;
+            earliest.AdvanceSchedule(targetUtc);
+        }
+
+        earliest.InvokeCallback();
+        return true;
+    }
 
     /// <inheritdoc />
     public override DateTimeOffset GetUtcNow()
@@ -71,11 +133,37 @@ public sealed class DeterministicClock : SimulatedClock
         }
 
         DateTimeOffset target;
+        SimulatedTimer? dueTimer = null;
+
         lock (_sync)
         {
             target = _utcNow.Add(delta);
+            var nextInstant = target;
+
+            foreach (var timer in _timers)
+            {
+                if (timer.IsActive &&
+                    timer.NextDueUtc <= target &&
+                    (dueTimer is null || timer.NextDueUtc < nextInstant))
+                {
+                    nextInstant = timer.NextDueUtc;
+                    dueTimer = timer;
+                }
+            }
+
+            var deltaTicks = (nextInstant - _utcNow).Ticks;
+            _utcNow = nextInstant;
+            _timestampTicks += deltaTicks;
+
+            if (dueTimer is null)
+            {
+                return;
+            }
+
+            dueTimer.AdvanceSchedule(nextInstant);
         }
 
+        dueTimer.InvokeCallback();
         AdvanceTo(target);
     }
 
@@ -101,7 +189,9 @@ public sealed class DeterministicClock : SimulatedClock
                 nextInstant = normalizedTarget;
                 foreach (var timer in _timers)
                 {
-                    if (timer.IsActive && timer.NextDueUtc <= nextInstant)
+                    if (timer.IsActive &&
+                        timer.NextDueUtc <= normalizedTarget &&
+                        (dueTimer is null || timer.NextDueUtc < nextInstant))
                     {
                         nextInstant = timer.NextDueUtc;
                         dueTimer = timer;
@@ -125,6 +215,9 @@ public sealed class DeterministicClock : SimulatedClock
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="callback" /> is <see langword="null" />.
+    /// </exception>
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         ArgumentNullException.ThrowIfNull(callback);
@@ -186,9 +279,9 @@ public sealed class DeterministicClock : SimulatedClock
         private readonly object? _state;
 
         /// <summary>
-        ///     Whether this timer has been disposed.
+        ///     Whether this timer has been disposed (0 = active, 1 = disposed).
         /// </summary>
-        private bool _disposed;
+        private int _disposed;
 
         /// <summary>
         ///     Repeat period when periodic, or <see cref="Timeout.InfiniteTimeSpan" />.
@@ -196,7 +289,7 @@ public sealed class DeterministicClock : SimulatedClock
         private TimeSpan _period = Timeout.InfiniteTimeSpan;
 
         /// <summary>
-        ///     Initializes a new instance of the <see cref="SimulatedTimer" /> class.
+        ///     Creates a simulated timer bound to <paramref name="clock" />.
         /// </summary>
         /// <param name="clock">The owning clock.</param>
         /// <param name="callback">The callback to invoke.</param>
@@ -233,7 +326,7 @@ public sealed class DeterministicClock : SimulatedClock
         /// <returns><see langword="true" /> when not disposed.</returns>
         public bool ChangeCore(DateTimeOffset nowUtc, TimeSpan dueTime, TimeSpan period)
         {
-            if (_disposed)
+            if (Volatile.Read(ref _disposed) != 0)
             {
                 return false;
             }
@@ -271,7 +364,7 @@ public sealed class DeterministicClock : SimulatedClock
         /// </summary>
         public void InvokeCallback()
         {
-            if (!_disposed)
+            if (Volatile.Read(ref _disposed) == 0)
             {
                 _callback(_state);
             }
@@ -280,12 +373,11 @@ public sealed class DeterministicClock : SimulatedClock
         /// <inheritdoc />
         public void Dispose()
         {
-            if (_disposed)
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
             {
                 return;
             }
 
-            _disposed = true;
             IsActive = false;
             _clock.RemoveTimer(this);
         }

@@ -12,7 +12,7 @@ namespace LiteVerify.Abstractions.Attributes;
 ///     the runner disposes the lease automatically when the test finishes.
 /// </remarks>
 /// <typeparam name="TFixture">The fixture type providing the leased state.</typeparam>
-[AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = true, Inherited = true)]
 public sealed class UseFixtureAttribute<TFixture> : Attribute
 {
     /// <summary>

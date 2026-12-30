@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Isolated temporary directory, pre-baked git repository template, worktree, process runner, and environment scoping fixtures for LiteVerify.</Description>
+    <PackageTags>liteverify;testing;fixtures;git;workspace;process;nativeaot</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LiteVerify.Abstractions\LiteVerify.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,76 @@
+#nullable enable
+LiteVerify.Fixtures.Containers.BackgroundDatabaseDropper
+LiteVerify.Fixtures.Containers.BackgroundDatabaseDropper.BackgroundDatabaseDropper(System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask>! dropDatabaseAsync, int maxConcurrency = 4) -> void
+LiteVerify.Fixtures.Containers.BackgroundDatabaseDropper.DisposeAsync() -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.Containers.BackgroundDatabaseDropper.DropManyAsync(System.Collections.Generic.IEnumerable<string!>! databaseNames, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.Containers.BackgroundDatabaseDropper.Enqueue(string! databaseName) -> void
+LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>
+LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.CheckAvailabilityAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureAvailability>
+LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.ContainerFixture(LiteVerify.Fixtures.Containers.Host.DockerAvailabilityProbe? availabilityProbe = null) -> void
+LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.DisposeAsync() -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.Endpoint.get -> string!
+LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.IsExternalEndpoint.get -> bool
+LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.LeaseAsync(LiteVerify.Abstractions.Fixtures.IsolationMode isolation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureLease<TState>!>
+LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.ManagedContainer.get -> TContainer?
+LiteVerify.Fixtures.Containers.Host.ContainerHostMode
+LiteVerify.Fixtures.Containers.Host.ContainerHostMode.AutoMode
+LiteVerify.Fixtures.Containers.Host.ContainerHostMode.AutoMode.AutoMode() -> void
+LiteVerify.Fixtures.Containers.Host.ContainerHostMode.ContainerMode
+LiteVerify.Fixtures.Containers.Host.ContainerHostMode.ContainerMode.ContainerMode() -> void
+LiteVerify.Fixtures.Containers.Host.ContainerHostMode.ContainerMode.Image.get -> string!
+LiteVerify.Fixtures.Containers.Host.ContainerHostMode.ContainerMode.Image.init -> void
+LiteVerify.Fixtures.Containers.Host.ContainerHostMode.ExternalMode
+LiteVerify.Fixtures.Containers.Host.ContainerHostMode.ExternalMode.Endpoint.get -> string!
+LiteVerify.Fixtures.Containers.Host.ContainerHostMode.ExternalMode.Endpoint.init -> void
+LiteVerify.Fixtures.Containers.Host.ContainerHostMode.ExternalMode.ExternalMode() -> void
+LiteVerify.Fixtures.Containers.Host.ContainerHostMode.ResolveExternalEndpoint(string? environmentVariableName) -> string?
+LiteVerify.Fixtures.Containers.Host.ContainerHostMode.ResolveImage(string! defaultImage) -> string!
+LiteVerify.Fixtures.Containers.Host.DockerAvailabilityProbe
+LiteVerify.Fixtures.Containers.Host.DockerAvailabilityProbe.CheckAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureAvailability>
+LiteVerify.Fixtures.Containers.Host.DockerAvailabilityProbe.Dispose() -> void
+LiteVerify.Fixtures.Containers.Host.DockerAvailabilityProbe.DockerAvailabilityProbe(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureAvailability>>! probeDelegate) -> void
+LiteVerify.Fixtures.Containers.Host.DockerAvailabilityProbe.DockerAvailabilityProbe(System.TimeSpan timeout) -> void
+LiteVerify.Fixtures.Containers.Host.DockerAvailabilityProbe.ResetCache() -> void
+LiteVerify.Fixtures.Containers.Naming.LeaseIdentifier
+LiteVerify.Fixtures.Containers.SavepointDatabasePool
+LiteVerify.Fixtures.Containers.SavepointDatabasePool.DrainAll() -> System.Collections.Generic.IReadOnlyList<string!>!
+LiteVerify.Fixtures.Containers.SavepointDatabasePool.DrainAllCreated() -> System.Collections.Generic.IReadOnlyList<string!>!
+LiteVerify.Fixtures.Containers.SavepointDatabasePool.MaxPoolSize.get -> int
+LiteVerify.Fixtures.Containers.SavepointDatabasePool.RentAsync(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<string!>>! createDatabaseAsync, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string!>
+LiteVerify.Fixtures.Containers.SavepointDatabasePool.Return(string! databaseName) -> void
+LiteVerify.Fixtures.Containers.SavepointDatabasePool.SavepointDatabasePool(int? maxPoolSize = null, System.Action<string!>? onOverflowReturn = null) -> void
+LiteVerify.Fixtures.Containers.SavepointDatabasePool.TrackCreated(string! databaseName) -> void
+LiteVerify.Fixtures.Containers.SharedContainerHost<TContainer>
+LiteVerify.Fixtures.Containers.SharedContainerHost<TContainer>.BaseEndpoint.get -> string!
+LiteVerify.Fixtures.Containers.SharedContainerHost<TContainer>.CheckAvailabilityAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureAvailability>
+LiteVerify.Fixtures.Containers.SharedContainerHost<TContainer>.DisposeAsync() -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.Containers.SharedContainerHost<TContainer>.EnsureStartedAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string!>
+LiteVerify.Fixtures.Containers.SharedContainerHost<TContainer>.ExternalEndpointEnvironmentVariable.get -> string!
+LiteVerify.Fixtures.Containers.SharedContainerHost<TContainer>.GetOrAddConnectionString(string! key, System.Func<string!, string!>! factory) -> string!
+LiteVerify.Fixtures.Containers.SharedContainerHost<TContainer>.IsExternalServer.get -> bool
+LiteVerify.Fixtures.Containers.SharedContainerHost<TContainer>.Mode.get -> LiteVerify.Fixtures.Containers.Host.ContainerHostMode!
+LiteVerify.Fixtures.Containers.SharedContainerHost<TContainer>.SharedContainerHost(LiteVerify.Fixtures.Containers.Host.ContainerHostMode! mode, string? externalEndpointEnvironmentVariable, string! defaultExternalEndpointEnvironmentVariable, System.TimeSpan startupTimeout, LiteVerify.Fixtures.Containers.Host.DockerAvailabilityProbe? availabilityProbe = null) -> void
+LiteVerify.Fixtures.Containers.SharedContainerHost<TContainer>.StartupTimeout.get -> System.TimeSpan
+abstract LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.AcquireLeaseAsync(string! endpoint, LiteVerify.Abstractions.Fixtures.IsolationMode isolation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureLease<TState>!>
+abstract LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.BuildContainer(string? imageOverride) -> TContainer!
+abstract LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.ResolveManagedEndpoint(TContainer! container) -> string!
+abstract LiteVerify.Fixtures.Containers.SharedContainerHost<TContainer>.CreateContainer() -> TContainer
+abstract LiteVerify.Fixtures.Containers.SharedContainerHost<TContainer>.ResolveContainerEndpoint(TContainer container) -> string!
+const LiteVerify.Fixtures.Containers.Host.DockerAvailabilityProbe.DefaultUnavailableReason = "Docker daemon is unavailable. Start Docker Desktop or the Docker daemon and run verification again." -> string!
+static LiteVerify.Fixtures.Containers.Host.ContainerHostMode.Auto.get -> LiteVerify.Fixtures.Containers.Host.ContainerHostMode!
+static LiteVerify.Fixtures.Containers.Host.ContainerHostMode.Container(string! image) -> LiteVerify.Fixtures.Containers.Host.ContainerHostMode!
+static LiteVerify.Fixtures.Containers.Host.ContainerHostMode.External(string! endpoint) -> LiteVerify.Fixtures.Containers.Host.ContainerHostMode!
+static LiteVerify.Fixtures.Containers.Host.DockerAvailabilityProbe.Default.get -> LiteVerify.Fixtures.Containers.Host.DockerAvailabilityProbe!
+static LiteVerify.Fixtures.Containers.Host.DockerAvailabilityProbe.IsDockerUnavailable(System.Exception! exception) -> bool
+static LiteVerify.Fixtures.Containers.Naming.LeaseIdentifier.Next(string! prefix, char separator = '-', int suffixLength = 12, int maxLength = 63) -> string!
+static LiteVerify.Fixtures.Containers.SavepointDatabasePool.DefaultMaxPoolSize.get -> int
+virtual LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.CheckPrerequisitesAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureAvailability>
+virtual LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.ExternalEndpointEnvironmentVariable.get -> string?
+virtual LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.HostMode.get -> LiteVerify.Fixtures.Containers.Host.ContainerHostMode!
+virtual LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.OnDisposingAsync() -> System.Threading.Tasks.ValueTask
+virtual LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.ResolveExternalEndpoint() -> string?
+virtual LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.SerializeLeases.get -> bool
+virtual LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.StartupTimeout.get -> System.TimeSpan
+virtual LiteVerify.Fixtures.Containers.Host.ContainerFixture<TContainer, TState>.WarmupAsync(string! endpoint, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+virtual LiteVerify.Fixtures.Containers.SharedContainerHost<TContainer>.OnContainerStartedAsync(TContainer container, string! endpoint, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask

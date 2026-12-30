@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Data;
 using System.Threading.Channels;
 using LiteVerify.Abstractions.Fixtures;
@@ -26,19 +27,30 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
     private readonly SqliteTemplateOptions _options;
 
     /// <summary>
-    ///     Pool of warm cloned database file paths serving concurrent <see cref="IsolationMode.Savepoint" /> tests.
-    /// </summary>
-    private readonly Channel<string> _savepointPool = Channel.CreateUnbounded<string>();
-
-    /// <summary>
     ///     Tracks created clone paths for cleanup on disposal.
     /// </summary>
     private readonly List<string> _trackedFiles = [];
 
     /// <summary>
+    ///     Cached formatted connection strings keyed by database file path and read-only mode.
+    /// </summary>
+    private readonly ConcurrentDictionary<(string Path, bool ReadOnly), string> _connectionStrings = new();
+
+    /// <summary>
+    ///     Serializes initialization so concurrent callers initialize the template once.
+    ///     Intentionally not disposed during <see cref="DisposeAsync" /> to avoid racing concurrent waiters.
+    /// </summary>
+    private readonly SemaphoreSlim _initGate = new(1, 1);
+
+    /// <summary>
     ///     Synchronizes file tracking and warm savepoint pool growth.
     /// </summary>
     private readonly Lock _sync = new();
+
+    /// <summary>
+    ///     Bounded pool of warm cloned database file paths serving concurrent <see cref="IsolationMode.Savepoint" /> tests.
+    /// </summary>
+    private Channel<string>? _savepointPool;
 
     /// <summary>
     ///     Counts how many warm savepoint clone files have been created up to <see cref="MaxSavepointPoolSize" />.
@@ -61,7 +73,7 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="SqliteTemplate{TState}" /> class.
+    ///     Creates a SQLite template fixture configured by <paramref name="options" />.
     /// </summary>
     /// <param name="options">Optional SQLite template options.</param>
     protected SqliteTemplate(SqliteTemplateOptions? options = null)
@@ -80,22 +92,64 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
     protected virtual int MaxSavepointPoolSize => Math.Clamp(Environment.ProcessorCount, 2, 8);
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this template has already been disposed.
+    /// </exception>
     public async ValueTask InitializeAsync(CancellationToken cancellationToken)
     {
-        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        if (Volatile.Read(ref _templatePath) is not null)
+        {
+            return;
+        }
 
-        var sessionDir = _options.ResolveSessionDirectory();
-        var templatePath = Path.Combine(sessionDir, $"{DatabasePrefix}_tpl.db");
-        var seedConnString = BuildConnectionString(templatePath, readOnly: false);
+        await _initGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+            if (_templatePath is not null)
+            {
+                return;
+            }
 
-        await SeedTemplateAsync(new SqliteSeedContext(templatePath, seedConnString), cancellationToken).ConfigureAwait(false);
-        await QuiesceTemplateAsync(seedConnString, cancellationToken).ConfigureAwait(false);
+            var poolCapacity = Math.Max(1, MaxSavepointPoolSize);
+            _savepointPool = Channel.CreateBounded<string>(new BoundedChannelOptions(poolCapacity)
+            {
+                FullMode = BoundedChannelFullMode.Wait,
+            });
 
-        _sessionDirectory = sessionDir;
-        _templatePath = templatePath;
+            var sessionDir = _options.ResolveSessionDirectory();
+            var templatePath = Path.Combine(sessionDir, $"{DatabasePrefix}_tpl.db");
+            var seedConnString = BuildConnectionString(templatePath, readOnly: false);
+
+            try
+            {
+                await SeedTemplateAsync(new SqliteSeedContext(templatePath, seedConnString), cancellationToken).ConfigureAwait(false);
+                await QuiesceTemplateAsync(seedConnString, cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                ClearPoolAndDeleteFiles(templatePath);
+                TryDeleteDirectory(sessionDir);
+                throw;
+            }
+
+            _sessionDirectory = sessionDir;
+            Volatile.Write(ref _templatePath, templatePath);
+        }
+        finally
+        {
+            _initGate.Release();
+        }
     }
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this template has already been disposed.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when <see cref="InitializeAsync" /> has not completed yet.
+    /// </exception>
     public async ValueTask<FixtureLease<TState>> LeaseAsync(IsolationMode isolation, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -119,6 +173,8 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
             return ValueTask.CompletedTask;
         }
 
+        _savepointPool?.Writer.TryComplete();
+
         string[] files;
         lock (_sync)
         {
@@ -131,17 +187,19 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
             ClearPoolAndDeleteFiles(path);
         }
 
-        if (_templatePath is not null)
+        var templatePath = Interlocked.Exchange(ref _templatePath, null);
+        if (templatePath is not null)
         {
-            ClearPoolAndDeleteFiles(_templatePath);
-            _templatePath = null;
+            ClearPoolAndDeleteFiles(templatePath);
         }
 
-        if (_sessionDirectory is not null)
+        var sessionDirectory = Interlocked.Exchange(ref _sessionDirectory, null);
+        if (sessionDirectory is not null)
         {
-            TryDeleteDirectory(_sessionDirectory);
-            _sessionDirectory = null;
+            TryDeleteDirectory(sessionDirectory);
         }
+
+        _connectionStrings.Clear();
 
         GC.SuppressFinalize(this);
         return ValueTask.CompletedTask;
@@ -151,8 +209,8 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
     ///     Creates schema and seeds baseline data once on the template database.
     /// </summary>
     /// <param name="context">The template seed context.</param>
-    /// <param name="cancellationToken">Cancels seeding.</param>
-    /// <returns>A task representing seeding completion.</returns>
+    /// <param name="cancellationToken">Cancels seeding during template creation.</param>
+    /// <returns>Completes when schema creation and baseline seeding finish.</returns>
     protected abstract ValueTask SeedTemplateAsync(SqliteSeedContext context, CancellationToken cancellationToken);
 
     /// <summary>
@@ -169,7 +227,7 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
     /// </summary>
     /// <param name="connectionString">The template connection string.</param>
     /// <param name="cancellationToken">Cancels quiescing.</param>
-    /// <returns>A task representing quiescing completion.</returns>
+    /// <returns>Completes when WAL frames are checkpointed and the template is switched back to DELETE mode.</returns>
     private static async ValueTask QuiesceTemplateAsync(string connectionString, CancellationToken cancellationToken)
     {
         var conn = new SqliteConnection(connectionString);
@@ -179,7 +237,31 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
             using var cmd = conn.CreateCommand();
             cmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;";
             await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            await conn.CloseAsync().ConfigureAwait(false);
             SqliteConnection.ClearPool(conn);
+        }
+    }
+
+    /// <summary>
+    ///     Applies WAL journal settings to a newly cloned database when <see cref="SqliteTemplateOptions.EnableWalOnClones" /> is enabled.
+    /// </summary>
+    /// <param name="connectionString">The cloned database connection string.</param>
+    /// <param name="cancellationToken">Cancels pragma execution.</param>
+    /// <returns>Completes when WAL configuration finishes or is skipped.</returns>
+    private async ValueTask ConfigureWalIfEnabledAsync(string connectionString, CancellationToken cancellationToken)
+    {
+        if (!_options.EnableWalOnClones)
+        {
+            return;
+        }
+
+        var conn = new SqliteConnection(connectionString);
+        await using (conn.ConfigureAwait(false))
+        {
+            await conn.OpenAsync(cancellationToken).ConfigureAwait(false);
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;";
+            await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -194,28 +276,25 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
         var clonePath = CreateCloneFile(templatePath, "clone");
         var connString = BuildConnectionString(clonePath, readOnly: false);
 
-        if (_options.EnableWalOnClones)
+        try
         {
-            var conn = new SqliteConnection(connString);
-            await using (conn.ConfigureAwait(false))
-            {
-                await conn.OpenAsync(cancellationToken).ConfigureAwait(false);
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;";
-                await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-            }
+            await ConfigureWalIfEnabledAsync(connString, cancellationToken).ConfigureAwait(false);
+            var leaseContext = new SqliteLeaseContext(clonePath, connString, IsolationMode.ClonedDatabase);
+            var state = await CreateLeaseStateAsync(leaseContext, cancellationToken).ConfigureAwait(false);
+            return new FixtureLease<TState>(
+                state,
+                IsolationMode.ClonedDatabase,
+                () =>
+                {
+                    ClearPoolAndDeleteFiles(clonePath);
+                    return ValueTask.CompletedTask;
+                });
         }
-
-        var leaseContext = new SqliteLeaseContext(clonePath, connString, IsolationMode.ClonedDatabase);
-        var state = await CreateLeaseStateAsync(leaseContext, cancellationToken).ConfigureAwait(false);
-        return new FixtureLease<TState>(
-            state,
-            IsolationMode.ClonedDatabase,
-            () =>
-            {
-                ClearPoolAndDeleteFiles(clonePath);
-                return ValueTask.CompletedTask;
-            });
+        catch
+        {
+            ClearPoolAndDeleteFiles(clonePath);
+            throw;
+        }
     }
 
     /// <summary>
@@ -226,7 +305,10 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
     /// <returns>A fixture lease holding the savepoint transaction.</returns>
     private async ValueTask<FixtureLease<TState>> LeaseSavepointAsync(string templatePath, CancellationToken cancellationToken)
     {
-        var dbPath = await AcquireSavepointCloneAsync(templatePath, cancellationToken).ConfigureAwait(false);
+        var savepointPool = _savepointPool
+            ?? throw new InvalidOperationException("SqliteTemplate has not been initialized.");
+
+        var dbPath = await AcquireSavepointCloneAsync(templatePath, savepointPool, cancellationToken).ConfigureAwait(false);
         var connString = BuildConnectionString(dbPath, readOnly: false);
         var connection = new SqliteConnection(connString);
         SqliteTransaction? transaction = null;
@@ -255,7 +337,7 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
                     {
                         await transaction.DisposeAsync().ConfigureAwait(false);
                         await connection.DisposeAsync().ConfigureAwait(false);
-                        _savepointPool.Writer.TryWrite(dbPath);
+                        savepointPool.Writer.TryWrite(dbPath);
                     }
                 });
         }
@@ -267,7 +349,7 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
             }
 
             await connection.DisposeAsync().ConfigureAwait(false);
-            _savepointPool.Writer.TryWrite(dbPath);
+            savepointPool.Writer.TryWrite(dbPath);
             throw;
         }
     }
@@ -290,11 +372,15 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
     ///     Acquires a warm savepoint clone from the channel, creating up to <see cref="MaxSavepointPoolSize" /> clones lazily.
     /// </summary>
     /// <param name="templatePath">The quiesced template file path.</param>
+    /// <param name="savepointPool">The initialized bounded savepoint pool channel.</param>
     /// <param name="cancellationToken">Cancels waiting.</param>
     /// <returns>The leased warm clone path.</returns>
-    private async ValueTask<string> AcquireSavepointCloneAsync(string templatePath, CancellationToken cancellationToken)
+    private async ValueTask<string> AcquireSavepointCloneAsync(
+        string templatePath,
+        Channel<string> savepointPool,
+        CancellationToken cancellationToken)
     {
-        if (_savepointPool.Reader.TryRead(out var pooled))
+        if (savepointPool.Reader.TryRead(out var pooled))
         {
             return pooled;
         }
@@ -311,10 +397,25 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
 
         if (shouldCreate)
         {
-            return CreateCloneFile(templatePath, "sp");
+            var clonePath = CreateCloneFile(templatePath, "sp");
+            try
+            {
+                await ConfigureWalIfEnabledAsync(BuildConnectionString(clonePath, readOnly: false), cancellationToken).ConfigureAwait(false);
+                return clonePath;
+            }
+            catch
+            {
+                ClearPoolAndDeleteFiles(clonePath);
+                lock (_sync)
+                {
+                    _savepointCloneCount--;
+                }
+
+                throw;
+            }
         }
 
-        return await _savepointPool.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        return await savepointPool.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -343,33 +444,47 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
     /// <param name="path">The database file path.</param>
     /// <param name="readOnly">Whether to open in read-only mode.</param>
     /// <returns>The connection string.</returns>
-    private static string BuildConnectionString(string path, bool readOnly) =>
-        new SqliteConnectionStringBuilder
-        {
-            DataSource = path,
-            Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate,
-            Cache = SqliteCacheMode.Shared,
-        }.ToString();
+    private string BuildConnectionString(string path, bool readOnly) =>
+        _connectionStrings.GetOrAdd(
+            (path, readOnly),
+            key => new SqliteConnectionStringBuilder
+            {
+                DataSource = key.Path,
+                Mode = key.ReadOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate,
+                Cache = _options.CacheMode,
+            }.ToString());
 
     /// <summary>
-    ///     Clears any pooled connections for <paramref name="dbPath" /> and deletes the main, WAL, and SHM files.
+    ///     Clears any read-write and read-only pooled connections for <paramref name="dbPath" /> and deletes the main,
+    ///     WAL, and SHM files.
     /// </summary>
     /// <param name="dbPath">The SQLite database path.</param>
-    private static void ClearPoolAndDeleteFiles(string dbPath)
+    private void ClearPoolAndDeleteFiles(string dbPath)
+    {
+        ClearPool(dbPath, readOnly: false);
+        ClearPool(dbPath, readOnly: true);
+
+        TryDeleteFile(dbPath);
+        TryDeleteFile($"{dbPath}-wal");
+        TryDeleteFile($"{dbPath}-shm");
+    }
+
+    /// <summary>
+    ///     Clears the <see cref="SqliteConnection" /> pool associated with <paramref name="dbPath" /> and access mode.
+    /// </summary>
+    /// <param name="dbPath">The SQLite database path.</param>
+    /// <param name="readOnly">Whether to clear the read-only or read-write connection pool.</param>
+    private void ClearPool(string dbPath, bool readOnly)
     {
         try
         {
-            using var conn = new SqliteConnection(BuildConnectionString(dbPath, readOnly: false));
+            using var conn = new SqliteConnection(BuildConnectionString(dbPath, readOnly));
             SqliteConnection.ClearPool(conn);
         }
         catch (SqliteException)
         {
             // Ignore cleanup errors.
         }
-
-        TryDeleteFile(dbPath);
-        TryDeleteFile($"{dbPath}-wal");
-        TryDeleteFile($"{dbPath}-shm");
     }
 
     /// <summary>

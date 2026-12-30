@@ -51,8 +51,16 @@ PROJECTS=(
   "src/LiteVerify.SourceGen/LiteVerify.SourceGen.csproj"
   "src/LiteVerify.TestingPlatform/LiteVerify.TestingPlatform.csproj"
   "src/LiteVerify.Extensions.Microsoft.DependencyInjection/LiteVerify.Extensions.Microsoft.DependencyInjection.csproj"
+  "src/LiteVerify.Fixtures.Containers/LiteVerify.Fixtures.Containers.csproj"
+  "src/LiteVerify.Fixtures.Kafka/LiteVerify.Fixtures.Kafka.csproj"
+  "src/LiteVerify.Fixtures.MySql/LiteVerify.Fixtures.MySql.csproj"
   "src/LiteVerify.Fixtures.PostgreSql/LiteVerify.Fixtures.PostgreSql.csproj"
+  "src/LiteVerify.Fixtures.RabbitMq/LiteVerify.Fixtures.RabbitMq.csproj"
+  "src/LiteVerify.Fixtures.Roslyn/LiteVerify.Fixtures.Roslyn.csproj"
   "src/LiteVerify.Fixtures.Sqlite/LiteVerify.Fixtures.Sqlite.csproj"
+  "src/LiteVerify.Fixtures.SqlServer/LiteVerify.Fixtures.SqlServer.csproj"
+  "src/LiteVerify.Fixtures.Workspace/LiteVerify.Fixtures.Workspace.csproj"
+  "src/LiteVerify.Snapshots/LiteVerify.Snapshots.csproj"
   "src/LiteVerify.Theorems.Z3/LiteVerify.Theorems.Z3.csproj"
   "src/LiteVerify.Harnesses.LiteBus/LiteVerify.Harnesses.LiteBus.csproj"
 )
@@ -82,8 +90,16 @@ expected_runtime = {
     "LiteVerify",
     "LiteVerify.TestingPlatform",
     "LiteVerify.Extensions.Microsoft.DependencyInjection",
+    "LiteVerify.Fixtures.Containers",
+    "LiteVerify.Fixtures.Kafka",
+    "LiteVerify.Fixtures.MySql",
     "LiteVerify.Fixtures.PostgreSql",
+    "LiteVerify.Fixtures.RabbitMq",
+    "LiteVerify.Fixtures.Roslyn",
     "LiteVerify.Fixtures.Sqlite",
+    "LiteVerify.Fixtures.SqlServer",
+    "LiteVerify.Fixtures.Workspace",
+    "LiteVerify.Snapshots",
     "LiteVerify.Theorems.Z3",
     "LiteVerify.Harnesses.LiteBus",
 }
@@ -136,6 +152,10 @@ for pkg_path in nupkgs:
             errors.append(f"{pkg_id}: empty description")
         if readme != "README.md" or "README.md" not in names:
             errors.append(f"{pkg_id}: missing packed README.md")
+        else:
+            readme_text = zf.read("README.md").decode("utf-8", errors="replace")
+            if not readme_text.startswith(f"# {pkg_id}"):
+                errors.append(f"{pkg_id}: packed README.md does not start with '# {pkg_id}'")
         if icon != "icon.png" or "icon.png" not in names:
             errors.append(f"{pkg_id}: missing packed icon.png")
         if repo is None or repo.attrib.get("url") != "https://github.com/Litenova-Solutions/LiteVerify":
@@ -152,6 +172,33 @@ for pkg_path in nupkgs:
 
         if pkg_id == "LiteVerify.Extensions.Microsoft.DependencyInjection" and dep_ids != {"LiteVerify.Abstractions", "LiteVerify"}:
             errors.append(f"{pkg_id} unexpected dependencies: {sorted(dep_ids)}")
+
+        if pkg_id == "LiteVerify.Fixtures.Workspace" and dep_ids != {"LiteVerify.Abstractions"}:
+            errors.append(f"LiteVerify.Fixtures.Workspace must depend only on LiteVerify.Abstractions, found: {sorted(dep_ids)}")
+
+        if pkg_id == "LiteVerify.Snapshots" and dep_ids != {"LiteVerify.Abstractions"}:
+            errors.append(f"LiteVerify.Snapshots must depend only on LiteVerify.Abstractions, found: {sorted(dep_ids)}")
+
+        if pkg_id == "LiteVerify.Fixtures.Roslyn" and dep_ids != {"LiteVerify.Abstractions", "Microsoft.CodeAnalysis.CSharp"}:
+            errors.append(f"LiteVerify.Fixtures.Roslyn must depend only on LiteVerify.Abstractions and Microsoft.CodeAnalysis.CSharp, found: {sorted(dep_ids)}")
+
+        if pkg_id == "LiteVerify.Fixtures.Containers" and dep_ids != {"LiteVerify.Abstractions", "LiteVerify", "Testcontainers"}:
+            errors.append(f"LiteVerify.Fixtures.Containers unexpected dependencies: {sorted(dep_ids)}")
+
+        if pkg_id == "LiteVerify.Fixtures.PostgreSql" and dep_ids != {"LiteVerify.Abstractions", "LiteVerify", "LiteVerify.Fixtures.Containers", "Npgsql", "Testcontainers.PostgreSql"}:
+            errors.append(f"LiteVerify.Fixtures.PostgreSql unexpected dependencies: {sorted(dep_ids)}")
+
+        if pkg_id == "LiteVerify.Fixtures.SqlServer" and dep_ids != {"LiteVerify.Abstractions", "LiteVerify", "LiteVerify.Fixtures.Containers", "Microsoft.Data.SqlClient", "Testcontainers.MsSql"}:
+            errors.append(f"LiteVerify.Fixtures.SqlServer unexpected dependencies: {sorted(dep_ids)}")
+
+        if pkg_id == "LiteVerify.Fixtures.MySql" and dep_ids != {"LiteVerify.Abstractions", "LiteVerify", "LiteVerify.Fixtures.Containers", "MySqlConnector", "Testcontainers.MySql"}:
+            errors.append(f"LiteVerify.Fixtures.MySql unexpected dependencies: {sorted(dep_ids)}")
+
+        if pkg_id == "LiteVerify.Fixtures.RabbitMq" and dep_ids != {"LiteVerify.Abstractions", "LiteVerify", "LiteVerify.Fixtures.Containers", "RabbitMQ.Client", "Testcontainers.RabbitMq"}:
+            errors.append(f"LiteVerify.Fixtures.RabbitMq unexpected dependencies: {sorted(dep_ids)}")
+
+        if pkg_id == "LiteVerify.Fixtures.Kafka" and dep_ids != {"LiteVerify.Abstractions", "LiteVerify", "LiteVerify.Fixtures.Containers", "Confluent.Kafka", "Testcontainers.Kafka", "Testcontainers.Redpanda"}:
+            errors.append(f"LiteVerify.Fixtures.Kafka unexpected dependencies: {sorted(dep_ids)}")
 
         if pkg_id == "LiteVerify.SourceGen":
             if "analyzers/dotnet/cs/LiteVerify.SourceGen.dll" not in names:
@@ -234,6 +281,8 @@ cat > "${WORK_DIR}/ConsumerSmoke.csproj" <<EOF
     <PackageReference Include="LiteVerify.TestingPlatform" Version="${VERSION}" />
     <PackageReference Include="LiteVerify.Extensions.Microsoft.DependencyInjection" Version="${VERSION}" />
     <PackageReference Include="LiteVerify.Fixtures.Sqlite" Version="${VERSION}" />
+    <PackageReference Include="LiteVerify.Fixtures.Workspace" Version="${VERSION}" />
+    <PackageReference Include="LiteVerify.Snapshots" Version="${VERSION}" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
   </ItemGroup>
 </Project>

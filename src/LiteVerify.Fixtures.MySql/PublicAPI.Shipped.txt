@@ -1,0 +1,59 @@
+#nullable enable
+LiteVerify.Fixtures.MySql.Host.MySqlHost
+LiteVerify.Fixtures.MySql.Host.MySqlHost.BuildConnectionString(string? databaseName) -> string!
+LiteVerify.Fixtures.MySql.Host.MySqlHost.MaintenanceConnectionString.get -> string!
+LiteVerify.Fixtures.MySql.Host.MySqlHost.MySqlHost(LiteVerify.Fixtures.MySql.Host.MySqlHostOptions! options) -> void
+LiteVerify.Fixtures.MySql.Host.MySqlHost.Options.get -> LiteVerify.Fixtures.MySql.Host.MySqlHostOptions!
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.DefaultDatabase.get -> string!
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.DefaultDatabase.init -> void
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.DefaultImage.get -> string!
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.DefaultImage.init -> void
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.ExternalEndpointEnvironmentVariable.get -> string!
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.ExternalEndpointEnvironmentVariable.init -> void
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.MaxConnections.get -> int
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.MaxConnections.init -> void
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.Mode.get -> LiteVerify.Fixtures.Containers.Host.ContainerHostMode!
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.Mode.init -> void
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.MySqlHostOptions() -> void
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.Password.get -> string!
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.Password.init -> void
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.StartupTimeout.get -> System.TimeSpan
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.StartupTimeout.init -> void
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.UseSsl.get -> bool
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.UseSsl.init -> void
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.Username.get -> string!
+LiteVerify.Fixtures.MySql.Host.MySqlHostOptions.Username.init -> void
+LiteVerify.Fixtures.MySql.LiteVerifyMySqlExtensions
+LiteVerify.Fixtures.MySql.LiteVerifyMySqlExtensions.MySqlRegistration
+LiteVerify.Fixtures.MySql.LiteVerifyMySqlExtensions.MySqlRegistration.Host.get -> LiteVerify.Fixtures.MySql.Host.MySqlHost!
+LiteVerify.Fixtures.MySql.LiteVerifyMySqlExtensions.MySqlRegistration.RegisterDatabaseFixture() -> LiteVerify.Fixtures.MySql.LiteVerifyMySqlExtensions.MySqlRegistration!
+LiteVerify.Fixtures.MySql.LiteVerifyMySqlExtensions.MySqlRegistration.RegisterTemplate<TTemplate, TState>(System.Func<LiteVerify.Fixtures.MySql.Host.MySqlHost!, TTemplate!>! factory) -> LiteVerify.Fixtures.MySql.LiteVerifyMySqlExtensions.MySqlRegistration!
+LiteVerify.Fixtures.MySql.Templates.MySqlDatabaseFixture
+LiteVerify.Fixtures.MySql.Templates.MySqlDatabaseFixture.MySqlDatabaseFixture(LiteVerify.Fixtures.MySql.Host.MySqlHost! host) -> void
+LiteVerify.Fixtures.MySql.Templates.MySqlLeaseContext
+LiteVerify.Fixtures.MySql.Templates.MySqlLeaseContext.ConnectionString.get -> string!
+LiteVerify.Fixtures.MySql.Templates.MySqlLeaseContext.DatabaseName.get -> string!
+LiteVerify.Fixtures.MySql.Templates.MySqlLeaseContext.Isolation.get -> LiteVerify.Abstractions.Fixtures.IsolationMode
+LiteVerify.Fixtures.MySql.Templates.MySqlLeaseContext.MaintenanceConnectionString.get -> string!
+LiteVerify.Fixtures.MySql.Templates.MySqlLeaseContext.MySqlLeaseContext(string! databaseName, string! connectionString, string! maintenanceConnectionString, LiteVerify.Abstractions.Fixtures.IsolationMode isolation, MySqlConnector.MySqlConnection? savepointConnection = null, MySqlConnector.MySqlTransaction? savepointTransaction = null) -> void
+LiteVerify.Fixtures.MySql.Templates.MySqlLeaseContext.SavepointConnection.get -> MySqlConnector.MySqlConnection?
+LiteVerify.Fixtures.MySql.Templates.MySqlLeaseContext.SavepointTransaction.get -> MySqlConnector.MySqlTransaction?
+LiteVerify.Fixtures.MySql.Templates.MySqlSeedContext
+LiteVerify.Fixtures.MySql.Templates.MySqlSeedContext.ConnectionString.get -> string!
+LiteVerify.Fixtures.MySql.Templates.MySqlSeedContext.DatabaseName.get -> string!
+LiteVerify.Fixtures.MySql.Templates.MySqlSeedContext.MySqlSeedContext(string! databaseName, string! connectionString) -> void
+LiteVerify.Fixtures.MySql.Templates.MySqlSeedContext.OpenConnectionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<MySqlConnector.MySqlConnection!>
+LiteVerify.Fixtures.MySql.Templates.MySqlTemplate<TState>
+LiteVerify.Fixtures.MySql.Templates.MySqlTemplate<TState>.CheckAvailabilityAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureAvailability>
+LiteVerify.Fixtures.MySql.Templates.MySqlTemplate<TState>.DisposeAsync() -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.MySql.Templates.MySqlTemplate<TState>.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.MySql.Templates.MySqlTemplate<TState>.LeaseAsync(LiteVerify.Abstractions.Fixtures.IsolationMode isolation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureLease<TState>!>
+LiteVerify.Fixtures.MySql.Templates.MySqlTemplate<TState>.MySqlTemplate(LiteVerify.Fixtures.MySql.Host.MySqlHost! host) -> void
+abstract LiteVerify.Fixtures.MySql.Templates.MySqlTemplate<TState>.CreateLeaseStateAsync(LiteVerify.Fixtures.MySql.Templates.MySqlLeaseContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TState>
+abstract LiteVerify.Fixtures.MySql.Templates.MySqlTemplate<TState>.SeedTemplateAsync(LiteVerify.Fixtures.MySql.Templates.MySqlSeedContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+const LiteVerify.Fixtures.MySql.Host.MySqlHost.DefaultExternalEndpointEnvironmentVariable = "LITEVERIFY_MYSQL_URL" -> string!
+static LiteVerify.Fixtures.MySql.LiteVerifyMySqlExtensions.UseMySql(this LiteVerify.LiteVerifyBuilder! builder, LiteVerify.Fixtures.MySql.Host.MySqlHostOptions? options = null) -> LiteVerify.LiteVerifyBuilder!
+static LiteVerify.Fixtures.MySql.LiteVerifyMySqlExtensions.UseMySql(this LiteVerify.LiteVerifyBuilder! builder, LiteVerify.Fixtures.MySql.Host.MySqlHostOptions? options, System.Action<LiteVerify.Fixtures.MySql.LiteVerifyMySqlExtensions.MySqlRegistration!>! configure) -> LiteVerify.LiteVerifyBuilder!
+virtual LiteVerify.Fixtures.MySql.Templates.MySqlTemplate<TState>.DatabasePrefix.get -> string!
+virtual LiteVerify.Fixtures.MySql.Templates.MySqlTemplate<TState>.MaxSavepointPoolSize.get -> int

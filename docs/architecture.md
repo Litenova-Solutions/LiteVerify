@@ -1,6 +1,6 @@
 # Architecture and Canonical Vocabulary
 
-LiteVerify is structured as nine single-responsibility packages whose dependencies point strictly inward toward `LiteVerify.Abstractions`. Optional packages use a role-explicit naming grammar (`Fixtures.*`, `Theorems.*`, `Harnesses.*`, and `Extensions.*`) so each package's purpose is clear from its name alone.
+LiteVerify is structured as seventeen single-responsibility packages whose dependencies point strictly inward toward `LiteVerify.Abstractions`. Optional packages use a role-explicit naming grammar (`Fixtures.*`, `Theorems.*`, `Harnesses.*`, `Extensions.*`, and role packages such as `LiteVerify.Snapshots`) so each package's purpose is clear from its name alone.
 
 ## Package Graph
 
@@ -8,11 +8,19 @@ LiteVerify is structured as nine single-responsibility packages whose dependenci
 flowchart TB
     Abs["LiteVerify.Abstractions (zero NuGet deps)"]
     Core["LiteVerify (Runner, PCG64, Scheduler, StateMachine, JSON Reports)"]
-    SG["LiteVerify.SourceGen (Manifest Generator + LV1001-LV1004)"]
+    SG["LiteVerify.SourceGen (Manifest Generator + LV1001-LV1007)"]
     MTP["LiteVerify.TestingPlatform (MTP ITestFramework + CLI + TRX)"]
     DI["LiteVerify.Extensions.Microsoft.DependencyInjection"]
+    CT["LiteVerify.Fixtures.Containers (Docker Probe + ContainerFixture)"]
     PG["LiteVerify.Fixtures.PostgreSql (PG 18 FILE_COPY + Savepoints)"]
+    MS["LiteVerify.Fixtures.SqlServer (SQL Server 2022 Templates + Savepoints)"]
+    MY["LiteVerify.Fixtures.MySql (MySQL 8.4 Templates + Savepoints)"]
     SQ["LiteVerify.Fixtures.Sqlite (WAL Snapshots + /dev/shm)"]
+    RMQ["LiteVerify.Fixtures.RabbitMq (RabbitMQ 4 Leases + Cleanup)"]
+    KAF["LiteVerify.Fixtures.Kafka (Redpanda / Kafka Leases + Cleanup)"]
+    WS["LiteVerify.Fixtures.Workspace (Temp Dirs, Git Templates, Processes)"]
+    RS["LiteVerify.Fixtures.Roslyn (Analyzer & Generator Verification)"]
+    SN["LiteVerify.Snapshots (Golden Snapshots + Unified Diffs)"]
     Z3["LiteVerify.Theorems.Z3 (NativeAOT libz3 SMT Solver)"]
     LB["LiteVerify.Harnesses.LiteBus (Host, OutboxDriver, RecurringJobDriver)"]
 
@@ -22,10 +30,18 @@ flowchart TB
     MTP --> Abs
     DI --> Core
     DI --> Abs
-    PG --> Core
-    PG --> Abs
+    CT --> Core
+    CT --> Abs
+    PG --> CT
+    MS --> CT
+    MY --> CT
+    RMQ --> CT
+    KAF --> CT
     SQ --> Core
     SQ --> Abs
+    WS --> Abs
+    RS --> Abs
+    SN --> Abs
     Z3 --> Core
     Z3 --> Abs
     LB --> DI
@@ -35,17 +51,27 @@ flowchart TB
 
 ## Package Inventory
 
-| Package | Role | External NuGet Dependencies |
-| :--- | :--- | :--- |
-| `LiteVerify.Abstractions` | Contracts, attributes, assertions, determinism interfaces, fixture interfaces, and outcomes | None |
-| `LiteVerify` | Runner, parallel executor, PCG64 generator, `StateMachine<TState>`, scheduler, fixture pool, and JSON report writer | None |
-| `LiteVerify.SourceGen` | Compile-time manifest generator (`IVerificationManifest`) and `LV1001`-`LV1004` analyzers | `Microsoft.CodeAnalysis.CSharp` (`PrivateAssets=all`) |
-| `LiteVerify.TestingPlatform` | `Microsoft.Testing.Platform` `ITestFramework` adapter, CLI argument parser, and TRX support | `Microsoft.Testing.Platform`, `Microsoft.Testing.Extensions.TrxReport` |
-| `LiteVerify.Extensions.Microsoft.DependencyInjection` | `IServiceCollection` extensions wiring `SimulatedClock` as `TimeProvider` | None (uses .NET 11 built-in DI abstractions) |
-| `LiteVerify.Fixtures.PostgreSql` | Shared PostgreSQL 18 server, schema-hash cached `FILE_COPY` templates, warm savepoint pools, and isolated clones | `Npgsql`, `Testcontainers.PostgreSql` |
-| `LiteVerify.Fixtures.Sqlite` | Quiesced WAL SQLite template snapshots, `/dev/shm` `tmpfs` clones, savepoint pools, and read-only leases | `Microsoft.Data.Sqlite` |
-| `LiteVerify.Theorems.Z3` | NativeAOT `[LibraryImport("libz3")]` SMT solver and typed term DSL | None (loads native `libz3` at runtime) |
-| `LiteVerify.Harnesses.LiteBus` | Deterministic in-process LiteBus 8.3 host, outbox driver, recurring job driver, and fault-injecting dispatcher | `LiteBus.*` abstractions and `LiteBus.Commands.Recurring` |
+Eight runtime packages are NativeAOT-verified, eight adapter packages target JIT hosts, and `LiteVerify.SourceGen` targets `netstandard2.0` as a compile-time analyzer and source generator.
+
+| Package | Execution | Role | External NuGet Dependencies |
+| :--- | :--- | :--- | :--- |
+| `LiteVerify.Abstractions` | NativeAOT | Contracts, attributes, assertions, determinism interfaces, fixture interfaces, and outcomes | None |
+| `LiteVerify` | NativeAOT | Runner, parallel executor, PCG64 generator, `StateMachine<TState>`, scheduler, fixture pool, `ScopedMetricCapture` (instance `EnterScope`), and JSON report writer | None |
+| `LiteVerify.SourceGen` | `netstandard2.0` (build-time) | Compile-time manifest generator (`IVerificationManifest`) and `LV1001`-`LV1007` analyzers | `Microsoft.CodeAnalysis.CSharp` (`PrivateAssets=all`) |
+| `LiteVerify.TestingPlatform` | NativeAOT | `Microsoft.Testing.Platform` `ITestFramework` adapter, CLI argument parser, `ICommandLineOptionsProvider`, and TRX support | `Microsoft.Testing.Platform`, `Microsoft.Testing.Extensions.TrxReport` |
+| `LiteVerify.Extensions.Microsoft.DependencyInjection` | NativeAOT | `IServiceCollection` extensions wiring `SimulatedClock` as `TimeProvider` | None (uses .NET 11 built-in DI abstractions) |
+| `LiteVerify.Fixtures.Containers` | JIT | Shared Docker availability probe, `ContainerHostMode`, `SharedContainerHost<TContainer>`, `SavepointDatabasePool`, `BackgroundDatabaseDropper`, lazy session-shared `ContainerFixture<TContainer, TState>`, optional lease serialization, and `LeaseIdentifier` | `Testcontainers` |
+| `LiteVerify.Fixtures.PostgreSql` | JIT | Shared PostgreSQL 18 host (`PostgresHost`), schema-hash cached `FILE_COPY` templates, warm savepoint pools, and isolated clones | `Npgsql`, `Testcontainers.PostgreSql` |
+| `LiteVerify.Fixtures.SqlServer` | JIT | Shared SQL Server 2022 host (`SqlServerHost`), compressed backup/restore cloning, pooled savepoints, isolated per-lease databases, and read-only leases | `Microsoft.Data.SqlClient`, `Testcontainers.MsSql` |
+| `LiteVerify.Fixtures.MySql` | JIT | Shared MySQL 8.4 host (`MySqlHost`), `SHOW CREATE TABLE` row cloning, pooled savepoints, isolated per-lease databases, and read-only leases | `MySqlConnector`, `Testcontainers.MySql` |
+| `LiteVerify.Fixtures.Sqlite` | NativeAOT | Quiesced WAL SQLite template snapshots, `/dev/shm` `tmpfs` clones, savepoint pools, and read-only leases | `Microsoft.Data.Sqlite` |
+| `LiteVerify.Fixtures.RabbitMq` | JIT | Shared RabbitMQ 4 broker leasing unique queue, exchange, and routing-key prefixes with disposal cleanup | `RabbitMQ.Client`, `Testcontainers.RabbitMq` |
+| `LiteVerify.Fixtures.Kafka` | JIT | Shared Redpanda / Confluent Kafka broker with metadata warmup and tracked topic cleanup | `Confluent.Kafka`, `Testcontainers.Kafka`, `Testcontainers.Redpanda` |
+| `LiteVerify.Fixtures.Workspace` | NativeAOT | Isolated temporary directories (`WorkspaceDirectory` with path containment), pre-baked git repository templates, worktrees, and process runner utilities | None |
+| `LiteVerify.Fixtures.Roslyn` | JIT | Zero-xUnit Roslyn compilation, diagnostic analyzer, and incremental source generator verification (`RoslynVerifier.VerifyGeneratorIncremental`) | `Microsoft.CodeAnalysis.CSharp` |
+| `LiteVerify.Snapshots` | NativeAOT | NativeAOT-compatible golden snapshot verification (`ExpectSnapshot` with deterministic CI path guard), line-ending/JSON normalization, unified diffs, and update mode | None |
+| `LiteVerify.Theorems.Z3` | NativeAOT | NativeAOT `[LibraryImport("libz3")]` SMT solver and typed term DSL | None (loads native `libz3` at runtime) |
+| `LiteVerify.Harnesses.LiteBus` | JIT | Deterministic in-process LiteBus 8.3 host, outbox driver, recurring job driver, and fault-injecting dispatcher | `LiteBus.*` abstractions and `LiteBus.Commands.Recurring` |
 
 ## Canonical Vocabulary
 

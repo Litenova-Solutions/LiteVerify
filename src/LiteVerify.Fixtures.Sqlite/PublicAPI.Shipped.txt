@@ -1,0 +1,40 @@
+#nullable enable
+LiteVerify.Fixtures.Sqlite.Host.SqliteStorageMode
+LiteVerify.Fixtures.Sqlite.Host.SqliteStorageMode.AutoTmpfs = 0 -> LiteVerify.Fixtures.Sqlite.Host.SqliteStorageMode
+LiteVerify.Fixtures.Sqlite.Host.SqliteStorageMode.DiskFile = 1 -> LiteVerify.Fixtures.Sqlite.Host.SqliteStorageMode
+LiteVerify.Fixtures.Sqlite.Host.SqliteTemplateOptions
+LiteVerify.Fixtures.Sqlite.Host.SqliteTemplateOptions.CacheMode.get -> Microsoft.Data.Sqlite.SqliteCacheMode
+LiteVerify.Fixtures.Sqlite.Host.SqliteTemplateOptions.CacheMode.init -> void
+LiteVerify.Fixtures.Sqlite.Host.SqliteTemplateOptions.EnableWalOnClones.get -> bool
+LiteVerify.Fixtures.Sqlite.Host.SqliteTemplateOptions.EnableWalOnClones.init -> void
+LiteVerify.Fixtures.Sqlite.Host.SqliteTemplateOptions.RootDirectory.get -> string?
+LiteVerify.Fixtures.Sqlite.Host.SqliteTemplateOptions.RootDirectory.init -> void
+LiteVerify.Fixtures.Sqlite.Host.SqliteTemplateOptions.SqliteTemplateOptions() -> void
+LiteVerify.Fixtures.Sqlite.Host.SqliteTemplateOptions.StorageMode.get -> LiteVerify.Fixtures.Sqlite.Host.SqliteStorageMode
+LiteVerify.Fixtures.Sqlite.Host.SqliteTemplateOptions.StorageMode.init -> void
+LiteVerify.Fixtures.Sqlite.LiteVerifySqliteExtensions
+LiteVerify.Fixtures.Sqlite.LiteVerifySqliteExtensions.SqliteRegistration
+LiteVerify.Fixtures.Sqlite.LiteVerifySqliteExtensions.SqliteRegistration.Options.get -> LiteVerify.Fixtures.Sqlite.Host.SqliteTemplateOptions!
+LiteVerify.Fixtures.Sqlite.LiteVerifySqliteExtensions.SqliteRegistration.RegisterTemplate<TTemplate, TState>(System.Func<LiteVerify.Fixtures.Sqlite.Host.SqliteTemplateOptions!, TTemplate!>! factory) -> LiteVerify.Fixtures.Sqlite.LiteVerifySqliteExtensions.SqliteRegistration!
+LiteVerify.Fixtures.Sqlite.Templates.SqliteLeaseContext
+LiteVerify.Fixtures.Sqlite.Templates.SqliteLeaseContext.ConnectionString.get -> string!
+LiteVerify.Fixtures.Sqlite.Templates.SqliteLeaseContext.DatabasePath.get -> string!
+LiteVerify.Fixtures.Sqlite.Templates.SqliteLeaseContext.Isolation.get -> LiteVerify.Abstractions.Fixtures.IsolationMode
+LiteVerify.Fixtures.Sqlite.Templates.SqliteLeaseContext.SavepointConnection.get -> Microsoft.Data.Sqlite.SqliteConnection?
+LiteVerify.Fixtures.Sqlite.Templates.SqliteLeaseContext.SavepointTransaction.get -> Microsoft.Data.Sqlite.SqliteTransaction?
+LiteVerify.Fixtures.Sqlite.Templates.SqliteLeaseContext.SqliteLeaseContext(string! databasePath, string! connectionString, LiteVerify.Abstractions.Fixtures.IsolationMode isolation, Microsoft.Data.Sqlite.SqliteConnection? savepointConnection = null, Microsoft.Data.Sqlite.SqliteTransaction? savepointTransaction = null) -> void
+LiteVerify.Fixtures.Sqlite.Templates.SqliteSeedContext
+LiteVerify.Fixtures.Sqlite.Templates.SqliteSeedContext.ConnectionString.get -> string!
+LiteVerify.Fixtures.Sqlite.Templates.SqliteSeedContext.DatabasePath.get -> string!
+LiteVerify.Fixtures.Sqlite.Templates.SqliteSeedContext.OpenConnectionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Microsoft.Data.Sqlite.SqliteConnection!>
+LiteVerify.Fixtures.Sqlite.Templates.SqliteSeedContext.SqliteSeedContext(string! databasePath, string! connectionString) -> void
+LiteVerify.Fixtures.Sqlite.Templates.SqliteTemplate<TState>
+LiteVerify.Fixtures.Sqlite.Templates.SqliteTemplate<TState>.DisposeAsync() -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.Sqlite.Templates.SqliteTemplate<TState>.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.Sqlite.Templates.SqliteTemplate<TState>.LeaseAsync(LiteVerify.Abstractions.Fixtures.IsolationMode isolation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureLease<TState>!>
+LiteVerify.Fixtures.Sqlite.Templates.SqliteTemplate<TState>.SqliteTemplate(LiteVerify.Fixtures.Sqlite.Host.SqliteTemplateOptions? options = null) -> void
+abstract LiteVerify.Fixtures.Sqlite.Templates.SqliteTemplate<TState>.CreateLeaseStateAsync(LiteVerify.Fixtures.Sqlite.Templates.SqliteLeaseContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TState>
+abstract LiteVerify.Fixtures.Sqlite.Templates.SqliteTemplate<TState>.SeedTemplateAsync(LiteVerify.Fixtures.Sqlite.Templates.SqliteSeedContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+static LiteVerify.Fixtures.Sqlite.LiteVerifySqliteExtensions.UseSqlite(this LiteVerify.LiteVerifyBuilder! builder, LiteVerify.Fixtures.Sqlite.Host.SqliteTemplateOptions? options, System.Action<LiteVerify.Fixtures.Sqlite.LiteVerifySqliteExtensions.SqliteRegistration!>! configure) -> LiteVerify.LiteVerifyBuilder!
+virtual LiteVerify.Fixtures.Sqlite.Templates.SqliteTemplate<TState>.DatabasePrefix.get -> string!
+virtual LiteVerify.Fixtures.Sqlite.Templates.SqliteTemplate<TState>.MaxSavepointPoolSize.get -> int

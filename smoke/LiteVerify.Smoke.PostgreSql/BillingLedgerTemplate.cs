@@ -63,8 +63,8 @@ public sealed class BillingLedgerTemplate : PostgresTemplate<BillingLedgerState>
 {
     public static readonly Guid BaselineInvoiceId = Guid.Parse("11111111-2222-3333-4444-555555555555");
 
-    public BillingLedgerTemplate(PostgresServer server)
-        : base(server)
+    public BillingLedgerTemplate(PostgresHost host)
+        : base(host)
     {
     }
 

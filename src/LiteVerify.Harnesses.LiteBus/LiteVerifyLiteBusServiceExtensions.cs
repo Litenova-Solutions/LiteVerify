@@ -47,13 +47,40 @@ public static class LiteVerifyLiteBusServiceExtensions
             return services;
         }
 
+        var existing = services.LastOrDefault(static d => d.ServiceType == typeof(IOutboxDispatcher));
+        var lifetime = existing?.Lifetime ?? ServiceLifetime.Scoped;
+
         services.RemoveAll<IOutboxDispatcher>();
-        services.TryAddScoped<TInnerDispatcher>();
-        services.AddScoped<IOutboxDispatcher>(sp => new FaultInjectingOutboxDispatcher(
-            sp.GetRequiredService<TInnerDispatcher>(),
-            random,
-            faults,
-            trace));
+
+        if (existing?.ImplementationFactory is { } originalFactory)
+        {
+            services.Add(new ServiceDescriptor(
+                typeof(IOutboxDispatcher),
+                sp => new FaultInjectingOutboxDispatcher(
+                    (IOutboxDispatcher)originalFactory(sp),
+                    random,
+                    faults,
+                    trace),
+                lifetime));
+        }
+        else if (existing?.ImplementationInstance is IOutboxDispatcher existingInstance)
+        {
+            services.Add(ServiceDescriptor.Singleton<IOutboxDispatcher>(
+                new FaultInjectingOutboxDispatcher(existingInstance, random, faults, trace)));
+        }
+        else
+        {
+            services.TryAdd(ServiceDescriptor.Describe(typeof(TInnerDispatcher), typeof(TInnerDispatcher), lifetime));
+            services.Add(new ServiceDescriptor(
+                typeof(IOutboxDispatcher),
+                sp => new FaultInjectingOutboxDispatcher(
+                    sp.GetRequiredService<TInnerDispatcher>(),
+                    random,
+                    faults,
+                    trace),
+                lifetime));
+        }
+
         return services;
     }
 }

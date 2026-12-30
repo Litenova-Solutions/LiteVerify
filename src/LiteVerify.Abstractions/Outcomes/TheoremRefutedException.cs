@@ -6,10 +6,16 @@ namespace LiteVerify.Abstractions.Outcomes;
 public sealed class TheoremRefutedException : Exception
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="TheoremRefutedException" /> class.
+    ///     Creates a refutation exception carrying the counterexample assignments that violated the theorem.
     /// </summary>
     /// <param name="message">The refutation summary.</param>
     /// <param name="counterexample">The concrete variable assignments refuting the theorem.</param>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="message" /> is <see langword="null" />, empty, or whitespace.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="counterexample" /> is <see langword="null" />.
+    /// </exception>
     public TheoremRefutedException(string message, IReadOnlyDictionary<string, string> counterexample)
         : base(FormatMessage(message, counterexample))
     {

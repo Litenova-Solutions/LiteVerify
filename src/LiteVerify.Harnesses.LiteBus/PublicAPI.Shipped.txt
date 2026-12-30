@@ -1,0 +1,64 @@
+#nullable enable
+LiteVerify.Harnesses.LiteBus.Harness.LiteBusVerificationHost
+LiteVerify.Harnesses.LiteBus.Harness.LiteBusVerificationHost.Clock.get -> LiteVerify.Abstractions.Determinism.SimulatedClock?
+LiteVerify.Harnesses.LiteBus.Harness.LiteBusVerificationHost.DisposeAsync() -> System.Threading.Tasks.ValueTask
+LiteVerify.Harnesses.LiteBus.Harness.LiteBusVerificationHost.LiteBusVerificationHost(System.IServiceProvider! services, LiteVerify.Abstractions.Determinism.SimulatedClock? clock = null, bool ownsProvider = true) -> void
+LiteVerify.Harnesses.LiteBus.Harness.LiteBusVerificationHost.Outbox.get -> LiteVerify.Harnesses.LiteBus.Outbox.OutboxDriver!
+LiteVerify.Harnesses.LiteBus.Harness.LiteBusVerificationHost.PublishAsync<TEvent>(TEvent message, LiteBus.Events.Abstractions.EventMediationSettings? settings = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+LiteVerify.Harnesses.LiteBus.Harness.LiteBusVerificationHost.QueryAsync<TQuery, TResult>(TQuery query, LiteBus.Queries.Abstractions.QueryMediationSettings? settings = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<TResult>
+LiteVerify.Harnesses.LiteBus.Harness.LiteBusVerificationHost.QueryAsync<TResult>(LiteBus.Queries.Abstractions.IQuery<TResult>! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<TResult>
+LiteVerify.Harnesses.LiteBus.Harness.LiteBusVerificationHost.Recurring.get -> LiteVerify.Harnesses.LiteBus.Recurring.RecurringJobDriver!
+LiteVerify.Harnesses.LiteBus.Harness.LiteBusVerificationHost.SendAsync<TCommand, TResult>(TCommand command, LiteBus.Commands.Abstractions.CommandMediationSettings? settings = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<TResult>
+LiteVerify.Harnesses.LiteBus.Harness.LiteBusVerificationHost.SendAsync<TCommand>(TCommand command, LiteBus.Commands.Abstractions.CommandMediationSettings? settings = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+LiteVerify.Harnesses.LiteBus.Harness.LiteBusVerificationHost.SendAsync<TResult>(LiteBus.Commands.Abstractions.ICommand<TResult>! command, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<TResult>
+LiteVerify.Harnesses.LiteBus.Harness.LiteBusVerificationHost.Services.get -> System.IServiceProvider!
+LiteVerify.Harnesses.LiteBus.LiteVerifyLiteBusServiceExtensions
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxCounts
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxCounts.DeadLettered.get -> int
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxCounts.DeadLettered.init -> void
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxCounts.Failed.get -> int
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxCounts.Failed.init -> void
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxCounts.HasUnsettledWork.get -> bool
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxCounts.OutboxCounts() -> void
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxCounts.Pending.get -> int
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxCounts.Pending.init -> void
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxCounts.Published.get -> int
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxCounts.Published.init -> void
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxCounts.Publishing.get -> int
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxCounts.Publishing.init -> void
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDrainSummary
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDrainSummary.OutboxDrainSummary() -> void
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDrainSummary.PassesExecuted.get -> int
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDrainSummary.PassesExecuted.init -> void
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDrainSummary.Remaining.get -> LiteVerify.Harnesses.LiteBus.Outbox.OutboxCounts!
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDrainSummary.Remaining.init -> void
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDrainSummary.TotalDeadLettered.get -> int
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDrainSummary.TotalDeadLettered.init -> void
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDrainSummary.TotalFailed.get -> int
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDrainSummary.TotalFailed.init -> void
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDrainSummary.TotalLeased.get -> int
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDrainSummary.TotalLeased.init -> void
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDrainSummary.TotalSucceeded.get -> int
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDrainSummary.TotalSucceeded.init -> void
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDriver
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDriver.AdvanceAndExhaustRetriesAsync(System.TimeSpan stepAdvance, int maxSteps = 20, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<LiteBus.Outbox.Abstractions.OutboxEnvelope!>!>
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDriver.AssertNoDeadLettersAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDriver.DeliverOneHopAsync(bool allowDeadLetters = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<LiteBus.Messaging.Abstractions.ProcessorPassResult!>
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDriver.DrainToSettledAsync(int maxPasses = 50, bool allowDeadLetters = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<LiteVerify.Harnesses.LiteBus.Outbox.OutboxDrainSummary!>
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDriver.GetCountsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<LiteVerify.Harnesses.LiteBus.Outbox.OutboxCounts!>
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDriver.OutboxDriver(System.IServiceProvider! services, LiteVerify.Abstractions.Determinism.SimulatedClock? clock = null) -> void
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDriver.ReadEnvelopesAsync(LiteBus.Outbox.Abstractions.OutboxStatus? status = LiteBus.Outbox.Abstractions.OutboxStatus.Pending, string? contractName = null, string? tenantId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<LiteBus.Outbox.Abstractions.OutboxEnvelope!>!>
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDriver.RedeliverAsync(System.Guid messageId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<LiteBus.Outbox.Abstractions.OutboxEnvelope!>
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDriver.RedeliverEnvelopeAsync(LiteBus.Outbox.Abstractions.OutboxEnvelope! envelope, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+LiteVerify.Harnesses.LiteBus.Outbox.OutboxDriver.RequeueDeadLetterAsync(System.Guid messageId, bool allowDeadLetters = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<LiteBus.Messaging.Abstractions.ProcessorPassResult!>
+LiteVerify.Harnesses.LiteBus.Recurring.RecurringJobDriver
+LiteVerify.Harnesses.LiteBus.Recurring.RecurringJobDriver.AdvanceAndRunDueAsync(System.TimeSpan delta, bool drainOutbox = true, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+LiteVerify.Harnesses.LiteBus.Recurring.RecurringJobDriver.RecurringJobDriver(System.IServiceProvider! services, LiteVerify.Abstractions.Determinism.SimulatedClock? clock, LiteVerify.Harnesses.LiteBus.Outbox.OutboxDriver! outbox) -> void
+LiteVerify.Harnesses.LiteBus.Recurring.RecurringJobDriver.RunDueOnceAsync(bool drainOutbox = true, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+LiteVerify.Harnesses.LiteBus.Simulation.FaultInjectingOutboxDispatcher
+LiteVerify.Harnesses.LiteBus.Simulation.FaultInjectingOutboxDispatcher.DispatchAsync(LiteBus.Outbox.Abstractions.OutboxEnvelope! message, LiteBus.Outbox.Abstractions.OutboxDispatchKind kind, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+LiteVerify.Harnesses.LiteBus.Simulation.FaultInjectingOutboxDispatcher.DispatchAsync(LiteBus.Outbox.Abstractions.OutboxEnvelope! message, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+LiteVerify.Harnesses.LiteBus.Simulation.FaultInjectingOutboxDispatcher.FaultInjectingOutboxDispatcher(LiteBus.Outbox.Abstractions.IOutboxDispatcher! inner, LiteVerify.Abstractions.Determinism.IRandomGenerator! random, LiteVerify.Abstractions.Determinism.FaultProfile! faults, LiteVerify.Abstractions.Outcomes.ITraceSink? trace = null) -> void
+LiteVerify.Harnesses.LiteBus.Simulation.FaultInjectingOutboxDispatcher.InjectedDuplicateCount.get -> int
+LiteVerify.Harnesses.LiteBus.Simulation.FaultInjectingOutboxDispatcher.InjectedFailureCount.get -> int
+static LiteVerify.Harnesses.LiteBus.LiteVerifyLiteBusServiceExtensions.UseLiteVerifyOutboxFaults<TInnerDispatcher>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, LiteVerify.Abstractions.Determinism.IRandomGenerator! random, LiteVerify.Abstractions.Determinism.FaultProfile! faults, LiteVerify.Abstractions.Outcomes.ITraceSink? trace = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

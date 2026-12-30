@@ -4,6 +4,45 @@ All notable changes to LiteVerify are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and LiteVerify adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v0.2.0 - 2026-12-30
+
+Expands LiteVerify to 17 packages with richer zero-reflection assertions, contract-suite composition, deterministic diagnostics, `Microsoft.Testing.Platform` extensibility, unified container/database/broker hosts with single-seed template cloning, Roslyn incremental caching checks, Z3 timeout/interrupt support, and three new analyzers (`LV1005`-`LV1007`).
+
+If you are upgrading from `v0.1.0`, review the breaking changes below before building: users of `LiteVerify.Fixtures.PostgreSql`, `DeterministicClock`, `Expectation<TValue>.Contains`, and `ScopedMetricCapture.EnterScope` need targeted source updates.
+
+### Breaking Changes
+
+- **PostgreSQL Host Unification (`LiteVerify.Fixtures.PostgreSql`):** `PostgresServer` is renamed to `PostgresHost` and derives from `SharedContainerHost<PostgreSqlContainer>`. `PostgresHostMode` is retired in favor of `ContainerHostMode` from `LiteVerify.Fixtures.Containers`. `ExternalUrlEnvironmentVariable` is replaced by `DefaultExternalEndpointEnvironmentVariable` (with `PostgresHostOptions.ExternalEndpointEnvironmentVariable`). `PostgresLeaseContext.MaintenanceConnectionString` is now non-nullable (`string`), and `PostgresHostOptions.StartupTimeout` configures container startup wait time. Update custom `PostgresTemplate<TState>` constructors and registrations from `PostgresServer` to `PostgresHost`.
+- **`DeterministicClock` Constructor (`LiteVerify`):** Added an optional `TimeZoneInfo? localTimeZone = null` parameter. Source callers omitting the parameter compile unchanged; update reflection/binary consumers or delegate signatures compiled against `v0.1.0`.
+- **String Containment Assertion (`LiteVerify.Abstractions`):** `Expectation<TValue>.Contains(string, ...)` moved to `StringExpectations.Contains<TString>(...)`. Existing `Expect.That(str).Contains(...)` calls keep working when `LiteVerify.Abstractions.Assertions` is imported, while callers binding directly to `Expectation<TValue>` must update.
+- **`ScopedMetricCapture.EnterScope` (`LiteVerify`):** Changed from a `static` method to an instance method for per-capture scope isolation. Update `ScopedMetricCapture.EnterScope(...)` calls to `capture.EnterScope(...)`.
+
+### Added
+
+- **Expanded Zero-Reflection Assertions (`LiteVerify.Abstractions`):** Added `ThrowsAsync(Func<Task>)`, `DoesNotThrow` and `DoesNotThrowAsync`, `CollectAsync` and `StreamEqualsAsync`, `IsTypeOf<T>`, `IsAssignableTo<T>`, `IsSameAs`, collection, string, byte, numeric, and JSON expectations, plus `[AssertionMethod]` for custom assertion helpers.
+- **Contract Suites, Data Sources, and Fixture Composition (`LiteVerify.Abstractions`, `LiteVerify`, `LiteVerify.SourceGen`):** Added zero-reflection `[ContractSuite<TContract>]` composition, inherited verification discovery, `[CaseSource]`, `CaseAttribute.DisplayName`, `typeof` and array case arguments, disposable test classes, multi-fixture `[UseFixture<T>]` composition, `IFixtureAvailability`, and `SimulatedClock` injection across all verification kinds.
+- **Concurrency, Determinism, and Observability (`LiteVerify.Abstractions`, `LiteVerify`):** Added named `[Exclusive("...")]` resource locks, runtime `Skip.When`, `Skip.Unless`, and `Skip.OnPlatform` with `--fail-on-skip`, timeout handling across all verification kinds, choice-sequence `[Property]` shrinking via `ShrinkableRandom`, `Verify.WaitUntilAsync`, `DeterministicClock.SetLocalTimeZone` and `AdvanceToNextTimer`, `FaultInjectingDuplexStream`, `ScopedActivityCapture`, `ScopedMetricCapture`, and `EnvScope`.
+- **Microsoft.Testing.Platform Extensibility (`LiteVerify.TestingPlatform`):** Added the `configurePlatform` (`Action<ITestApplicationBuilder>`) extensibility hook (for extensions such as `HangDump` and `CodeCoverage`), native `ICommandLineOptionsProvider` registration, `--filter-not`, `--exclude-tag`, `--shard`, `--fail-on-skip`, `--update-snapshots`, `TreeNodeFilter` simple assembly name and tag matching, and MTP log and artifact attachments.
+- **Unified Container, Database, and Broker Fixtures (`LiteVerify.Fixtures.Containers`, `LiteVerify.Fixtures.PostgreSql`, `LiteVerify.Fixtures.SqlServer`, `LiteVerify.Fixtures.MySql`, `LiteVerify.Fixtures.RabbitMq`, `LiteVerify.Fixtures.Kafka`):** Added `SharedContainerHost<TContainer>`, `ContainerFixture<TContainer, TState>`, `ContainerHostMode`, `DockerAvailabilityProbe`, `LeaseIdentifier`, `SavepointDatabasePool`, and `BackgroundDatabaseDropper`. Added session-shared fixtures for SQL Server 2022 (`SqlServerHost`, `SqlServerTemplate<TState>`, `SqlServerDatabaseFixture` with single-seed backup/restore cloning), MySQL 8.4 (`MySqlHost`, `MySqlTemplate<TState>`, `MySqlDatabaseFixture` with single-seed DDL/row cloning), RabbitMQ 4 (`RabbitMqFixture`, `RabbitMqLease`), and Kafka/Redpanda (`KafkaFixture`, `KafkaLease`) with external-server reuse, pooled savepoints or per-lease isolation, and automatic resource cleanup. PostgreSQL `IsolationMode.ReadOnly` now shares a single seeded read-only database rather than cloning per lease.
+- **Workspace and Process Fixtures (`LiteVerify.Fixtures.Workspace`):** New package providing isolated temporary directories (`WorkspaceDirectory`), pre-baked git repository templates (`GitRepoTemplate<TState>`, `GitWorktreeLease`), and `ProcessRunner` utilities.
+- **Roslyn Verification Fixtures (`LiteVerify.Fixtures.Roslyn`):** New package providing zero-xUnit Roslyn compilation, diagnostic analyzer, and incremental source generator verification (`RoslynCompilationFactory`, `RoslynVerifier`, `ExpectedDiagnostic`, `GeneratorRunSummary`, `RoslynVerifier.VerifyGeneratorIncremental`).
+- **Golden Snapshot Testing (`LiteVerify.Snapshots`):** New NativeAOT-compatible package providing `ExpectSnapshot`, `SnapshotOptions`, and `SnapshotSettings` with line-ending normalization, JSON normalization, unified diffs, and `--update-snapshots` mode.
+- **Z3 Solver Controls (`LiteVerify.Theorems.Z3`):** Added `SmtSolver(TimeSpan? timeout)`, `SmtSolver.Interrupt()`, and internal `Z3_solver_push`/`Z3_solver_pop` scoping inside `Check` so repeated checks against one solver remain isolated and bounded.
+- **Incremental Discovery Models (`LiteVerify.SourceGen`):** Added `EquatableArray<T>` and `AssemblyIdentityModel` to preserve value equality in the Roslyn incremental generator pipeline and avoid redundant manifest regeneration.
+- **Public API Tracking, Package Validation, and NuGet Docs:** Enabled `Microsoft.CodeAnalysis.PublicApiAnalyzers` (`PublicAPI.Shipped.txt` / `PublicAPI.Unshipped.txt`) and `EnablePackageValidation` across all packages, shipped dedicated per-package NuGet `README.md` files, aligned `IsAotCompatible` metadata with empirically verified NativeAOT support, and expanded public XML documentation with `<exception>`, `<remarks>`, and `<example>` blocks.
+- **Compile-Time Analyzers (`LiteVerify.SourceGen`):** Added `LV1005` (rejects `Task<T>` and `ValueTask<T>` return types on verification methods), `LV1006` (warns on non-public or open-generic verification methods and types that cannot be discovered), and `LV1007` (rejects `FixtureLease<TState>` parameters with no matching `[UseFixture<TFixture>]`). Extended `LV1002` to recognize `[AssertionMethod]`-attributed helper methods.
+
+### Changed
+
+- **Lock-Free Fixture Lookups (`LiteVerify`):** `FixtureRegistry` now serves initialized fixture cache hits without taking a lock, initializes independent fixtures in parallel, and supports re-entrant composite fixtures with cycle detection. `FixtureRegistry` is internal (its constructor delegate now accepts `Func<IFixtureRegistry, IAsyncDisposable>`); the public `LiteVerifyBuilder.RegisterFixture<TFixture, TState>` keeps its existing `Func<TFixture>` overload alongside the new `Func<IFixtureRegistry, TFixture>` overload for composite fixtures.
+- **SQLite Default Cache Mode (`LiteVerify.Fixtures.Sqlite`):** `SqliteTemplateOptions.CacheMode` now defaults to `SqliteCacheMode.Private`.
+- **PostgreSQL Availability Probe (`LiteVerify.Fixtures.PostgreSql`):** `PostgresHost` and `PostgresTemplate<TState>` now share `DockerAvailabilityProbe` from `LiteVerify.Fixtures.Containers` for fast `IFixtureAvailability` probing.
+- **LiteBus Harness (`LiteVerify.Harnesses.LiteBus`):** Annotated harness assertion helpers with `[AssertionMethod]` and added single-type-parameter `SendAsync` and `QueryAsync` overloads.
+
+### Fixed
+
+- **Assertion, Execution, and Fixture Reliability:** Hardened assertion diagnostics, test timeout/cancellation propagation, concurrent fixture teardown ordering, and background database cleanup so failed leases and canceled runs release resources deterministically.
+
 ## v0.1.0 - 2026-12-28
 
 Initial open-source release of LiteVerify, a zero-reflection, NativeAOT verification framework, deterministic simulation runner, and SMT theorem prover for .NET 11 on `Microsoft.Testing.Platform`.

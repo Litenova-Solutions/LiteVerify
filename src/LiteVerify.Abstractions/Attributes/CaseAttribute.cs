@@ -7,9 +7,12 @@ namespace LiteVerify.Abstractions.Attributes;
 public sealed class CaseAttribute : Attribute
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="CaseAttribute" /> class.
+    ///     Creates a tabular case row with positional argument values.
     /// </summary>
     /// <param name="arguments">The positional argument values for this case.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="arguments" /> is <see langword="null" />.
+    /// </exception>
     public CaseAttribute(params object?[] arguments)
     {
         Arguments = arguments ?? throw new ArgumentNullException(nameof(arguments));

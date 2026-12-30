@@ -31,12 +31,27 @@ public sealed class FaultInjectingOutboxDispatcher : IOutboxDispatcher
     private readonly ITraceSink? _trace;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="FaultInjectingOutboxDispatcher" /> class.
+    ///     Atomic counter for simulated transient faults injected so far.
+    /// </summary>
+    private int _injectedFailureCount;
+
+    /// <summary>
+    ///     Atomic counter for simulated duplicate deliveries injected so far.
+    /// </summary>
+    private int _injectedDuplicateCount;
+
+    /// <summary>
+    ///     Wraps <paramref name="inner" /> with deterministic fault injection governed by <paramref name="random" />
+    ///     and <paramref name="faults" />.
     /// </summary>
     /// <param name="inner">The underlying outbox dispatcher.</param>
     /// <param name="random">The deterministic PRNG.</param>
     /// <param name="faults">The per-seed fault profile.</param>
     /// <param name="trace">Optional trace sink.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="inner" />, <paramref name="random" />, or <paramref name="faults" /> is
+    ///     <see langword="null" />.
+    /// </exception>
     public FaultInjectingOutboxDispatcher(
         IOutboxDispatcher inner,
         IRandomGenerator random,
@@ -52,20 +67,32 @@ public sealed class FaultInjectingOutboxDispatcher : IOutboxDispatcher
     /// <summary>
     ///     Number of simulated transient faults injected so far.
     /// </summary>
-    public int InjectedFailureCount { get; private set; }
+    public int InjectedFailureCount => Volatile.Read(ref _injectedFailureCount);
 
     /// <summary>
     ///     Number of simulated duplicate deliveries injected so far.
     /// </summary>
-    public int InjectedDuplicateCount { get; private set; }
+    public int InjectedDuplicateCount => Volatile.Read(ref _injectedDuplicateCount);
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="message" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when a simulated transient failure is injected for <paramref name="message" />.
+    /// </exception>
     public Task DispatchAsync(OutboxEnvelope message, CancellationToken cancellationToken = default)
     {
         return DispatchCoreAsync(message, kind: null, cancellationToken);
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="message" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when a simulated transient failure is injected for <paramref name="message" />.
+    /// </exception>
     public Task DispatchAsync(OutboxEnvelope message, OutboxDispatchKind kind, CancellationToken cancellationToken = default)
     {
         return DispatchCoreAsync(message, kind, cancellationToken);
@@ -76,8 +103,8 @@ public sealed class FaultInjectingOutboxDispatcher : IOutboxDispatcher
     /// </summary>
     /// <param name="message">The leased envelope.</param>
     /// <param name="kind">Optional dispatch kind.</param>
-    /// <param name="cancellationToken">Cancels dispatch.</param>
-    /// <returns>A task representing dispatch completion.</returns>
+    /// <param name="cancellationToken">Token observed while invoking the inner dispatcher.</param>
+    /// <returns>Completes when dispatch (and any injected duplicate delivery) finishes.</returns>
     private async Task DispatchCoreAsync(
         OutboxEnvelope message,
         OutboxDispatchKind? kind,
@@ -87,7 +114,7 @@ public sealed class FaultInjectingOutboxDispatcher : IOutboxDispatcher
 
         if (_faults.TransientFailureRate > 0.0 && _random.NextBool(_faults.TransientFailureRate))
         {
-            InjectedFailureCount++;
+            Interlocked.Increment(ref _injectedFailureCount);
             _trace?.Record("outbox.fault.transient", $"{message.ContractName}:{message.Id}");
             throw new InvalidOperationException($"Simulated transient outbox dispatch failure for '{message.ContractName}'.");
         }
@@ -97,7 +124,7 @@ public sealed class FaultInjectingOutboxDispatcher : IOutboxDispatcher
 
         if (_faults.DuplicateDeliveryRate > 0.0 && _random.NextBool(_faults.DuplicateDeliveryRate))
         {
-            InjectedDuplicateCount++;
+            Interlocked.Increment(ref _injectedDuplicateCount);
             _trace?.Record("outbox.fault.duplicate", $"{message.ContractName}:{message.Id}");
             await InvokeInnerAsync(message, kind, cancellationToken).ConfigureAwait(false);
         }

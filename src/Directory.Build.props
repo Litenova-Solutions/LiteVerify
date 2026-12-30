@@ -5,7 +5,7 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <TargetFramework>net11.0</TargetFramework>
-    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionPrefix>0.2.0</VersionPrefix>
     <LangVersion>latest</LangVersion>
     <Product>LiteVerify</Product>
     <Authors>LiteNova Solutions</Authors>
@@ -31,20 +31,27 @@
     <NuGetAuditMode>all</NuGetAuditMode>
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>$(MSBuildThisFileDirectory)..\LiteVerify.snk</AssemblyOriginatorKeyFile>
-    <!-- SA1623 is intentionally suppressed so property summaries use direct domain prose instead of "Gets or sets..." boilerplate. -->
-    <NoWarn>$(NoWarn);SA1200;SA1633;SA1101;SA1309;SA1413;SA1516;SA1201;SA1202;SA1204;SA1503;SA1118;SA1512;SA1515;SA1623;SA1649</NoWarn>
+    <!-- SA1623, SA1642, and SA1643 are intentionally suppressed so property, constructor, and finalizer summaries use direct domain prose instead of boilerplate. -->
+    <NoWarn>$(NoWarn);SA1200;SA1633;SA1101;SA1309;SA1413;SA1516;SA1201;SA1202;SA1204;SA1503;SA1118;SA1512;SA1515;SA1623;SA1642;SA1643;SA1649</NoWarn>
     <IsAotCompatible>true</IsAotCompatible>
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <EnablePackageValidation>true</EnablePackageValidation>
   </PropertyGroup>
 
   <ItemGroup>
     <None Include="..\..\assets\logo\png\icon-128.png" Pack="true" PackagePath="icon.png" Visible="false" />
-    <None Include="..\..\README.md" Pack="true" PackagePath="" Visible="false" />
+    <None Include="README.md" Pack="true" PackagePath="" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)..\stylecop.json" Link="stylecop.json" />
+    <AdditionalFiles Include="PublicAPI.Shipped.txt" Condition="Exists('PublicAPI.Shipped.txt')" />
+    <AdditionalFiles Include="PublicAPI.Unshipped.txt" Condition="Exists('PublicAPI.Unshipped.txt')" />
     <PackageReference Include="StyleCop.Analyzers">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Condition="'$(IsRoslynComponent)' != 'true'">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>NativeAOT-compatible golden snapshot verification with line-ending normalization, JSON normalization, unified diffs, and update mode for LiteVerify.</Description>
+    <PackageTags>liteverify;testing;snapshots;golden;diff;nativeaot</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LiteVerify.Abstractions\LiteVerify.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

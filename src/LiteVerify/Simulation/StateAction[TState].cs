@@ -9,11 +9,17 @@ namespace LiteVerify.Simulation;
 public sealed class StateAction<TState>
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="StateAction{TState}" /> class.
+    ///     Creates a named state-machine transition with an optional eligibility guard.
     /// </summary>
     /// <param name="name">Short literal action name recorded in traces and shrunk counterexamples.</param>
     /// <param name="executeAsync">Executes the transition against the state using the step's deterministic context.</param>
     /// <param name="canExecute">Optional guard determining whether this action is eligible in the current state.</param>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="name" /> is <see langword="null" />, empty, or whitespace.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="executeAsync" /> is <see langword="null" />.
+    /// </exception>
     public StateAction(
         string name,
         Func<TState, SimulationContext, CancellationToken, ValueTask> executeAsync,

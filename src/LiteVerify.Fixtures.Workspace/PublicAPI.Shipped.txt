@@ -1,0 +1,65 @@
+#nullable enable
+LiteVerify.Fixtures.Workspace.Directories.WorkspaceDirectory
+LiteVerify.Fixtures.Workspace.Directories.WorkspaceDirectory.Combine(params string![]! segments) -> string!
+LiteVerify.Fixtures.Workspace.Directories.WorkspaceDirectory.Dispose() -> void
+LiteVerify.Fixtures.Workspace.Directories.WorkspaceDirectory.DisposeAsync() -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.Workspace.Directories.WorkspaceDirectory.KeepOnDispose.get -> bool
+LiteVerify.Fixtures.Workspace.Directories.WorkspaceDirectory.KeepOnDispose.set -> void
+LiteVerify.Fixtures.Workspace.Directories.WorkspaceDirectory.ReadFile(string! relativePath) -> string!
+LiteVerify.Fixtures.Workspace.Directories.WorkspaceDirectory.RootPath.get -> string!
+LiteVerify.Fixtures.Workspace.Directories.WorkspaceDirectory.WriteBytes(string! relativePath, byte[]! bytes) -> string!
+LiteVerify.Fixtures.Workspace.Directories.WorkspaceDirectory.WriteFile(string! relativePath, string! content) -> string!
+LiteVerify.Fixtures.Workspace.Git.GitLeaseContext
+LiteVerify.Fixtures.Workspace.Git.GitLeaseContext.CreateWorktreeAsync(string! branchName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<LiteVerify.Fixtures.Workspace.Git.GitWorktreeLease!>
+LiteVerify.Fixtures.Workspace.Git.GitLeaseContext.Isolation.get -> LiteVerify.Abstractions.Fixtures.IsolationMode
+LiteVerify.Fixtures.Workspace.Git.GitLeaseContext.ReadFile(string! relativePath) -> string!
+LiteVerify.Fixtures.Workspace.Git.GitLeaseContext.RootPath.get -> string!
+LiteVerify.Fixtures.Workspace.Git.GitLeaseContext.RunGitAsync(System.Collections.Generic.IReadOnlyList<string!>! arguments, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<LiteVerify.Fixtures.Workspace.Processes.ProcessResult!>
+LiteVerify.Fixtures.Workspace.Git.GitLeaseContext.WriteFile(string! relativePath, string! content) -> string!
+LiteVerify.Fixtures.Workspace.Git.GitRepoTemplate<TState>
+LiteVerify.Fixtures.Workspace.Git.GitRepoTemplate<TState>.CheckAvailabilityAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureAvailability>
+LiteVerify.Fixtures.Workspace.Git.GitRepoTemplate<TState>.DisposeAsync() -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.Workspace.Git.GitRepoTemplate<TState>.GitRepoTemplate(LiteVerify.Fixtures.Workspace.Git.GitTemplateOptions? options = null) -> void
+LiteVerify.Fixtures.Workspace.Git.GitRepoTemplate<TState>.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.Workspace.Git.GitRepoTemplate<TState>.LeaseAsync(LiteVerify.Abstractions.Fixtures.IsolationMode isolation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureLease<TState>!>
+LiteVerify.Fixtures.Workspace.Git.GitSeedContext
+LiteVerify.Fixtures.Workspace.Git.GitSeedContext.CommitAllAsync(string! message, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<LiteVerify.Fixtures.Workspace.Processes.ProcessResult!>
+LiteVerify.Fixtures.Workspace.Git.GitSeedContext.RootPath.get -> string!
+LiteVerify.Fixtures.Workspace.Git.GitSeedContext.RunGitAsync(System.Collections.Generic.IReadOnlyList<string!>! arguments, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<LiteVerify.Fixtures.Workspace.Processes.ProcessResult!>
+LiteVerify.Fixtures.Workspace.Git.GitSeedContext.WriteFile(string! relativePath, string! content) -> string!
+LiteVerify.Fixtures.Workspace.Git.GitTemplateOptions
+LiteVerify.Fixtures.Workspace.Git.GitTemplateOptions.DefaultBranch.get -> string!
+LiteVerify.Fixtures.Workspace.Git.GitTemplateOptions.DefaultBranch.init -> void
+LiteVerify.Fixtures.Workspace.Git.GitTemplateOptions.GitTemplateOptions() -> void
+LiteVerify.Fixtures.Workspace.Git.GitTemplateOptions.RootDirectory.get -> string?
+LiteVerify.Fixtures.Workspace.Git.GitTemplateOptions.RootDirectory.init -> void
+LiteVerify.Fixtures.Workspace.Git.GitTemplateOptions.UserEmail.get -> string!
+LiteVerify.Fixtures.Workspace.Git.GitTemplateOptions.UserEmail.init -> void
+LiteVerify.Fixtures.Workspace.Git.GitTemplateOptions.UserName.get -> string!
+LiteVerify.Fixtures.Workspace.Git.GitTemplateOptions.UserName.init -> void
+LiteVerify.Fixtures.Workspace.Git.GitWorktreeLease
+LiteVerify.Fixtures.Workspace.Git.GitWorktreeLease.BranchName.get -> string!
+LiteVerify.Fixtures.Workspace.Git.GitWorktreeLease.DisposeAsync() -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.Workspace.Git.GitWorktreeLease.ReadFile(string! relativePath) -> string!
+LiteVerify.Fixtures.Workspace.Git.GitWorktreeLease.RunGitAsync(System.Collections.Generic.IReadOnlyList<string!>! arguments, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<LiteVerify.Fixtures.Workspace.Processes.ProcessResult!>
+LiteVerify.Fixtures.Workspace.Git.GitWorktreeLease.WorktreePath.get -> string!
+LiteVerify.Fixtures.Workspace.Git.GitWorktreeLease.WriteFile(string! relativePath, string! content) -> string!
+LiteVerify.Fixtures.Workspace.Processes.ProcessResult
+LiteVerify.Fixtures.Workspace.Processes.ProcessResult.CommandLine.get -> string!
+LiteVerify.Fixtures.Workspace.Processes.ProcessResult.CommandLine.init -> void
+LiteVerify.Fixtures.Workspace.Processes.ProcessResult.Duration.get -> System.TimeSpan
+LiteVerify.Fixtures.Workspace.Processes.ProcessResult.Duration.init -> void
+LiteVerify.Fixtures.Workspace.Processes.ProcessResult.ExitCode.get -> int
+LiteVerify.Fixtures.Workspace.Processes.ProcessResult.ExitCode.init -> void
+LiteVerify.Fixtures.Workspace.Processes.ProcessResult.ExpectSuccess(string? because = null) -> void
+LiteVerify.Fixtures.Workspace.Processes.ProcessResult.ProcessResult() -> void
+LiteVerify.Fixtures.Workspace.Processes.ProcessResult.StandardError.get -> string!
+LiteVerify.Fixtures.Workspace.Processes.ProcessResult.StandardError.init -> void
+LiteVerify.Fixtures.Workspace.Processes.ProcessResult.StandardOutput.get -> string!
+LiteVerify.Fixtures.Workspace.Processes.ProcessResult.StandardOutput.init -> void
+LiteVerify.Fixtures.Workspace.Processes.ProcessResult.Succeeded.get -> bool
+LiteVerify.Fixtures.Workspace.Processes.ProcessRunner
+abstract LiteVerify.Fixtures.Workspace.Git.GitRepoTemplate<TState>.CreateLeaseStateAsync(LiteVerify.Fixtures.Workspace.Git.GitLeaseContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TState>
+abstract LiteVerify.Fixtures.Workspace.Git.GitRepoTemplate<TState>.SeedTemplateAsync(LiteVerify.Fixtures.Workspace.Git.GitSeedContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+static LiteVerify.Fixtures.Workspace.Directories.WorkspaceDirectory.Create(string? prefix = null, string? rootDirectory = null) -> LiteVerify.Fixtures.Workspace.Directories.WorkspaceDirectory!
+static LiteVerify.Fixtures.Workspace.Processes.ProcessRunner.RunAsync(string! fileName, System.Collections.Generic.IReadOnlyList<string!>! arguments, string? workingDirectory = null, System.Collections.Generic.IReadOnlyDictionary<string!, string?>? environment = null, System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<LiteVerify.Fixtures.Workspace.Processes.ProcessResult!>

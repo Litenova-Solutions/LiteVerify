@@ -1,0 +1,52 @@
+#nullable enable
+LiteVerify.Theorems.Z3.LiteVerifyZ3Extensions
+LiteVerify.Theorems.Z3.Solving.BoolTerm
+LiteVerify.Theorems.Z3.Solving.BoolTerm.BoolTerm() -> void
+LiteVerify.Theorems.Z3.Solving.BoolTerm.Implies(LiteVerify.Theorems.Z3.Solving.BoolTerm consequent) -> LiteVerify.Theorems.Z3.Solving.BoolTerm
+LiteVerify.Theorems.Z3.Solving.IntTerm
+LiteVerify.Theorems.Z3.Solving.IntTerm.Eq(LiteVerify.Theorems.Z3.Solving.IntTerm other) -> LiteVerify.Theorems.Z3.Solving.BoolTerm
+LiteVerify.Theorems.Z3.Solving.IntTerm.Eq(long value) -> LiteVerify.Theorems.Z3.Solving.BoolTerm
+LiteVerify.Theorems.Z3.Solving.IntTerm.IntTerm() -> void
+LiteVerify.Theorems.Z3.Solving.ProofOutcome
+LiteVerify.Theorems.Z3.Solving.ProofOutcome.Counterexample
+LiteVerify.Theorems.Z3.Solving.ProofOutcome.Counterexample.Assignments.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+LiteVerify.Theorems.Z3.Solving.ProofOutcome.Counterexample.Assignments.init -> void
+LiteVerify.Theorems.Z3.Solving.ProofOutcome.Counterexample.Counterexample() -> void
+LiteVerify.Theorems.Z3.Solving.ProofOutcome.Proved
+LiteVerify.Theorems.Z3.Solving.ProofOutcome.Proved.Proved() -> void
+LiteVerify.Theorems.Z3.Solving.ProofOutcome.Unknown
+LiteVerify.Theorems.Z3.Solving.ProofOutcome.Unknown.Reason.get -> string!
+LiteVerify.Theorems.Z3.Solving.ProofOutcome.Unknown.Reason.init -> void
+LiteVerify.Theorems.Z3.Solving.ProofOutcome.Unknown.Unknown() -> void
+LiteVerify.Theorems.Z3.Solving.SmtSolver
+LiteVerify.Theorems.Z3.Solving.SmtSolver.Assume(LiteVerify.Theorems.Z3.Solving.BoolTerm precondition) -> void
+LiteVerify.Theorems.Z3.Solving.SmtSolver.Check(LiteVerify.Theorems.Z3.Solving.BoolTerm theorem) -> LiteVerify.Theorems.Z3.Solving.ProofOutcome!
+LiteVerify.Theorems.Z3.Solving.SmtSolver.Const(long value) -> LiteVerify.Theorems.Z3.Solving.IntTerm
+LiteVerify.Theorems.Z3.Solving.SmtSolver.Dispose() -> void
+LiteVerify.Theorems.Z3.Solving.SmtSolver.IfThenElse(LiteVerify.Theorems.Z3.Solving.BoolTerm condition, LiteVerify.Theorems.Z3.Solving.IntTerm whenTrue, LiteVerify.Theorems.Z3.Solving.IntTerm whenFalse) -> LiteVerify.Theorems.Z3.Solving.IntTerm
+LiteVerify.Theorems.Z3.Solving.SmtSolver.Interrupt() -> void
+LiteVerify.Theorems.Z3.Solving.SmtSolver.Prove(LiteVerify.Theorems.Z3.Solving.BoolTerm theorem, string? because = null) -> void
+LiteVerify.Theorems.Z3.Solving.SmtSolver.SmtSolver() -> void
+LiteVerify.Theorems.Z3.Solving.SmtSolver.SmtSolver(System.TimeSpan? timeout) -> void
+LiteVerify.Theorems.Z3.Solving.SmtSolver.Variable(string! name) -> LiteVerify.Theorems.Z3.Solving.IntTerm
+static LiteVerify.Theorems.Z3.LiteVerifyZ3Extensions.UseZ3(this LiteVerify.LiteVerifyBuilder! builder) -> LiteVerify.LiteVerifyBuilder!
+static LiteVerify.Theorems.Z3.Solving.BoolTerm.operator !(LiteVerify.Theorems.Z3.Solving.BoolTerm operand) -> LiteVerify.Theorems.Z3.Solving.BoolTerm
+static LiteVerify.Theorems.Z3.Solving.BoolTerm.operator &(LiteVerify.Theorems.Z3.Solving.BoolTerm left, LiteVerify.Theorems.Z3.Solving.BoolTerm right) -> LiteVerify.Theorems.Z3.Solving.BoolTerm
+static LiteVerify.Theorems.Z3.Solving.BoolTerm.operator |(LiteVerify.Theorems.Z3.Solving.BoolTerm left, LiteVerify.Theorems.Z3.Solving.BoolTerm right) -> LiteVerify.Theorems.Z3.Solving.BoolTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator %(LiteVerify.Theorems.Z3.Solving.IntTerm left, long right) -> LiteVerify.Theorems.Z3.Solving.IntTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator *(LiteVerify.Theorems.Z3.Solving.IntTerm left, LiteVerify.Theorems.Z3.Solving.IntTerm right) -> LiteVerify.Theorems.Z3.Solving.IntTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator *(LiteVerify.Theorems.Z3.Solving.IntTerm left, long right) -> LiteVerify.Theorems.Z3.Solving.IntTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator +(LiteVerify.Theorems.Z3.Solving.IntTerm left, LiteVerify.Theorems.Z3.Solving.IntTerm right) -> LiteVerify.Theorems.Z3.Solving.IntTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator +(LiteVerify.Theorems.Z3.Solving.IntTerm left, long right) -> LiteVerify.Theorems.Z3.Solving.IntTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator -(LiteVerify.Theorems.Z3.Solving.IntTerm left, LiteVerify.Theorems.Z3.Solving.IntTerm right) -> LiteVerify.Theorems.Z3.Solving.IntTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator -(LiteVerify.Theorems.Z3.Solving.IntTerm left, long right) -> LiteVerify.Theorems.Z3.Solving.IntTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator /(LiteVerify.Theorems.Z3.Solving.IntTerm left, LiteVerify.Theorems.Z3.Solving.IntTerm right) -> LiteVerify.Theorems.Z3.Solving.IntTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator /(LiteVerify.Theorems.Z3.Solving.IntTerm left, long right) -> LiteVerify.Theorems.Z3.Solving.IntTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator <(LiteVerify.Theorems.Z3.Solving.IntTerm left, LiteVerify.Theorems.Z3.Solving.IntTerm right) -> LiteVerify.Theorems.Z3.Solving.BoolTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator <(LiteVerify.Theorems.Z3.Solving.IntTerm left, long right) -> LiteVerify.Theorems.Z3.Solving.BoolTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator <=(LiteVerify.Theorems.Z3.Solving.IntTerm left, LiteVerify.Theorems.Z3.Solving.IntTerm right) -> LiteVerify.Theorems.Z3.Solving.BoolTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator <=(LiteVerify.Theorems.Z3.Solving.IntTerm left, long right) -> LiteVerify.Theorems.Z3.Solving.BoolTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator >(LiteVerify.Theorems.Z3.Solving.IntTerm left, LiteVerify.Theorems.Z3.Solving.IntTerm right) -> LiteVerify.Theorems.Z3.Solving.BoolTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator >(LiteVerify.Theorems.Z3.Solving.IntTerm left, long right) -> LiteVerify.Theorems.Z3.Solving.BoolTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator >=(LiteVerify.Theorems.Z3.Solving.IntTerm left, LiteVerify.Theorems.Z3.Solving.IntTerm right) -> LiteVerify.Theorems.Z3.Solving.BoolTerm
+static LiteVerify.Theorems.Z3.Solving.IntTerm.operator >=(LiteVerify.Theorems.Z3.Solving.IntTerm left, long right) -> LiteVerify.Theorems.Z3.Solving.BoolTerm

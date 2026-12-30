@@ -1,0 +1,4 @@
+#nullable enable
+LiteVerify.Extensions.Microsoft.DependencyInjection.LiteVerifyServiceCollectionExtensions
+static LiteVerify.Extensions.Microsoft.DependencyInjection.LiteVerifyServiceCollectionExtensions.AddLiteVerifyClock(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.DateTimeOffset? startUtc = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static LiteVerify.Extensions.Microsoft.DependencyInjection.LiteVerifyServiceCollectionExtensions.UseLiteVerifyClock(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, LiteVerify.Abstractions.Determinism.SimulatedClock! clock) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

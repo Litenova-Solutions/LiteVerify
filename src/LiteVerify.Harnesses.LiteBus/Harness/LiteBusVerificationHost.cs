@@ -13,10 +13,22 @@ namespace LiteVerify.Harnesses.LiteBus.Harness;
 ///     outbox stepping, and recurring jobs over one composed <see cref="IServiceProvider" /> and virtual clock.
 /// </summary>
 /// <remarks>
-///     Every <see cref="SendAsync{TCommand}(TCommand, CommandMediationSettings?, CancellationToken)" />,
-///     <see cref="QueryAsync{TQuery, TResult}" />, and <see cref="PublishAsync{TEvent}" /> call creates and disposes
-///     a fresh <see cref="AsyncServiceScope" />, mirroring production per-request lifetime without relying on
-///     background polling loops.
+///     <para>
+///         Every <see cref="SendAsync{TCommand}(TCommand, CommandMediationSettings?, CancellationToken)" />,
+///         <see cref="QueryAsync{TQuery, TResult}" />, and <see cref="PublishAsync{TEvent}" /> call executes
+///         synchronously in-process inside a fresh <see cref="AsyncServiceScope" />, mirroring production per-request
+///         lifetime without relying on background polling loops.
+///     </para>
+///     <para>
+///         When <c>clock</c> is supplied to the constructor (or a <see cref="SimulatedClock" /> is registered in
+///         <see cref="Services" />), the host shares that virtual clock with both <see cref="Outbox" /> and
+///         <see cref="Recurring" /> so retry backoff and scheduled command passes advance deterministically without
+///         wall-clock waits.
+///     </para>
+///     <para>
+///         This harness targets JIT test hosts because LiteBus mediation and dependency-injection hosting rely on
+///         runtime composition rather than NativeAOT trimming.
+///     </para>
 /// </remarks>
 public sealed class LiteBusVerificationHost : IAsyncDisposable
 {
@@ -36,11 +48,15 @@ public sealed class LiteBusVerificationHost : IAsyncDisposable
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="LiteBusVerificationHost" /> class.
+    ///     Creates a verification host over <paramref name="services" /> and pairs it with <see cref="Outbox" /> and
+    ///     <see cref="Recurring" /> drivers.
     /// </summary>
     /// <param name="services">The composed application service provider.</param>
     /// <param name="clock">Optional virtual clock registered as the host's <see cref="TimeProvider" />.</param>
     /// <param name="ownsProvider">Whether disposing this host also disposes <paramref name="services" />.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="services" /> is <see langword="null" />.
+    /// </exception>
     public LiteBusVerificationHost(
         IServiceProvider services,
         SimulatedClock? clock = null,
@@ -79,8 +95,11 @@ public sealed class LiteBusVerificationHost : IAsyncDisposable
     /// <typeparam name="TCommand">The command type.</typeparam>
     /// <param name="command">The command instance.</param>
     /// <param name="settings">Optional LiteBus mediation settings (such as identity or tags).</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
-    /// <returns>A task representing command completion.</returns>
+    /// <param name="cancellationToken">Token observed while mediating the command.</param>
+    /// <returns>Completes when command mediation and scope disposal finish.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="command" /> is <see langword="null" />.
+    /// </exception>
     public async ValueTask SendAsync<TCommand>(
         TCommand command,
         CommandMediationSettings? settings = null,
@@ -97,14 +116,41 @@ public sealed class LiteBusVerificationHost : IAsyncDisposable
     }
 
     /// <summary>
+    ///     Sends a command returning <typeparamref name="TResult" /> inside a fresh DI scope without requiring
+    ///     callers to repeat the command type argument.
+    /// </summary>
+    /// <typeparam name="TResult">The command result type.</typeparam>
+    /// <param name="command">The command instance.</param>
+    /// <param name="cancellationToken">Token observed while mediating the command.</param>
+    /// <returns>The command result.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="command" /> is <see langword="null" />.
+    /// </exception>
+    public async ValueTask<TResult> SendAsync<TResult>(
+        ICommand<TResult> command,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var scope = _services.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            var mediator = scope.ServiceProvider.GetRequiredService<ICommandMediator>();
+            return await mediator.SendAsync(command, commandMediationSettings: null, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     ///     Sends a command returning <typeparamref name="TResult" /> inside a fresh DI scope.
     /// </summary>
     /// <typeparam name="TCommand">The command type.</typeparam>
     /// <typeparam name="TResult">The command result type.</typeparam>
     /// <param name="command">The command instance.</param>
     /// <param name="settings">Optional LiteBus mediation settings.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <param name="cancellationToken">Token observed while mediating the command.</param>
     /// <returns>The command result.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="command" /> is <see langword="null" />.
+    /// </exception>
     public async ValueTask<TResult> SendAsync<TCommand, TResult>(
         TCommand command,
         CommandMediationSettings? settings = null,
@@ -121,14 +167,40 @@ public sealed class LiteBusVerificationHost : IAsyncDisposable
     }
 
     /// <summary>
+    ///     Executes a query inside a fresh DI scope without requiring callers to repeat the query type argument.
+    /// </summary>
+    /// <typeparam name="TResult">The query result type.</typeparam>
+    /// <param name="query">The query instance.</param>
+    /// <param name="cancellationToken">Token observed while mediating the query.</param>
+    /// <returns>The query result.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="query" /> is <see langword="null" />.
+    /// </exception>
+    public async ValueTask<TResult> QueryAsync<TResult>(
+        IQuery<TResult> query,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var scope = _services.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            var mediator = scope.ServiceProvider.GetRequiredService<IQueryMediator>();
+            return await mediator.QueryAsync(query, queryMediationSettings: null, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     ///     Executes a query inside a fresh DI scope.
     /// </summary>
     /// <typeparam name="TQuery">The query type.</typeparam>
     /// <typeparam name="TResult">The query result type.</typeparam>
     /// <param name="query">The query instance.</param>
     /// <param name="settings">Optional LiteBus query mediation settings.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <param name="cancellationToken">Token observed while mediating the query.</param>
     /// <returns>The query result.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="query" /> is <see langword="null" />.
+    /// </exception>
     public async ValueTask<TResult> QueryAsync<TQuery, TResult>(
         TQuery query,
         QueryMediationSettings? settings = null,
@@ -150,8 +222,11 @@ public sealed class LiteBusVerificationHost : IAsyncDisposable
     /// <typeparam name="TEvent">The event type.</typeparam>
     /// <param name="message">The event instance.</param>
     /// <param name="settings">Optional LiteBus event mediation settings.</param>
-    /// <param name="cancellationToken">Cancels publication.</param>
-    /// <returns>A task representing publication completion.</returns>
+    /// <param name="cancellationToken">Token observed while publishing the event.</param>
+    /// <returns>Completes when event publication and scope disposal finish.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="message" /> is <see langword="null" />.
+    /// </exception>
     public async ValueTask PublishAsync<TEvent>(
         TEvent message,
         EventMediationSettings? settings = null,
@@ -170,7 +245,7 @@ public sealed class LiteBusVerificationHost : IAsyncDisposable
     /// <summary>
     ///     Disposes the owned service provider when <c>ownsProvider</c> is <see langword="true" />.
     /// </summary>
-    /// <returns>A task representing disposal completion.</returns>
+    /// <returns>Completes once owned service provider disposal finishes.</returns>
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)

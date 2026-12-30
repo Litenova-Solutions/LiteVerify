@@ -1,0 +1,462 @@
+#nullable enable
+LiteVerify.Abstractions.Assertions.AssertionException
+LiteVerify.Abstractions.Assertions.AssertionException.AssertionException(LiteVerify.Abstractions.Assertions.AssertionFailure! failure) -> void
+LiteVerify.Abstractions.Assertions.AssertionException.AssertionException(System.Collections.Generic.IReadOnlyList<LiteVerify.Abstractions.Assertions.AssertionFailure!>! failures) -> void
+LiteVerify.Abstractions.Assertions.AssertionException.Failures.get -> System.Collections.Generic.IReadOnlyList<LiteVerify.Abstractions.Assertions.AssertionFailure!>!
+LiteVerify.Abstractions.Assertions.AssertionFailure
+LiteVerify.Abstractions.Assertions.AssertionFailure.Actual.get -> string?
+LiteVerify.Abstractions.Assertions.AssertionFailure.Actual.init -> void
+LiteVerify.Abstractions.Assertions.AssertionFailure.AssertionFailure() -> void
+LiteVerify.Abstractions.Assertions.AssertionFailure.Expected.get -> string?
+LiteVerify.Abstractions.Assertions.AssertionFailure.Expected.init -> void
+LiteVerify.Abstractions.Assertions.AssertionFailure.Expression.get -> string!
+LiteVerify.Abstractions.Assertions.AssertionFailure.Expression.init -> void
+LiteVerify.Abstractions.Assertions.AssertionFailure.Message.get -> string!
+LiteVerify.Abstractions.Assertions.AssertionFailure.Message.init -> void
+LiteVerify.Abstractions.Assertions.AssertionGroup
+LiteVerify.Abstractions.Assertions.AssertionGroup.AssertionGroup() -> void
+LiteVerify.Abstractions.Assertions.AssertionGroup.Failures.get -> System.Collections.Generic.IReadOnlyList<LiteVerify.Abstractions.Assertions.AssertionFailure!>!
+LiteVerify.Abstractions.Assertions.AssertionGroup.That<TValue>(TValue actual, string! expression = "") -> LiteVerify.Abstractions.Assertions.Expectation<TValue>
+LiteVerify.Abstractions.Assertions.AssertionMethodAttribute
+LiteVerify.Abstractions.Assertions.AssertionMethodAttribute.AssertionMethodAttribute() -> void
+LiteVerify.Abstractions.Assertions.CollectionExpectations
+LiteVerify.Abstractions.Assertions.Expect
+LiteVerify.Abstractions.Assertions.Expectation<TValue>
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.BytesEqual(System.ReadOnlySpan<byte> expected, string? because = null) -> void
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.Expectation() -> void
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.IsAssignableTo<TExpected>(string? because = null) -> TExpected
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.IsAtLeast(TValue bound, string? because = null) -> void
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.IsAtMost(TValue bound, string? because = null) -> void
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.IsEqualTo(TValue expected, System.Collections.Generic.IEqualityComparer<TValue>! comparer, string? because = null) -> void
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.IsEqualTo(TValue expected, string? because = null) -> void
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.IsFalse(string? because = null) -> void
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.IsGreaterThan(TValue bound, string? because = null) -> void
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.IsLessThan(TValue bound, string? because = null) -> void
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.IsNotEqualTo(TValue unexpected, string? because = null) -> void
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.IsNotNull(string? because = null) -> void
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.IsNotSameAs(object? unexpected, string? because = null) -> void
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.IsNull(string? because = null) -> void
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.IsSameAs(object? expected, string? because = null) -> void
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.IsTrue(string? because = null) -> void
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.IsTypeOf<TExpected>(string? because = null) -> TExpected
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.JsonEquals(string! expectedJson, string? because = null) -> void
+LiteVerify.Abstractions.Assertions.Expectation<TValue>.Satisfies(System.Func<TValue, bool>! predicate, string? because = null) -> void
+LiteVerify.Abstractions.Assertions.JsonExpectations
+LiteVerify.Abstractions.Assertions.NumericExpectations
+LiteVerify.Abstractions.Assertions.StringExpectations
+LiteVerify.Abstractions.Attributes.CaseAttribute
+LiteVerify.Abstractions.Attributes.CaseAttribute.Arguments.get -> object?[]!
+LiteVerify.Abstractions.Attributes.CaseAttribute.CaseAttribute(params object?[]! arguments) -> void
+LiteVerify.Abstractions.Attributes.CaseAttribute.DisplayName.get -> string?
+LiteVerify.Abstractions.Attributes.CaseAttribute.DisplayName.init -> void
+LiteVerify.Abstractions.Attributes.CaseSourceAttribute
+LiteVerify.Abstractions.Attributes.CaseSourceAttribute.CaseSourceAttribute(string! memberName, System.Type? memberType = null) -> void
+LiteVerify.Abstractions.Attributes.CaseSourceAttribute.MemberName.get -> string!
+LiteVerify.Abstractions.Attributes.CaseSourceAttribute.MemberType.get -> System.Type?
+LiteVerify.Abstractions.Attributes.ContractSuiteAttribute<TContract>
+LiteVerify.Abstractions.Attributes.ContractSuiteAttribute<TContract>.ContractSuiteAttribute() -> void
+LiteVerify.Abstractions.Attributes.ExclusiveAttribute
+LiteVerify.Abstractions.Attributes.ExclusiveAttribute.ExclusiveAttribute(string! resourceName) -> void
+LiteVerify.Abstractions.Attributes.ExclusiveAttribute.ResourceName.get -> string!
+LiteVerify.Abstractions.Attributes.PropertyAttribute
+LiteVerify.Abstractions.Attributes.PropertyAttribute.Cases.get -> int
+LiteVerify.Abstractions.Attributes.PropertyAttribute.Cases.init -> void
+LiteVerify.Abstractions.Attributes.PropertyAttribute.DisplayName.get -> string?
+LiteVerify.Abstractions.Attributes.PropertyAttribute.DisplayName.init -> void
+LiteVerify.Abstractions.Attributes.PropertyAttribute.PropertyAttribute() -> void
+LiteVerify.Abstractions.Attributes.PropertyAttribute.Skip.get -> string?
+LiteVerify.Abstractions.Attributes.PropertyAttribute.Skip.init -> void
+LiteVerify.Abstractions.Attributes.PropertyAttribute.TimeoutMilliseconds.get -> int
+LiteVerify.Abstractions.Attributes.PropertyAttribute.TimeoutMilliseconds.init -> void
+LiteVerify.Abstractions.Attributes.SimulationAttribute
+LiteVerify.Abstractions.Attributes.SimulationAttribute.DisplayName.get -> string?
+LiteVerify.Abstractions.Attributes.SimulationAttribute.DisplayName.init -> void
+LiteVerify.Abstractions.Attributes.SimulationAttribute.MaxSteps.get -> int
+LiteVerify.Abstractions.Attributes.SimulationAttribute.MaxSteps.init -> void
+LiteVerify.Abstractions.Attributes.SimulationAttribute.Runs.get -> int
+LiteVerify.Abstractions.Attributes.SimulationAttribute.Runs.init -> void
+LiteVerify.Abstractions.Attributes.SimulationAttribute.SimulationAttribute() -> void
+LiteVerify.Abstractions.Attributes.SimulationAttribute.Skip.get -> string?
+LiteVerify.Abstractions.Attributes.SimulationAttribute.Skip.init -> void
+LiteVerify.Abstractions.Attributes.SimulationAttribute.TimeoutMilliseconds.get -> int
+LiteVerify.Abstractions.Attributes.SimulationAttribute.TimeoutMilliseconds.init -> void
+LiteVerify.Abstractions.Attributes.TagAttribute
+LiteVerify.Abstractions.Attributes.TagAttribute.Name.get -> string!
+LiteVerify.Abstractions.Attributes.TagAttribute.TagAttribute(string! name) -> void
+LiteVerify.Abstractions.Attributes.TestAttribute
+LiteVerify.Abstractions.Attributes.TestAttribute.DisplayName.get -> string?
+LiteVerify.Abstractions.Attributes.TestAttribute.DisplayName.init -> void
+LiteVerify.Abstractions.Attributes.TestAttribute.Skip.get -> string?
+LiteVerify.Abstractions.Attributes.TestAttribute.Skip.init -> void
+LiteVerify.Abstractions.Attributes.TestAttribute.TestAttribute() -> void
+LiteVerify.Abstractions.Attributes.TestAttribute.TimeoutMilliseconds.get -> int
+LiteVerify.Abstractions.Attributes.TestAttribute.TimeoutMilliseconds.init -> void
+LiteVerify.Abstractions.Attributes.TheoremAttribute
+LiteVerify.Abstractions.Attributes.TheoremAttribute.DisplayName.get -> string?
+LiteVerify.Abstractions.Attributes.TheoremAttribute.DisplayName.init -> void
+LiteVerify.Abstractions.Attributes.TheoremAttribute.Skip.get -> string?
+LiteVerify.Abstractions.Attributes.TheoremAttribute.Skip.init -> void
+LiteVerify.Abstractions.Attributes.TheoremAttribute.TheoremAttribute() -> void
+LiteVerify.Abstractions.Attributes.TheoremAttribute.TimeoutMilliseconds.get -> int
+LiteVerify.Abstractions.Attributes.TheoremAttribute.TimeoutMilliseconds.init -> void
+LiteVerify.Abstractions.Attributes.UseFixtureAttribute<TFixture>
+LiteVerify.Abstractions.Attributes.UseFixtureAttribute<TFixture>.Isolation.get -> LiteVerify.Abstractions.Fixtures.IsolationMode
+LiteVerify.Abstractions.Attributes.UseFixtureAttribute<TFixture>.Isolation.init -> void
+LiteVerify.Abstractions.Attributes.UseFixtureAttribute<TFixture>.UseFixtureAttribute() -> void
+LiteVerify.Abstractions.Concurrency.Verify
+LiteVerify.Abstractions.Determinism.FaultProfile
+LiteVerify.Abstractions.Determinism.FaultProfile.DuplicateDeliveryRate.get -> double
+LiteVerify.Abstractions.Determinism.FaultProfile.DuplicateDeliveryRate.init -> void
+LiteVerify.Abstractions.Determinism.FaultProfile.FaultProfile() -> void
+LiteVerify.Abstractions.Determinism.FaultProfile.LeaseExpiryRate.get -> double
+LiteVerify.Abstractions.Determinism.FaultProfile.LeaseExpiryRate.init -> void
+LiteVerify.Abstractions.Determinism.FaultProfile.MessageDropRate.get -> double
+LiteVerify.Abstractions.Determinism.FaultProfile.MessageDropRate.init -> void
+LiteVerify.Abstractions.Determinism.FaultProfile.ReorderRate.get -> double
+LiteVerify.Abstractions.Determinism.FaultProfile.ReorderRate.init -> void
+LiteVerify.Abstractions.Determinism.FaultProfile.TransientFailureRate.get -> double
+LiteVerify.Abstractions.Determinism.FaultProfile.TransientFailureRate.init -> void
+LiteVerify.Abstractions.Determinism.IDeterministicScheduler
+LiteVerify.Abstractions.Determinism.IDeterministicScheduler.PendingCount.get -> int
+LiteVerify.Abstractions.Determinism.IDeterministicScheduler.RunDueAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+LiteVerify.Abstractions.Determinism.IDeterministicScheduler.RunUntilIdleAsync(int maxSteps, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+LiteVerify.Abstractions.Determinism.IDeterministicScheduler.ScheduleAfter(string! label, System.TimeSpan delay, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask>! action) -> void
+LiteVerify.Abstractions.Determinism.IDeterministicScheduler.StepNextAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+LiteVerify.Abstractions.Determinism.IRandomGenerator
+LiteVerify.Abstractions.Determinism.IRandomGenerator.NextBool(double probability = 0.5) -> bool
+LiteVerify.Abstractions.Determinism.IRandomGenerator.NextDouble() -> double
+LiteVerify.Abstractions.Determinism.IRandomGenerator.NextInt(int minInclusive, int maxExclusive) -> int
+LiteVerify.Abstractions.Determinism.IRandomGenerator.NextInt64(long minInclusive, long maxExclusive) -> long
+LiteVerify.Abstractions.Determinism.IRandomGenerator.NextUInt64() -> ulong
+LiteVerify.Abstractions.Determinism.IRandomGenerator.Pick<TItem>(System.Collections.Generic.IReadOnlyList<TItem>! items) -> TItem
+LiteVerify.Abstractions.Determinism.IRandomGenerator.Seed.get -> LiteVerify.Abstractions.Determinism.Seed
+LiteVerify.Abstractions.Determinism.PropertyContext
+LiteVerify.Abstractions.Determinism.PropertyContext.CaseIndex.get -> int
+LiteVerify.Abstractions.Determinism.PropertyContext.CaseIndex.init -> void
+LiteVerify.Abstractions.Determinism.PropertyContext.PropertyContext() -> void
+LiteVerify.Abstractions.Determinism.PropertyContext.Random.get -> LiteVerify.Abstractions.Determinism.IRandomGenerator!
+LiteVerify.Abstractions.Determinism.PropertyContext.Random.init -> void
+LiteVerify.Abstractions.Determinism.PropertyContext.Seed.get -> LiteVerify.Abstractions.Determinism.Seed
+LiteVerify.Abstractions.Determinism.PropertyContext.Seed.init -> void
+LiteVerify.Abstractions.Determinism.PropertyContext.Size.get -> int
+LiteVerify.Abstractions.Determinism.PropertyContext.Size.init -> void
+LiteVerify.Abstractions.Determinism.Seed
+LiteVerify.Abstractions.Determinism.Seed.Deconstruct(out ulong Value) -> void
+LiteVerify.Abstractions.Determinism.Seed.Derive(ulong index) -> LiteVerify.Abstractions.Determinism.Seed
+LiteVerify.Abstractions.Determinism.Seed.Equals(LiteVerify.Abstractions.Determinism.Seed other) -> bool
+LiteVerify.Abstractions.Determinism.Seed.Seed() -> void
+LiteVerify.Abstractions.Determinism.Seed.Seed(ulong Value) -> void
+LiteVerify.Abstractions.Determinism.Seed.Value.get -> ulong
+LiteVerify.Abstractions.Determinism.Seed.Value.init -> void
+LiteVerify.Abstractions.Determinism.SimulatedClock
+LiteVerify.Abstractions.Determinism.SimulatedClock.SimulatedClock() -> void
+LiteVerify.Abstractions.Determinism.SimulationContext
+LiteVerify.Abstractions.Determinism.SimulationContext.Clock.get -> LiteVerify.Abstractions.Determinism.SimulatedClock!
+LiteVerify.Abstractions.Determinism.SimulationContext.Clock.init -> void
+LiteVerify.Abstractions.Determinism.SimulationContext.Faults.get -> LiteVerify.Abstractions.Determinism.FaultProfile!
+LiteVerify.Abstractions.Determinism.SimulationContext.Faults.init -> void
+LiteVerify.Abstractions.Determinism.SimulationContext.MaxSteps.get -> int
+LiteVerify.Abstractions.Determinism.SimulationContext.MaxSteps.init -> void
+LiteVerify.Abstractions.Determinism.SimulationContext.Random.get -> LiteVerify.Abstractions.Determinism.IRandomGenerator!
+LiteVerify.Abstractions.Determinism.SimulationContext.Random.init -> void
+LiteVerify.Abstractions.Determinism.SimulationContext.RunIndex.get -> int
+LiteVerify.Abstractions.Determinism.SimulationContext.RunIndex.init -> void
+LiteVerify.Abstractions.Determinism.SimulationContext.Scheduler.get -> LiteVerify.Abstractions.Determinism.IDeterministicScheduler!
+LiteVerify.Abstractions.Determinism.SimulationContext.Scheduler.init -> void
+LiteVerify.Abstractions.Determinism.SimulationContext.Seed.get -> LiteVerify.Abstractions.Determinism.Seed
+LiteVerify.Abstractions.Determinism.SimulationContext.Seed.init -> void
+LiteVerify.Abstractions.Determinism.SimulationContext.SimulationContext() -> void
+LiteVerify.Abstractions.Determinism.SimulationContext.Trace.get -> LiteVerify.Abstractions.Outcomes.ITraceSink!
+LiteVerify.Abstractions.Determinism.SimulationContext.Trace.init -> void
+LiteVerify.Abstractions.Discovery.FixtureBinding
+LiteVerify.Abstractions.Discovery.FixtureBinding.FixtureBinding() -> void
+LiteVerify.Abstractions.Discovery.FixtureBinding.FixtureType.get -> System.Type!
+LiteVerify.Abstractions.Discovery.FixtureBinding.FixtureType.init -> void
+LiteVerify.Abstractions.Discovery.FixtureBinding.IsolationMode.get -> LiteVerify.Abstractions.Fixtures.IsolationMode
+LiteVerify.Abstractions.Discovery.FixtureBinding.IsolationMode.init -> void
+LiteVerify.Abstractions.Discovery.IVerificationManifest
+LiteVerify.Abstractions.Discovery.IVerificationManifest.Tests.get -> System.Collections.Generic.IReadOnlyList<LiteVerify.Abstractions.Discovery.TestDescriptor!>!
+LiteVerify.Abstractions.Discovery.SourceLocation
+LiteVerify.Abstractions.Discovery.SourceLocation.Column.get -> int
+LiteVerify.Abstractions.Discovery.SourceLocation.Column.init -> void
+LiteVerify.Abstractions.Discovery.SourceLocation.Deconstruct(out string! FilePath, out int Line, out int Column) -> void
+LiteVerify.Abstractions.Discovery.SourceLocation.Equals(LiteVerify.Abstractions.Discovery.SourceLocation other) -> bool
+LiteVerify.Abstractions.Discovery.SourceLocation.FilePath.get -> string!
+LiteVerify.Abstractions.Discovery.SourceLocation.FilePath.init -> void
+LiteVerify.Abstractions.Discovery.SourceLocation.Line.get -> int
+LiteVerify.Abstractions.Discovery.SourceLocation.Line.init -> void
+LiteVerify.Abstractions.Discovery.SourceLocation.SourceLocation() -> void
+LiteVerify.Abstractions.Discovery.SourceLocation.SourceLocation(string! FilePath, int Line, int Column) -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor
+LiteVerify.Abstractions.Discovery.TestDescriptor.AssemblyFullName.get -> string!
+LiteVerify.Abstractions.Discovery.TestDescriptor.AssemblyFullName.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.AssemblyName.get -> string!
+LiteVerify.Abstractions.Discovery.TestDescriptor.AssemblyName.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.DisplayName.get -> string!
+LiteVerify.Abstractions.Discovery.TestDescriptor.DisplayName.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.ExclusiveResources.get -> System.Collections.Generic.IReadOnlyList<string!>!
+LiteVerify.Abstractions.Discovery.TestDescriptor.ExclusiveResources.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.FixtureType.get -> System.Type?
+LiteVerify.Abstractions.Discovery.TestDescriptor.FixtureType.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.Fixtures.get -> System.Collections.Generic.IReadOnlyList<LiteVerify.Abstractions.Discovery.FixtureBinding!>!
+LiteVerify.Abstractions.Discovery.TestDescriptor.Fixtures.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.Id.get -> LiteVerify.Abstractions.Discovery.TestId
+LiteVerify.Abstractions.Discovery.TestDescriptor.Id.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.InvokeAsync.get -> System.Func<LiteVerify.Abstractions.Execution.TestExecutionContext!, System.Threading.Tasks.ValueTask>!
+LiteVerify.Abstractions.Discovery.TestDescriptor.InvokeAsync.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.IsolationMode.get -> LiteVerify.Abstractions.Fixtures.IsolationMode
+LiteVerify.Abstractions.Discovery.TestDescriptor.IsolationMode.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.Kind.get -> LiteVerify.Abstractions.Discovery.TestKind
+LiteVerify.Abstractions.Discovery.TestDescriptor.Kind.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.Location.get -> LiteVerify.Abstractions.Discovery.SourceLocation
+LiteVerify.Abstractions.Discovery.TestDescriptor.Location.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.MaxSteps.get -> int
+LiteVerify.Abstractions.Discovery.TestDescriptor.MaxSteps.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.MethodArity.get -> int
+LiteVerify.Abstractions.Discovery.TestDescriptor.MethodArity.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.MethodName.get -> string!
+LiteVerify.Abstractions.Discovery.TestDescriptor.MethodName.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.Namespace.get -> string!
+LiteVerify.Abstractions.Discovery.TestDescriptor.Namespace.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.ParameterTypeFullNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+LiteVerify.Abstractions.Discovery.TestDescriptor.ParameterTypeFullNames.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.ReturnTypeFullName.get -> string!
+LiteVerify.Abstractions.Discovery.TestDescriptor.ReturnTypeFullName.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.Runs.get -> int
+LiteVerify.Abstractions.Discovery.TestDescriptor.Runs.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.SkipReason.get -> string?
+LiteVerify.Abstractions.Discovery.TestDescriptor.SkipReason.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.Tags.get -> System.Collections.Generic.IReadOnlyList<string!>!
+LiteVerify.Abstractions.Discovery.TestDescriptor.Tags.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.TestDescriptor() -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.TimeoutMilliseconds.get -> int
+LiteVerify.Abstractions.Discovery.TestDescriptor.TimeoutMilliseconds.init -> void
+LiteVerify.Abstractions.Discovery.TestDescriptor.TypeName.get -> string!
+LiteVerify.Abstractions.Discovery.TestDescriptor.TypeName.init -> void
+LiteVerify.Abstractions.Discovery.TestId
+LiteVerify.Abstractions.Discovery.TestId.Deconstruct(out string! Value) -> void
+LiteVerify.Abstractions.Discovery.TestId.Equals(LiteVerify.Abstractions.Discovery.TestId other) -> bool
+LiteVerify.Abstractions.Discovery.TestId.TestId() -> void
+LiteVerify.Abstractions.Discovery.TestId.TestId(string! Value) -> void
+LiteVerify.Abstractions.Discovery.TestId.Value.get -> string!
+LiteVerify.Abstractions.Discovery.TestId.Value.init -> void
+LiteVerify.Abstractions.Discovery.TestKind
+LiteVerify.Abstractions.Discovery.TestKind.Property = 1 -> LiteVerify.Abstractions.Discovery.TestKind
+LiteVerify.Abstractions.Discovery.TestKind.Simulation = 2 -> LiteVerify.Abstractions.Discovery.TestKind
+LiteVerify.Abstractions.Discovery.TestKind.Test = 0 -> LiteVerify.Abstractions.Discovery.TestKind
+LiteVerify.Abstractions.Discovery.TestKind.Theorem = 3 -> LiteVerify.Abstractions.Discovery.TestKind
+LiteVerify.Abstractions.Execution.Skip
+LiteVerify.Abstractions.Execution.TestArtifact
+LiteVerify.Abstractions.Execution.TestArtifact.Description.get -> string?
+LiteVerify.Abstractions.Execution.TestArtifact.Description.init -> void
+LiteVerify.Abstractions.Execution.TestArtifact.FilePath.get -> string?
+LiteVerify.Abstractions.Execution.TestArtifact.FilePath.init -> void
+LiteVerify.Abstractions.Execution.TestArtifact.Name.get -> string!
+LiteVerify.Abstractions.Execution.TestArtifact.Name.init -> void
+LiteVerify.Abstractions.Execution.TestArtifact.TestArtifact() -> void
+LiteVerify.Abstractions.Execution.TestArtifact.TextContent.get -> string?
+LiteVerify.Abstractions.Execution.TestArtifact.TextContent.init -> void
+LiteVerify.Abstractions.Execution.TestExecutionContext
+LiteVerify.Abstractions.Execution.TestExecutionContext.Artifacts.get -> System.Collections.Generic.IReadOnlyList<LiteVerify.Abstractions.Execution.TestArtifact!>!
+LiteVerify.Abstractions.Execution.TestExecutionContext.AttachFile(string! name, string! filePath, string? description = null) -> void
+LiteVerify.Abstractions.Execution.TestExecutionContext.AttachText(string! name, string! content, string? description = null) -> void
+LiteVerify.Abstractions.Execution.TestExecutionContext.CancellationToken.get -> System.Threading.CancellationToken
+LiteVerify.Abstractions.Execution.TestExecutionContext.Clock.get -> LiteVerify.Abstractions.Determinism.SimulatedClock?
+LiteVerify.Abstractions.Execution.TestExecutionContext.Fixtures.get -> LiteVerify.Abstractions.Fixtures.IFixtureRegistry!
+LiteVerify.Abstractions.Execution.TestExecutionContext.GetRequiredService<TService>() -> TService!
+LiteVerify.Abstractions.Execution.TestExecutionContext.Log(string! message) -> void
+LiteVerify.Abstractions.Execution.TestExecutionContext.Logs.get -> System.Collections.Generic.IReadOnlyList<string!>!
+LiteVerify.Abstractions.Execution.TestExecutionContext.Property.get -> LiteVerify.Abstractions.Determinism.PropertyContext?
+LiteVerify.Abstractions.Execution.TestExecutionContext.Property.set -> void
+LiteVerify.Abstractions.Execution.TestExecutionContext.RootSeed.get -> LiteVerify.Abstractions.Determinism.Seed
+LiteVerify.Abstractions.Execution.TestExecutionContext.Simulation.get -> LiteVerify.Abstractions.Determinism.SimulationContext?
+LiteVerify.Abstractions.Execution.TestExecutionContext.Simulation.set -> void
+LiteVerify.Abstractions.Execution.TestExecutionContext.TestExecutionContext(LiteVerify.Abstractions.Fixtures.IFixtureRegistry! fixtures, LiteVerify.Abstractions.Determinism.Seed rootSeed, LiteVerify.Abstractions.Outcomes.ITraceSink! trace, System.Collections.Generic.IReadOnlyDictionary<System.Type!, System.Func<object!>!>! serviceFactories, System.Threading.CancellationToken cancellationToken, LiteVerify.Abstractions.Determinism.SimulatedClock? clock = null) -> void
+LiteVerify.Abstractions.Execution.TestExecutionContext.Trace.get -> LiteVerify.Abstractions.Outcomes.ITraceSink!
+LiteVerify.Abstractions.Execution.TestSkippedException
+LiteVerify.Abstractions.Execution.TestSkippedException.Reason.get -> string!
+LiteVerify.Abstractions.Execution.TestSkippedException.TestSkippedException(string! reason) -> void
+LiteVerify.Abstractions.Fixtures.FixtureAvailability
+LiteVerify.Abstractions.Fixtures.FixtureAvailability.Equals(LiteVerify.Abstractions.Fixtures.FixtureAvailability other) -> bool
+LiteVerify.Abstractions.Fixtures.FixtureAvailability.FixtureAvailability() -> void
+LiteVerify.Abstractions.Fixtures.FixtureAvailability.IsAvailable.get -> bool
+LiteVerify.Abstractions.Fixtures.FixtureAvailability.UnavailableReason.get -> string?
+LiteVerify.Abstractions.Fixtures.FixtureLease<TState>
+LiteVerify.Abstractions.Fixtures.FixtureLease<TState>.DisposeAsync() -> System.Threading.Tasks.ValueTask
+LiteVerify.Abstractions.Fixtures.FixtureLease<TState>.FixtureLease(TState state, LiteVerify.Abstractions.Fixtures.IsolationMode isolation, System.Func<System.Threading.Tasks.ValueTask>! releaseAsync) -> void
+LiteVerify.Abstractions.Fixtures.FixtureLease<TState>.Isolation.get -> LiteVerify.Abstractions.Fixtures.IsolationMode
+LiteVerify.Abstractions.Fixtures.FixtureLease<TState>.State.get -> TState
+LiteVerify.Abstractions.Fixtures.IFixtureAvailability
+LiteVerify.Abstractions.Fixtures.IFixtureAvailability.CheckAvailabilityAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureAvailability>
+LiteVerify.Abstractions.Fixtures.IFixtureRegistry
+LiteVerify.Abstractions.Fixtures.IFixtureRegistry.LeaseAsync<TFixture, TState>(LiteVerify.Abstractions.Fixtures.IsolationMode isolation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureLease<TState>!>
+LiteVerify.Abstractions.Fixtures.ITestFixture<TState>
+LiteVerify.Abstractions.Fixtures.ITestFixture<TState>.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+LiteVerify.Abstractions.Fixtures.ITestFixture<TState>.LeaseAsync(LiteVerify.Abstractions.Fixtures.IsolationMode isolation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureLease<TState>!>
+LiteVerify.Abstractions.Fixtures.IsolationMode
+LiteVerify.Abstractions.Fixtures.IsolationMode.ClonedDatabase = 1 -> LiteVerify.Abstractions.Fixtures.IsolationMode
+LiteVerify.Abstractions.Fixtures.IsolationMode.IsolatedInstance = 4 -> LiteVerify.Abstractions.Fixtures.IsolationMode
+LiteVerify.Abstractions.Fixtures.IsolationMode.ReadOnly = 3 -> LiteVerify.Abstractions.Fixtures.IsolationMode
+LiteVerify.Abstractions.Fixtures.IsolationMode.Savepoint = 0 -> LiteVerify.Abstractions.Fixtures.IsolationMode
+LiteVerify.Abstractions.Fixtures.IsolationMode.TableReset = 2 -> LiteVerify.Abstractions.Fixtures.IsolationMode
+LiteVerify.Abstractions.Outcomes.ITraceSink
+LiteVerify.Abstractions.Outcomes.ITraceSink.Events.get -> System.Collections.Generic.IReadOnlyList<LiteVerify.Abstractions.Outcomes.TraceEvent!>!
+LiteVerify.Abstractions.Outcomes.ITraceSink.Record(string! action, string? detail = null) -> void
+LiteVerify.Abstractions.Outcomes.SimulationFalsifiedException
+LiteVerify.Abstractions.Outcomes.SimulationFalsifiedException.MinimalTrace.get -> System.Collections.Generic.IReadOnlyList<string!>!
+LiteVerify.Abstractions.Outcomes.SimulationFalsifiedException.OriginalSteps.get -> int
+LiteVerify.Abstractions.Outcomes.SimulationFalsifiedException.Seed.get -> LiteVerify.Abstractions.Determinism.Seed
+LiteVerify.Abstractions.Outcomes.SimulationFalsifiedException.ShrinkSteps.get -> int
+LiteVerify.Abstractions.Outcomes.SimulationFalsifiedException.SimulationFalsifiedException(LiteVerify.Abstractions.Determinism.Seed seed, string! message, int originalSteps, int shrinkSteps, System.Collections.Generic.IReadOnlyList<string!>! minimalTrace, System.Exception? innerException = null) -> void
+LiteVerify.Abstractions.Outcomes.TestOutcome
+LiteVerify.Abstractions.Outcomes.TestOutcome.Failed
+LiteVerify.Abstractions.Outcomes.TestOutcome.Failed.Exception.get -> System.Exception?
+LiteVerify.Abstractions.Outcomes.TestOutcome.Failed.Exception.init -> void
+LiteVerify.Abstractions.Outcomes.TestOutcome.Failed.Failed() -> void
+LiteVerify.Abstractions.Outcomes.TestOutcome.Failed.Message.get -> string!
+LiteVerify.Abstractions.Outcomes.TestOutcome.Failed.Message.init -> void
+LiteVerify.Abstractions.Outcomes.TestOutcome.Falsified
+LiteVerify.Abstractions.Outcomes.TestOutcome.Falsified.Exception.get -> System.Exception?
+LiteVerify.Abstractions.Outcomes.TestOutcome.Falsified.Exception.init -> void
+LiteVerify.Abstractions.Outcomes.TestOutcome.Falsified.Falsified() -> void
+LiteVerify.Abstractions.Outcomes.TestOutcome.Falsified.Message.get -> string!
+LiteVerify.Abstractions.Outcomes.TestOutcome.Falsified.Message.init -> void
+LiteVerify.Abstractions.Outcomes.TestOutcome.Falsified.Seed.get -> LiteVerify.Abstractions.Determinism.Seed
+LiteVerify.Abstractions.Outcomes.TestOutcome.Falsified.Seed.init -> void
+LiteVerify.Abstractions.Outcomes.TestOutcome.Falsified.ShrinkSteps.get -> int
+LiteVerify.Abstractions.Outcomes.TestOutcome.Falsified.ShrinkSteps.init -> void
+LiteVerify.Abstractions.Outcomes.TestOutcome.Falsified.TraceLines.get -> System.Collections.Generic.IReadOnlyList<string!>!
+LiteVerify.Abstractions.Outcomes.TestOutcome.Falsified.TraceLines.init -> void
+LiteVerify.Abstractions.Outcomes.TestOutcome.Passed
+LiteVerify.Abstractions.Outcomes.TestOutcome.Passed.Passed() -> void
+LiteVerify.Abstractions.Outcomes.TestOutcome.Passed.Summary.get -> string?
+LiteVerify.Abstractions.Outcomes.TestOutcome.Passed.Summary.init -> void
+LiteVerify.Abstractions.Outcomes.TestOutcome.Refuted
+LiteVerify.Abstractions.Outcomes.TestOutcome.Refuted.Counterexample.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+LiteVerify.Abstractions.Outcomes.TestOutcome.Refuted.Counterexample.init -> void
+LiteVerify.Abstractions.Outcomes.TestOutcome.Refuted.Message.get -> string!
+LiteVerify.Abstractions.Outcomes.TestOutcome.Refuted.Message.init -> void
+LiteVerify.Abstractions.Outcomes.TestOutcome.Refuted.Refuted() -> void
+LiteVerify.Abstractions.Outcomes.TestOutcome.Skipped
+LiteVerify.Abstractions.Outcomes.TestOutcome.Skipped.Reason.get -> string!
+LiteVerify.Abstractions.Outcomes.TestOutcome.Skipped.Reason.init -> void
+LiteVerify.Abstractions.Outcomes.TestOutcome.Skipped.Skipped() -> void
+LiteVerify.Abstractions.Outcomes.TestReport
+LiteVerify.Abstractions.Outcomes.TestReport.Artifacts.get -> System.Collections.Generic.IReadOnlyList<LiteVerify.Abstractions.Execution.TestArtifact!>!
+LiteVerify.Abstractions.Outcomes.TestReport.Artifacts.init -> void
+LiteVerify.Abstractions.Outcomes.TestReport.Descriptor.get -> LiteVerify.Abstractions.Discovery.TestDescriptor!
+LiteVerify.Abstractions.Outcomes.TestReport.Descriptor.init -> void
+LiteVerify.Abstractions.Outcomes.TestReport.Duration.get -> System.TimeSpan
+LiteVerify.Abstractions.Outcomes.TestReport.Duration.init -> void
+LiteVerify.Abstractions.Outcomes.TestReport.Logs.get -> System.Collections.Generic.IReadOnlyList<string!>!
+LiteVerify.Abstractions.Outcomes.TestReport.Logs.init -> void
+LiteVerify.Abstractions.Outcomes.TestReport.Outcome.get -> LiteVerify.Abstractions.Outcomes.TestOutcome!
+LiteVerify.Abstractions.Outcomes.TestReport.Outcome.init -> void
+LiteVerify.Abstractions.Outcomes.TestReport.RootSeed.get -> LiteVerify.Abstractions.Determinism.Seed?
+LiteVerify.Abstractions.Outcomes.TestReport.RootSeed.init -> void
+LiteVerify.Abstractions.Outcomes.TestReport.StandardOutput.get -> string?
+LiteVerify.Abstractions.Outcomes.TestReport.StandardOutput.init -> void
+LiteVerify.Abstractions.Outcomes.TestReport.StartedAtUtc.get -> System.DateTimeOffset
+LiteVerify.Abstractions.Outcomes.TestReport.StartedAtUtc.init -> void
+LiteVerify.Abstractions.Outcomes.TestReport.TestReport() -> void
+LiteVerify.Abstractions.Outcomes.TheoremRefutedException
+LiteVerify.Abstractions.Outcomes.TheoremRefutedException.Counterexample.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+LiteVerify.Abstractions.Outcomes.TheoremRefutedException.TheoremRefutedException(string! message, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! counterexample) -> void
+LiteVerify.Abstractions.Outcomes.TraceEvent
+LiteVerify.Abstractions.Outcomes.TraceEvent.Action.get -> string!
+LiteVerify.Abstractions.Outcomes.TraceEvent.Action.init -> void
+LiteVerify.Abstractions.Outcomes.TraceEvent.Detail.get -> string?
+LiteVerify.Abstractions.Outcomes.TraceEvent.Detail.init -> void
+LiteVerify.Abstractions.Outcomes.TraceEvent.Step.get -> int
+LiteVerify.Abstractions.Outcomes.TraceEvent.Step.init -> void
+LiteVerify.Abstractions.Outcomes.TraceEvent.TimestampUtc.get -> System.DateTimeOffset
+LiteVerify.Abstractions.Outcomes.TraceEvent.TimestampUtc.init -> void
+LiteVerify.Abstractions.Outcomes.TraceEvent.TraceEvent() -> void
+abstract LiteVerify.Abstractions.Determinism.SimulatedClock.Advance(System.TimeSpan delta) -> void
+abstract LiteVerify.Abstractions.Determinism.SimulatedClock.AdvanceTo(System.DateTimeOffset targetUtc) -> void
+override LiteVerify.Abstractions.Assertions.AssertionFailure.ToString() -> string!
+override LiteVerify.Abstractions.Determinism.Seed.GetHashCode() -> int
+override LiteVerify.Abstractions.Determinism.Seed.ToString() -> string!
+override LiteVerify.Abstractions.Discovery.SourceLocation.GetHashCode() -> int
+override LiteVerify.Abstractions.Discovery.TestId.GetHashCode() -> int
+override LiteVerify.Abstractions.Discovery.TestId.ToString() -> string!
+override LiteVerify.Abstractions.Fixtures.FixtureAvailability.GetHashCode() -> int
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.All<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.IEnumerable<TItem>!> expectation, System.Func<TItem, bool>! predicate, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.All<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.IReadOnlyList<TItem>!> expectation, System.Func<TItem, bool>! predicate, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.All<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.List<TItem>!> expectation, System.Func<TItem, bool>! predicate, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.All<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<TItem[]!> expectation, System.Func<TItem, bool>! predicate, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.Any<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.IEnumerable<TItem>!> expectation, System.Func<TItem, bool>! predicate, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.Any<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.IReadOnlyList<TItem>!> expectation, System.Func<TItem, bool>! predicate, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.Any<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.List<TItem>!> expectation, System.Func<TItem, bool>! predicate, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.Any<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<TItem[]!> expectation, System.Func<TItem, bool>! predicate, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.ContainsItem<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.IEnumerable<TItem>!> expectation, TItem expectedItem, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.ContainsItem<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.IReadOnlyList<TItem>!> expectation, TItem expectedItem, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.ContainsItem<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.List<TItem>!> expectation, TItem expectedItem, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.ContainsItem<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<TItem[]!> expectation, TItem expectedItem, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.ContainsSingle<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.IEnumerable<TItem>!> expectation, string? because = null) -> TItem
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.ContainsSingle<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.IReadOnlyList<TItem>!> expectation, string? because = null) -> TItem
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.ContainsSingle<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.List<TItem>!> expectation, string? because = null) -> TItem
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.ContainsSingle<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<TItem[]!> expectation, string? because = null) -> TItem
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.DoesNotContainItem<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.IEnumerable<TItem>!> expectation, TItem unexpectedItem, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.DoesNotContainItem<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.IReadOnlyList<TItem>!> expectation, TItem unexpectedItem, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.DoesNotContainItem<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.List<TItem>!> expectation, TItem unexpectedItem, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.DoesNotContainItem<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<TItem[]!> expectation, TItem unexpectedItem, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.HasCount<TCollection>(this LiteVerify.Abstractions.Assertions.Expectation<TCollection> expectation, int expectedCount, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.IsEmpty<TCollection>(this LiteVerify.Abstractions.Assertions.Expectation<TCollection> expectation, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.IsNotEmpty<TCollection>(this LiteVerify.Abstractions.Assertions.Expectation<TCollection> expectation, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.SequenceEqual<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.IEnumerable<TItem>!> expectation, System.Collections.Generic.IEnumerable<TItem>! expected, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.SequenceEqual<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.IReadOnlyList<TItem>!> expectation, System.Collections.Generic.IEnumerable<TItem>! expected, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.SequenceEqual<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.List<TItem>!> expectation, System.Collections.Generic.IEnumerable<TItem>! expected, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.CollectionExpectations.SequenceEqual<TItem>(this LiteVerify.Abstractions.Assertions.Expectation<TItem[]!> expectation, System.Collections.Generic.IEnumerable<TItem>! expected, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.Expect.All(System.Action<LiteVerify.Abstractions.Assertions.AssertionGroup!>! checks) -> void
+static LiteVerify.Abstractions.Assertions.Expect.CollectAsync<TItem>(System.Collections.Generic.IAsyncEnumerable<TItem>! stream, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<TItem>!>
+static LiteVerify.Abstractions.Assertions.Expect.DoesNotThrow(System.Action! action, string! expression = "") -> void
+static LiteVerify.Abstractions.Assertions.Expect.DoesNotThrowAsync(System.Func<System.Threading.Tasks.Task!>! action, string! expression = "") -> System.Threading.Tasks.ValueTask
+static LiteVerify.Abstractions.Assertions.Expect.DoesNotThrowAsync(System.Func<System.Threading.Tasks.ValueTask>! action, string! expression = "") -> System.Threading.Tasks.ValueTask
+static LiteVerify.Abstractions.Assertions.Expect.Fail(string! message) -> void
+static LiteVerify.Abstractions.Assertions.Expect.Sequence<TItem>(System.Collections.Generic.IEnumerable<TItem>! actual, string! expression = "") -> LiteVerify.Abstractions.Assertions.Expectation<System.Collections.Generic.IEnumerable<TItem>!>
+static LiteVerify.Abstractions.Assertions.Expect.StreamEqualsAsync<TItem>(System.Collections.Generic.IAsyncEnumerable<TItem>! stream, System.Collections.Generic.IReadOnlyList<TItem>! expected, string? because = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+static LiteVerify.Abstractions.Assertions.Expect.That<TValue>(TValue actual, string! expression = "") -> LiteVerify.Abstractions.Assertions.Expectation<TValue>
+static LiteVerify.Abstractions.Assertions.Expect.Throws<TException>(System.Action! action, string! expression = "") -> TException!
+static LiteVerify.Abstractions.Assertions.Expect.ThrowsAsync<TException>(System.Func<System.Threading.Tasks.Task!>! action, string! expression = "") -> System.Threading.Tasks.ValueTask<TException!>
+static LiteVerify.Abstractions.Assertions.Expect.ThrowsAsync<TException>(System.Func<System.Threading.Tasks.ValueTask>! action, string! expression = "") -> System.Threading.Tasks.ValueTask<TException!>
+static LiteVerify.Abstractions.Assertions.JsonExpectations.JsonEquals(this LiteVerify.Abstractions.Assertions.Expectation<System.Text.Json.JsonElement> expectation, System.Text.Json.JsonElement expected, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.NumericExpectations.IsCloseTo(this LiteVerify.Abstractions.Assertions.Expectation<System.DateTimeOffset> expectation, System.DateTimeOffset expected, System.TimeSpan tolerance, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.NumericExpectations.IsCloseTo(this LiteVerify.Abstractions.Assertions.Expectation<System.TimeSpan> expectation, System.TimeSpan expected, System.TimeSpan tolerance, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.NumericExpectations.IsCloseTo(this LiteVerify.Abstractions.Assertions.Expectation<decimal> expectation, decimal expected, decimal tolerance, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.NumericExpectations.IsCloseTo(this LiteVerify.Abstractions.Assertions.Expectation<double> expectation, double expected, double tolerance, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.StringExpectations.Contains<TString>(this LiteVerify.Abstractions.Assertions.Expectation<TString> expectation, string! substring, System.StringComparison comparison = System.StringComparison.Ordinal, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.StringExpectations.DoesNotContain<TString>(this LiteVerify.Abstractions.Assertions.Expectation<TString> expectation, string! substring, System.StringComparison comparison = System.StringComparison.Ordinal, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.StringExpectations.EndsWith<TString>(this LiteVerify.Abstractions.Assertions.Expectation<TString> expectation, string! suffix, System.StringComparison comparison = System.StringComparison.Ordinal, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.StringExpectations.IsNotNullOrWhiteSpace<TString>(this LiteVerify.Abstractions.Assertions.Expectation<TString> expectation, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.StringExpectations.IsNullOrWhiteSpace<TString>(this LiteVerify.Abstractions.Assertions.Expectation<TString> expectation, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.StringExpectations.Matches<TString>(this LiteVerify.Abstractions.Assertions.Expectation<TString> expectation, System.Text.RegularExpressions.Regex! regex, string? because = null) -> void
+static LiteVerify.Abstractions.Assertions.StringExpectations.StartsWith<TString>(this LiteVerify.Abstractions.Assertions.Expectation<TString> expectation, string! prefix, System.StringComparison comparison = System.StringComparison.Ordinal, string? because = null) -> void
+static LiteVerify.Abstractions.Concurrency.Verify.RaceAsync<TFirst, TSecond>(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<TFirst>>! first, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<TSecond>>! second, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<(TFirst First, TSecond Second)>
+static LiteVerify.Abstractions.Concurrency.Verify.RaceAsync<TResult>(int participants, System.Func<int, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<TResult>>! action, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<TResult>!>
+static LiteVerify.Abstractions.Concurrency.Verify.WaitUntilAsync(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<bool>>! condition, System.TimeSpan timeout, System.TimeProvider? clock = null, System.TimeSpan? pollInterval = null, string? because = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+static LiteVerify.Abstractions.Concurrency.Verify.WaitUntilAsync(System.Func<bool>! condition, System.TimeSpan timeout, System.TimeProvider? clock = null, System.TimeSpan? pollInterval = null, string? because = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+static LiteVerify.Abstractions.Determinism.FaultProfile.None.get -> LiteVerify.Abstractions.Determinism.FaultProfile!
+static LiteVerify.Abstractions.Determinism.Seed.TryParse(string? text, out LiteVerify.Abstractions.Determinism.Seed seed) -> bool
+static LiteVerify.Abstractions.Determinism.Seed.operator !=(LiteVerify.Abstractions.Determinism.Seed left, LiteVerify.Abstractions.Determinism.Seed right) -> bool
+static LiteVerify.Abstractions.Determinism.Seed.operator ==(LiteVerify.Abstractions.Determinism.Seed left, LiteVerify.Abstractions.Determinism.Seed right) -> bool
+static LiteVerify.Abstractions.Discovery.SourceLocation.operator !=(LiteVerify.Abstractions.Discovery.SourceLocation left, LiteVerify.Abstractions.Discovery.SourceLocation right) -> bool
+static LiteVerify.Abstractions.Discovery.SourceLocation.operator ==(LiteVerify.Abstractions.Discovery.SourceLocation left, LiteVerify.Abstractions.Discovery.SourceLocation right) -> bool
+static LiteVerify.Abstractions.Discovery.TestId.operator !=(LiteVerify.Abstractions.Discovery.TestId left, LiteVerify.Abstractions.Discovery.TestId right) -> bool
+static LiteVerify.Abstractions.Discovery.TestId.operator ==(LiteVerify.Abstractions.Discovery.TestId left, LiteVerify.Abstractions.Discovery.TestId right) -> bool
+static LiteVerify.Abstractions.Execution.Skip.Always(string! reason) -> void
+static LiteVerify.Abstractions.Execution.Skip.OnPlatform(System.Runtime.InteropServices.OSPlatform platform, string! reason) -> void
+static LiteVerify.Abstractions.Execution.Skip.Unless(bool condition, string! reason) -> void
+static LiteVerify.Abstractions.Execution.Skip.When(bool condition, string! reason) -> void
+static LiteVerify.Abstractions.Fixtures.FixtureAvailability.Available.get -> LiteVerify.Abstractions.Fixtures.FixtureAvailability
+static LiteVerify.Abstractions.Fixtures.FixtureAvailability.Unavailable(string! reason) -> LiteVerify.Abstractions.Fixtures.FixtureAvailability
+static LiteVerify.Abstractions.Fixtures.FixtureAvailability.operator !=(LiteVerify.Abstractions.Fixtures.FixtureAvailability left, LiteVerify.Abstractions.Fixtures.FixtureAvailability right) -> bool
+static LiteVerify.Abstractions.Fixtures.FixtureAvailability.operator ==(LiteVerify.Abstractions.Fixtures.FixtureAvailability left, LiteVerify.Abstractions.Fixtures.FixtureAvailability right) -> bool
+virtual LiteVerify.Abstractions.Determinism.SimulatedClock.AdvanceToNextTimer() -> bool
+virtual LiteVerify.Abstractions.Determinism.SimulatedClock.SetLocalTimeZone(System.TimeZoneInfo! timeZone) -> void
+~override LiteVerify.Abstractions.Determinism.Seed.Equals(object obj) -> bool
+~override LiteVerify.Abstractions.Discovery.SourceLocation.Equals(object obj) -> bool
+~override LiteVerify.Abstractions.Discovery.SourceLocation.ToString() -> string
+~override LiteVerify.Abstractions.Discovery.TestId.Equals(object obj) -> bool
+~override LiteVerify.Abstractions.Fixtures.FixtureAvailability.Equals(object obj) -> bool
+~override LiteVerify.Abstractions.Fixtures.FixtureAvailability.ToString() -> string

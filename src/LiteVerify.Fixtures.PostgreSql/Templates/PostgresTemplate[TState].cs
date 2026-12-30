@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Threading.Channels;
 using LiteVerify.Abstractions.Fixtures;
+using LiteVerify.Fixtures.Containers;
 using LiteVerify.Fixtures.PostgreSql.Host;
 using Npgsql;
 
@@ -11,83 +11,85 @@ namespace LiteVerify.Fixtures.PostgreSql.Templates;
 ///     Pre-baked PostgreSQL 18 database fixture built once per schema/seed signature (and cached across
 ///     runs on external servers when <see cref="TemplateCacheKey" /> is set), then leased to tests via
 ///     pooled <see cref="IsolationMode.Savepoint" /> rollback, PostgreSQL 18 <c>STRATEGY = FILE_COPY</c>
-///     <see cref="IsolationMode.ClonedDatabase" /> cloning, or <see cref="IsolationMode.ReadOnly" /> leases.
+///     <see cref="IsolationMode.ClonedDatabase" /> cloning, or shared <see cref="IsolationMode.ReadOnly" /> leases.
 /// </summary>
 /// <remarks>
 ///     Override <see cref="SeedTemplateAsync" /> to apply migrations and baseline seed rows once per session, and
 ///     override <see cref="CreateLeaseStateAsync" /> to build the typed handle exposed inside each test's
 ///     <see cref="FixtureLease{TState}" />. All isolation modes are safe for concurrent test execution.
 /// </remarks>
+/// <example>
+///     <code>
+///     public sealed class AppDatabaseFixture : PostgresTemplate&lt;string&gt;
+///     {
+///         public AppDatabaseFixture(PostgresHost host) : base(host) { }
+///
+///         protected override async ValueTask SeedTemplateAsync(
+///             PostgresSeedContext context,
+///             CancellationToken cancellationToken)
+///         {
+///             await using var connection = await context.OpenConnectionAsync(cancellationToken);
+///             await using var cmd = connection.CreateCommand();
+///             cmd.CommandText = "CREATE TABLE items (id INT PRIMARY KEY);";
+///             await cmd.ExecuteNonQueryAsync(cancellationToken);
+///         }
+///
+///         protected override ValueTask&lt;string&gt; CreateLeaseStateAsync(
+///             PostgresLeaseContext context,
+///             CancellationToken cancellationToken) =&gt;
+///             ValueTask.FromResult(context.ConnectionString);
+///     }
+///
+///     builder.UsePostgreSql(
+///         options: null,
+///         static pg =&gt; pg.RegisterTemplate&lt;AppDatabaseFixture, string&gt;(
+///             static host =&gt; new AppDatabaseFixture(host)));
+///     </code>
+/// </example>
 /// <typeparam name="TState">The typed test state exposed inside each <see cref="FixtureLease{TState}" />.</typeparam>
-public abstract class PostgresTemplate<TState> : ITestFixture<TState>
+public abstract class PostgresTemplate<TState> : ITestFixture<TState>, IFixtureAvailability
 {
-    /// <summary>
-    ///     Maximum retry attempts when concurrent processes clone the same template database (SQLSTATE 55006).
-    /// </summary>
     private const int MaximumCloneAttempts = 16;
 
-    /// <summary>
-    ///     Shared PostgreSQL 18 server.
-    /// </summary>
-    private readonly PostgresServer _server;
+    private readonly PostgresHost _host;
 
-    /// <summary>
-    ///     Serializes <c>CREATE DATABASE ... TEMPLATE</c> operations against this template.
-    /// </summary>
+    private readonly SemaphoreSlim _initializeGate = new(1, 1);
+
     private readonly SemaphoreSlim _cloneGate = new(1, 1);
 
-    /// <summary>
-    ///     Tracks cloned databases created for savepoint pooling and cleanup.
-    /// </summary>
-    private readonly List<string> _savepointDatabases = [];
+    private readonly SemaphoreSlim _readOnlyGate = new(1, 1);
 
-    /// <summary>
-    ///     Pool of warm database names leased to concurrent <see cref="IsolationMode.Savepoint" /> tests.
-    /// </summary>
-    private readonly Channel<string> _savepointPool = Channel.CreateUnbounded<string>();
+    private readonly Lock _poolLock = new();
 
-    /// <summary>
-    ///     Tracks active database names created for cleanup.
-    /// </summary>
-    private readonly Lock _trackingSync = new();
+    private readonly BackgroundDatabaseDropper _dropper;
 
-    /// <summary>
-    ///     Counts how many warm savepoint databases have been created up to <see cref="MaxSavepointPoolSize" />.
-    /// </summary>
-    private int _savepointDatabaseCount;
+    private SavepointDatabasePool? _savepointPool;
 
-    /// <summary>
-    ///     Short deterministic cache hash prefix when running against a cached external template, or <see langword="null" />.
-    /// </summary>
+    private int _persistentSavepointSlot;
+
     private string? _cacheShortHash;
 
-    /// <summary>
-    ///     Whether this fixture owns dropping its pooled savepoint databases on disposal (false for persistent warm pools).
-    /// </summary>
     private bool _ownsSavepointDatabases = true;
 
-    /// <summary>
-    ///     The migrated and seeded template database name.
-    /// </summary>
-    private string? _templateDatabaseName;
+    private volatile string? _templateDatabaseName;
 
-    /// <summary>
-    ///     Whether this fixture owns dropping the template database on disposal (false when reused from cache).
-    /// </summary>
+    private volatile string? _readOnlyDatabaseName;
+
     private bool _ownsTemplateDatabase = true;
 
-    /// <summary>
-    ///     Whether disposal has run.
-    /// </summary>
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="PostgresTemplate{TState}" /> class.
+    ///     Creates a template fixture backed by the shared <paramref name="host" />.
     /// </summary>
-    /// <param name="server">The shared PostgreSQL 18 server.</param>
-    protected PostgresTemplate(PostgresServer server)
+    /// <param name="host">The shared PostgreSQL 18 host.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="host" /> is <see langword="null" />.
+    /// </exception>
+    protected PostgresTemplate(PostgresHost host)
     {
-        _server = server ?? throw new ArgumentNullException(nameof(server));
+        _host = host ?? throw new ArgumentNullException(nameof(host));
+        _dropper = new BackgroundDatabaseDropper(DropDatabaseAsync);
     }
 
     /// <summary>
@@ -104,7 +106,7 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
     /// <summary>
     ///     Maximum number of warm pooled databases serving concurrent <see cref="IsolationMode.Savepoint" /> tests.
     /// </summary>
-    protected virtual int MaxSavepointPoolSize => Math.Clamp(Environment.ProcessorCount, 2, 8);
+    protected virtual int MaxSavepointPoolSize => SavepointDatabasePool.DefaultMaxPoolSize;
 
     /// <summary>
     ///     Whether the last <see cref="InitializeAsync" /> hit a warm cached template database.
@@ -112,27 +114,66 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
     public bool ReusedCachedTemplate { get; private set; }
 
     /// <inheritdoc />
-    public async ValueTask InitializeAsync(CancellationToken cancellationToken)
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this template has already been disposed.
+    /// </exception>
+    public ValueTask<FixtureAvailability> CheckAvailabilityAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
-        await _server.EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
-
-        var cacheKey = TemplateCacheKey;
-        if (!string.IsNullOrWhiteSpace(cacheKey) && _server.IsExternalServer)
-        {
-            await InitializeCachedTemplateAsync(cacheKey, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        var suffix = Guid.NewGuid().ToString("N")[..12];
-        var templateName = $"{DatabasePrefix}_tpl_{suffix}";
-        await CreateAndSeedTemplateAsync(templateName, cancellationToken).ConfigureAwait(false);
-        _ownsTemplateDatabase = true;
-        _templateDatabaseName = templateName;
-        ReusedCachedTemplate = false;
+        return _host.CheckAvailabilityAsync(cancellationToken);
     }
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this template has already been disposed.
+    /// </exception>
+    public async ValueTask InitializeAsync(CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        if (_templateDatabaseName is not null)
+        {
+            return;
+        }
+
+        await _initializeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed != 0, this);
+            if (_templateDatabaseName is not null)
+            {
+                return;
+            }
+
+            await _host.EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
+            _ = GetOrCreateSavepointPool();
+
+            var cacheKey = TemplateCacheKey;
+            if (!string.IsNullOrWhiteSpace(cacheKey) && _host.IsExternalServer)
+            {
+                await InitializeCachedTemplateAsync(cacheKey, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            var suffix = Guid.NewGuid().ToString("N")[..12];
+            var templateName = $"{DatabasePrefix}_tpl_{suffix}";
+            await CreateAndSeedTemplateAsync(templateName, cancellationToken).ConfigureAwait(false);
+            _ownsTemplateDatabase = true;
+            _templateDatabaseName = templateName;
+            ReusedCachedTemplate = false;
+        }
+        finally
+        {
+            _initializeGate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this template has already been disposed.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when <see cref="InitializeAsync" /> has not completed yet.
+    /// </exception>
     public async ValueTask<FixtureLease<TState>> LeaseAsync(IsolationMode isolation, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -156,34 +197,47 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
             return;
         }
 
-        string[] savepointDbs;
-        lock (_trackingSync)
-        {
-            savepointDbs = [.. _savepointDatabases];
-            _savepointDatabases.Clear();
-        }
+        // Wait for any in-flight background clone drops before cleaning up shared template resources.
+        await _dropper.DisposeAsync().ConfigureAwait(false);
 
-        if (_ownsSavepointDatabases)
+        List<string> databasesToDrop = [];
+
+        var savepointPool = _savepointPool;
+        if (savepointPool is not null)
         {
-            foreach (var db in savepointDbs)
+            var drained = savepointPool.DrainAllCreated();
+            if (_ownsSavepointDatabases)
             {
-                var connStr = _server.BuildConnectionString(db);
-                using (var poolTarget = new NpgsqlConnection(connStr))
+                foreach (var db in drained)
                 {
-                    NpgsqlConnection.ClearPool(poolTarget);
+                    ClearConnectionPool(db);
+                    databasesToDrop.Add(db);
                 }
-
-                await DropDatabaseAsync(db, CancellationToken.None).ConfigureAwait(false);
             }
         }
 
-        if (_ownsTemplateDatabase && _templateDatabaseName is not null)
+        var readOnlyDatabase = _readOnlyDatabaseName;
+        if (readOnlyDatabase is not null)
         {
-            await DropDatabaseAsync(_templateDatabaseName, CancellationToken.None).ConfigureAwait(false);
+            _readOnlyDatabaseName = null;
+            ClearConnectionPool(readOnlyDatabase);
+            databasesToDrop.Add(readOnlyDatabase);
         }
 
+        var templateDatabase = _templateDatabaseName;
         _templateDatabaseName = null;
-        _cloneGate.Dispose();
+        if (_ownsTemplateDatabase && templateDatabase is not null)
+        {
+            ClearConnectionPool(templateDatabase);
+            databasesToDrop.Add(templateDatabase);
+        }
+
+        if (databasesToDrop.Count > 0)
+        {
+            await _dropper.DropManyAsync(databasesToDrop, CancellationToken.None).ConfigureAwait(false);
+        }
+
+        // Intentionally leave managed SemaphoreSlim gates undisposed to avoid ObjectDisposedException races.
         GC.SuppressFinalize(this);
     }
 
@@ -191,8 +245,8 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
     ///     Runs migrations and baseline state seeding once on the template database.
     /// </summary>
     /// <param name="context">The template seed context.</param>
-    /// <param name="cancellationToken">Cancels seeding.</param>
-    /// <returns>A task representing seeding completion.</returns>
+    /// <param name="cancellationToken">Cancels seeding; a failed seed drops the partially created template database.</param>
+    /// <returns>Completes when schema migration and baseline seeding finish.</returns>
     protected abstract ValueTask SeedTemplateAsync(PostgresSeedContext context, CancellationToken cancellationToken);
 
     /// <summary>
@@ -203,13 +257,19 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
     /// <returns>The typed state instance exposed to the test.</returns>
     protected abstract ValueTask<TState> CreateLeaseStateAsync(PostgresLeaseContext context, CancellationToken cancellationToken);
 
-    /// <summary>
-    ///     Reuses an existing schema-hash cached template database on an external server, or creates and seeds it once
-    ///     under a PostgreSQL advisory lock so concurrent processes never collide.
-    /// </summary>
-    /// <param name="cacheKey">The deterministic schema-and-seed cache key.</param>
-    /// <param name="cancellationToken">Cancels initialization.</param>
-    /// <returns>A task representing initialization completion.</returns>
+    private SavepointDatabasePool GetOrCreateSavepointPool()
+    {
+        if (_savepointPool is { } existing)
+        {
+            return existing;
+        }
+
+        lock (_poolLock)
+        {
+            return _savepointPool ??= new SavepointDatabasePool(MaxSavepointPoolSize);
+        }
+    }
+
     private async ValueTask InitializeCachedTemplateAsync(string cacheKey, CancellationToken cancellationToken)
     {
         var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes($"{DatabasePrefix}:{cacheKey}"));
@@ -218,12 +278,12 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
         _cacheShortHash = shortHash;
         _ownsSavepointDatabases = false;
 
-        var connection = new NpgsqlConnection(_server.MaintenanceConnectionString);
+        var connection = new NpgsqlConnection(_host.MaintenanceConnectionString);
         await using (connection.ConfigureAwait(false))
         {
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
-            var lockCmd = new NpgsqlCommand("SELECT pg_advisory_lock(hashtext(@key))", connection);
+            var lockCmd = new NpgsqlCommand("SELECT pg_advisory_lock(hashtextextended(@key, 0))", connection);
             await using (lockCmd.ConfigureAwait(false))
             {
                 lockCmd.Parameters.AddWithValue("key", templateName);
@@ -253,7 +313,7 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
             }
             finally
             {
-                var unlockCmd = new NpgsqlCommand("SELECT pg_advisory_unlock(hashtext(@key))", connection);
+                var unlockCmd = new NpgsqlCommand("SELECT pg_advisory_unlock(hashtextextended(@key, 0))", connection);
                 await using (unlockCmd.ConfigureAwait(false))
                 {
                     unlockCmd.Parameters.AddWithValue("key", templateName);
@@ -263,17 +323,11 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
         }
     }
 
-    /// <summary>
-    ///     Creates a template database, runs <see cref="SeedTemplateAsync" />, evicts its pool, and terminates backends.
-    /// </summary>
-    /// <param name="templateName">The template database name to create.</param>
-    /// <param name="cancellationToken">Cancels creation.</param>
-    /// <returns>A task representing completion.</returns>
     private async ValueTask CreateAndSeedTemplateAsync(string templateName, CancellationToken cancellationToken)
     {
         await ExecuteOnMaintenanceAsync($"CREATE DATABASE {Quote(templateName)}", cancellationToken).ConfigureAwait(false);
 
-        var templateConnStr = _server.BuildConnectionString(templateName);
+        var templateConnStr = _host.BuildConnectionString(templateName);
         var seeded = false;
         try
         {
@@ -297,148 +351,220 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
         }
     }
 
-    /// <summary>
-    ///     Acquires a warm pooled cloned database (growing up to <see cref="MaxSavepointPoolSize" />),
-    ///     opens a transaction rolled back on disposal for microsecond/low-millisecond isolation.
-    /// </summary>
-    /// <param name="templateName">The template database name.</param>
-    /// <param name="cancellationToken">Cancels lease acquisition.</param>
-    /// <returns>The savepoint lease.</returns>
     private async ValueTask<FixtureLease<TState>> LeaseSavepointAsync(string templateName, CancellationToken cancellationToken)
     {
-        if (!_savepointPool.Reader.TryRead(out var dbName))
-        {
-            var slot = Interlocked.Increment(ref _savepointDatabaseCount);
-            if (slot <= MaxSavepointPoolSize)
+        var savepointPool = GetOrCreateSavepointPool();
+        var dbName = await savepointPool.RentAsync(
+            ct =>
             {
-                try
+                if (_cacheShortHash is not null && _host.IsExternalServer)
                 {
-                    dbName = _cacheShortHash is not null && _server.IsExternalServer
-                        ? await EnsurePersistentSavepointDatabaseAsync(templateName, _cacheShortHash, slot, cancellationToken).ConfigureAwait(false)
-                        : await CloneTemplateAsync(templateName, "sp", cancellationToken).ConfigureAwait(false);
-
-                    lock (_trackingSync)
-                    {
-                        _savepointDatabases.Add(dbName);
-                    }
+                    var slot = Interlocked.Increment(ref _persistentSavepointSlot);
+                    return EnsurePersistentSavepointDatabaseAsync(templateName, _cacheShortHash, slot, ct);
                 }
-                catch
-                {
-                    Interlocked.Decrement(ref _savepointDatabaseCount);
-                    throw;
-                }
-            }
-            else
-            {
-                Interlocked.Decrement(ref _savepointDatabaseCount);
-                dbName = await _savepointPool.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
-            }
-        }
 
-        var connStr = _server.BuildConnectionString(dbName);
+                return CloneTemplateAsync(templateName, "sp", ct);
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        var connStr = _host.BuildConnectionString(dbName);
         var connection = new NpgsqlConnection(connStr);
-        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-        var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-
+        NpgsqlTransaction? transaction = null;
         try
         {
+            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+            transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
             var state = await CreateLeaseStateAsync(
-                new PostgresLeaseContext(dbName, connStr, IsolationMode.Savepoint, connection, transaction),
+                new PostgresLeaseContext(
+                    dbName,
+                    connStr,
+                    _host.MaintenanceConnectionString,
+                    IsolationMode.Savepoint,
+                    connection,
+                    transaction),
                 cancellationToken).ConfigureAwait(false);
 
+            var activeTransaction = transaction;
             return new FixtureLease<TState>(
                 state,
                 IsolationMode.Savepoint,
                 async () =>
                 {
+                    var poisoned = false;
                     try
                     {
-                        await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                        await activeTransaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                    }
+                    catch (NpgsqlException)
+                    {
+                        poisoned = true;
                     }
                     finally
                     {
-                        await transaction.DisposeAsync().ConfigureAwait(false);
+                        try
+                        {
+                            await activeTransaction.DisposeAsync().ConfigureAwait(false);
+                        }
+                        catch (NpgsqlException)
+                        {
+                            poisoned = true;
+                        }
+
                         await connection.DisposeAsync().ConfigureAwait(false);
-                        _savepointPool.Writer.TryWrite(dbName);
+
+                        if (poisoned)
+                        {
+                            await ReplacePoisonedSavepointDatabaseAsync(savepointPool, templateName, dbName)
+                                .ConfigureAwait(false);
+                        }
+                        else
+                        {
+                            savepointPool.Return(dbName);
+                        }
                     }
                 });
         }
         catch
         {
-            await transaction.DisposeAsync().ConfigureAwait(false);
+            if (transaction is not null)
+            {
+                try
+                {
+                    await transaction.DisposeAsync().ConfigureAwait(false);
+                }
+                catch (NpgsqlException)
+                {
+                    // Suppress teardown failure so the original exception propagates.
+                }
+            }
+
             await connection.DisposeAsync().ConfigureAwait(false);
-            _savepointPool.Writer.TryWrite(dbName);
+            savepointPool.Return(dbName);
             throw;
         }
     }
 
-    /// <summary>
-    ///     Clones an independent database from the template using PostgreSQL 18 <c>STRATEGY = FILE_COPY</c>.
-    /// </summary>
-    /// <param name="templateName">The template database name.</param>
-    /// <param name="cancellationToken">Cancels cloning.</param>
-    /// <returns>The cloned database lease.</returns>
+    private async ValueTask ReplacePoisonedSavepointDatabaseAsync(
+        SavepointDatabasePool savepointPool,
+        string templateName,
+        string poisonedDatabaseName)
+    {
+        try
+        {
+            ClearConnectionPool(poisonedDatabaseName);
+            if (_disposed != 0)
+            {
+                return;
+            }
+
+            var isPersistent = _cacheShortHash is not null && _host.IsExternalServer;
+            if (isPersistent)
+            {
+                await DropDatabaseAsync(poisonedDatabaseName, CancellationToken.None).ConfigureAwait(false);
+                await CloneNamedDatabaseAsync(templateName, poisonedDatabaseName, CancellationToken.None)
+                    .ConfigureAwait(false);
+                savepointPool.Return(poisonedDatabaseName);
+                return;
+            }
+
+            _dropper.Enqueue(poisonedDatabaseName);
+            var replacement = await CloneTemplateAsync(templateName, "sp", CancellationToken.None)
+                .ConfigureAwait(false);
+            savepointPool.TrackCreated(replacement);
+            savepointPool.Return(replacement);
+        }
+        catch (Exception)
+        {
+            // Suppress teardown errors so rollback/connection failures never mask test outcomes.
+        }
+    }
+
     private async ValueTask<FixtureLease<TState>> LeaseClonedDatabaseAsync(string templateName, CancellationToken cancellationToken)
     {
         var dbName = await CloneTemplateAsync(templateName, "cl", cancellationToken).ConfigureAwait(false);
-        var connStr = _server.BuildConnectionString(dbName);
+        var connStr = _host.BuildConnectionString(dbName);
 
         try
         {
             var state = await CreateLeaseStateAsync(
-                new PostgresLeaseContext(dbName, connStr, IsolationMode.ClonedDatabase),
+                new PostgresLeaseContext(
+                    dbName,
+                    connStr,
+                    _host.MaintenanceConnectionString,
+                    IsolationMode.ClonedDatabase),
                 cancellationToken).ConfigureAwait(false);
 
             return new FixtureLease<TState>(
                 state,
                 IsolationMode.ClonedDatabase,
-                async () =>
+                () =>
                 {
                     using (var poolTarget = new NpgsqlConnection(connStr))
                     {
                         NpgsqlConnection.ClearPool(poolTarget);
                     }
 
-                    await DropDatabaseAsync(dbName, CancellationToken.None).ConfigureAwait(false);
+                    _dropper.Enqueue(dbName);
+                    return ValueTask.CompletedTask;
                 });
         }
         catch
         {
+            using (var poolTarget = new NpgsqlConnection(connStr))
+            {
+                NpgsqlConnection.ClearPool(poolTarget);
+            }
+
             await DropDatabaseAsync(dbName, CancellationToken.None).ConfigureAwait(false);
             throw;
         }
     }
 
-    /// <summary>
-    ///     Clones an isolated database from the template for read-only checks so read connections never hold
-    ///     locks against the template database during concurrent <c>FILE_COPY</c> cloning.
-    /// </summary>
-    /// <param name="templateName">The template database name.</param>
-    /// <param name="cancellationToken">Cancels lease acquisition.</param>
-    /// <returns>The read-only lease.</returns>
     private async ValueTask<FixtureLease<TState>> LeaseReadOnlyAsync(string templateName, CancellationToken cancellationToken)
     {
-        var dbName = await CloneTemplateAsync(templateName, "ro", cancellationToken).ConfigureAwait(false);
-        var connStr = _server.BuildConnectionString(dbName);
+        var dbName = await EnsureReadOnlyDatabaseAsync(templateName, cancellationToken).ConfigureAwait(false);
+        var connStr = _host.BuildConnectionString(dbName);
         var state = await CreateLeaseStateAsync(
-            new PostgresLeaseContext(dbName, connStr, IsolationMode.ReadOnly),
+            new PostgresLeaseContext(
+                dbName,
+                connStr,
+                _host.MaintenanceConnectionString,
+                IsolationMode.ReadOnly),
             cancellationToken).ConfigureAwait(false);
 
         return new FixtureLease<TState>(
             state,
             IsolationMode.ReadOnly,
-            async () => await DropDatabaseAsync(dbName, CancellationToken.None).ConfigureAwait(false));
+            static () => ValueTask.CompletedTask);
     }
 
-    /// <summary>
-    ///     Reuses a persistent warm savepoint database slot on an external PostgreSQL server, cloning it
-    ///     from <paramref name="templateName" /> once under an advisory lock if it does not yet exist.
-    /// </summary>
-    /// <param name="templateName">The cached template database name.</param>
-    /// <param name="shortHash">The deterministic schema-and-seed hash.</param>
-    /// <param name="slot">The 1-based savepoint pool slot index.</param>
-    /// <param name="cancellationToken">Cancels initialization.</param>
-    /// <returns>The persistent warm savepoint database name.</returns>
+    private async ValueTask<string> EnsureReadOnlyDatabaseAsync(string templateName, CancellationToken cancellationToken)
+    {
+        if (_readOnlyDatabaseName is { } existing)
+        {
+            return existing;
+        }
+
+        await _readOnlyGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed != 0, this);
+            if (_readOnlyDatabaseName is { } ready)
+            {
+                return ready;
+            }
+
+            var dbName = await CloneTemplateAsync(templateName, "ro", cancellationToken).ConfigureAwait(false);
+            _readOnlyDatabaseName = dbName;
+            return dbName;
+        }
+        finally
+        {
+            _readOnlyGate.Release();
+        }
+    }
+
     private async ValueTask<string> EnsurePersistentSavepointDatabaseAsync(
         string templateName,
         string shortHash,
@@ -446,12 +572,12 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
         CancellationToken cancellationToken)
     {
         var dbName = $"{DatabasePrefix}_sp_{shortHash}_{slot}";
-        var connection = new NpgsqlConnection(_server.MaintenanceConnectionString);
+        var connection = new NpgsqlConnection(_host.MaintenanceConnectionString);
         await using (connection.ConfigureAwait(false))
         {
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
 
-            var lockCmd = new NpgsqlCommand("SELECT pg_advisory_lock(hashtext(@key))", connection);
+            var lockCmd = new NpgsqlCommand("SELECT pg_advisory_lock(hashtextextended(@key, 0))", connection);
             await using (lockCmd.ConfigureAwait(false))
             {
                 lockCmd.Parameters.AddWithValue("key", dbName);
@@ -475,7 +601,7 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
             }
             finally
             {
-                var unlockCmd = new NpgsqlCommand("SELECT pg_advisory_unlock(hashtext(@key))", connection);
+                var unlockCmd = new NpgsqlCommand("SELECT pg_advisory_unlock(hashtextextended(@key, 0))", connection);
                 await using (unlockCmd.ConfigureAwait(false))
                 {
                     unlockCmd.Parameters.AddWithValue("key", dbName);
@@ -485,13 +611,6 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
         }
     }
 
-    /// <summary>
-    ///     Executes <c>CREATE DATABASE ... TEMPLATE ... STRATEGY = FILE_COPY</c> with a generated name.
-    /// </summary>
-    /// <param name="templateName">The template database name.</param>
-    /// <param name="tag">Short clone kind tag.</param>
-    /// <param name="cancellationToken">Cancels cloning.</param>
-    /// <returns>The newly cloned database name.</returns>
     private async ValueTask<string> CloneTemplateAsync(string templateName, string tag, CancellationToken cancellationToken)
     {
         var suffix = Guid.NewGuid().ToString("N")[..12];
@@ -500,20 +619,12 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
         return dbName;
     }
 
-    /// <summary>
-    ///     Executes <c>CREATE DATABASE <paramref name="databaseName" /> TEMPLATE <paramref name="templateName" /></c>
-    ///     with retry on SQLSTATE 55006.
-    /// </summary>
-    /// <param name="templateName">The source template database name.</param>
-    /// <param name="databaseName">The target cloned database name.</param>
-    /// <param name="cancellationToken">Cancels cloning.</param>
-    /// <returns>A task representing clone completion.</returns>
     private async ValueTask CloneNamedDatabaseAsync(
         string templateName,
         string databaseName,
         CancellationToken cancellationToken)
     {
-        var strategyClause = _server.Options.UseFileCopyStrategy ? " STRATEGY = FILE_COPY" : string.Empty;
+        var strategyClause = _host.Options.UseFileCopyStrategy ? " STRATEGY = FILE_COPY" : string.Empty;
         var sql = $"CREATE DATABASE {Quote(databaseName)} TEMPLATE {Quote(templateName)}{strategyClause}";
 
         await _cloneGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -538,15 +649,9 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
         }
     }
 
-    /// <summary>
-    ///     Terminates any remaining backend connections to <paramref name="databaseName" /> before cloning.
-    /// </summary>
-    /// <param name="databaseName">The target database name.</param>
-    /// <param name="cancellationToken">Cancels termination.</param>
-    /// <returns>A task representing completion.</returns>
     private async ValueTask TerminateBackendsAsync(string databaseName, CancellationToken cancellationToken)
     {
-        var connection = new NpgsqlConnection(_server.MaintenanceConnectionString);
+        var connection = new NpgsqlConnection(_host.MaintenanceConnectionString);
         await using (connection.ConfigureAwait(false))
         {
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
@@ -561,26 +666,21 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
         }
     }
 
-    /// <summary>
-    ///     Drops a database forcefully via the maintenance database.
-    /// </summary>
-    /// <param name="databaseName">The database to drop.</param>
-    /// <param name="cancellationToken">Cancels the drop.</param>
-    /// <returns>A task representing completion.</returns>
+    private void ClearConnectionPool(string databaseName)
+    {
+        var connStr = _host.BuildConnectionString(databaseName);
+        using var poolTarget = new NpgsqlConnection(connStr);
+        NpgsqlConnection.ClearPool(poolTarget);
+    }
+
     private ValueTask DropDatabaseAsync(string databaseName, CancellationToken cancellationToken)
     {
         return ExecuteOnMaintenanceAsync($"DROP DATABASE IF EXISTS {Quote(databaseName)} WITH (FORCE)", cancellationToken);
     }
 
-    /// <summary>
-    ///     Executes a DDL statement against the maintenance database.
-    /// </summary>
-    /// <param name="sql">The SQL statement.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
-    /// <returns>A task representing completion.</returns>
     private async ValueTask ExecuteOnMaintenanceAsync(string sql, CancellationToken cancellationToken)
     {
-        var connection = new NpgsqlConnection(_server.MaintenanceConnectionString);
+        var connection = new NpgsqlConnection(_host.MaintenanceConnectionString);
         await using (connection.ConfigureAwait(false))
         {
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
@@ -592,11 +692,6 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>
         }
     }
 
-    /// <summary>
-    ///     Quotes a PostgreSQL identifier safely.
-    /// </summary>
-    /// <param name="identifier">The raw identifier.</param>
-    /// <returns>The double-quoted identifier.</returns>
     private static string Quote(string identifier)
     {
         return "\"" + identifier.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";

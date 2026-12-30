@@ -8,10 +8,14 @@ namespace LiteVerify.Fixtures.Sqlite.Templates;
 public sealed class SqliteSeedContext
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="SqliteSeedContext" /> class.
+    ///     Creates a seed context targeting the SQLite template database.
     /// </summary>
     /// <param name="databasePath">The absolute path of the SQLite template database file.</param>
     /// <param name="connectionString">The connection string targeting the template database.</param>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="databasePath" /> or <paramref name="connectionString" /> is
+    ///     <see langword="null" />, empty, or whitespace.
+    /// </exception>
     public SqliteSeedContext(string databasePath, string connectionString)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
@@ -33,7 +37,7 @@ public sealed class SqliteSeedContext
     /// <summary>
     ///     Opens a new <see cref="SqliteConnection" /> against the template database.
     /// </summary>
-    /// <param name="cancellationToken">Cancels opening.</param>
+    /// <param name="cancellationToken">Cancels opening the SQLite connection.</param>
     /// <returns>An open SQLite connection.</returns>
     public async ValueTask<SqliteConnection> OpenConnectionAsync(CancellationToken cancellationToken = default)
     {

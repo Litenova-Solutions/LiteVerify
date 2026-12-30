@@ -1,0 +1,60 @@
+#nullable enable
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHost
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHost.BuildConnectionString(string! databaseName) -> string!
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHost.MaintenanceConnectionString.get -> string!
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHost.Options.get -> LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions!
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHost.PostgresHost(LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions! options) -> void
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.DefaultImage.get -> string!
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.DefaultImage.init -> void
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.ExternalEndpointEnvironmentVariable.get -> string?
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.ExternalEndpointEnvironmentVariable.init -> void
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.MaxConnections.get -> int
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.MaxConnections.init -> void
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.Mode.get -> LiteVerify.Fixtures.Containers.Host.ContainerHostMode!
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.Mode.init -> void
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.PostgresHostOptions() -> void
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.SharedBuffers.get -> string!
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.SharedBuffers.init -> void
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.StartupTimeout.get -> System.TimeSpan
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.StartupTimeout.init -> void
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.UseFileCopyStrategy.get -> bool
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.UseFileCopyStrategy.init -> void
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.UseTmpfs.get -> bool
+LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions.UseTmpfs.init -> void
+LiteVerify.Fixtures.PostgreSql.LiteVerifyPostgresExtensions
+LiteVerify.Fixtures.PostgreSql.LiteVerifyPostgresExtensions.PostgresRegistration
+LiteVerify.Fixtures.PostgreSql.LiteVerifyPostgresExtensions.PostgresRegistration.Host.get -> LiteVerify.Fixtures.PostgreSql.Host.PostgresHost!
+LiteVerify.Fixtures.PostgreSql.LiteVerifyPostgresExtensions.PostgresRegistration.RegisterDatabaseFixture() -> LiteVerify.Fixtures.PostgreSql.LiteVerifyPostgresExtensions.PostgresRegistration!
+LiteVerify.Fixtures.PostgreSql.LiteVerifyPostgresExtensions.PostgresRegistration.RegisterTemplate<TTemplate, TState>(System.Func<LiteVerify.Fixtures.PostgreSql.Host.PostgresHost!, TTemplate!>! factory) -> LiteVerify.Fixtures.PostgreSql.LiteVerifyPostgresExtensions.PostgresRegistration!
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresDatabaseFixture
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresDatabaseFixture.PostgresDatabaseFixture(LiteVerify.Fixtures.PostgreSql.Host.PostgresHost! host) -> void
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresLeaseContext
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresLeaseContext.ConnectionString.get -> string!
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresLeaseContext.DatabaseName.get -> string!
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresLeaseContext.Isolation.get -> LiteVerify.Abstractions.Fixtures.IsolationMode
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresLeaseContext.MaintenanceConnectionString.get -> string!
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresLeaseContext.MaintenanceConnectionString.init -> void
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresLeaseContext.PostgresLeaseContext(string! databaseName, string! connectionString, string! maintenanceConnectionString, LiteVerify.Abstractions.Fixtures.IsolationMode isolation, Npgsql.NpgsqlConnection? savepointConnection = null, Npgsql.NpgsqlTransaction? savepointTransaction = null) -> void
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresLeaseContext.SavepointConnection.get -> Npgsql.NpgsqlConnection?
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresLeaseContext.SavepointTransaction.get -> Npgsql.NpgsqlTransaction?
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresSeedContext
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresSeedContext.ConnectionString.get -> string!
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresSeedContext.DatabaseName.get -> string!
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresSeedContext.OpenConnectionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Npgsql.NpgsqlConnection!>
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresSeedContext.PostgresSeedContext(string! databaseName, string! connectionString) -> void
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresTemplate<TState>
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresTemplate<TState>.CheckAvailabilityAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureAvailability>
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresTemplate<TState>.DisposeAsync() -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresTemplate<TState>.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresTemplate<TState>.LeaseAsync(LiteVerify.Abstractions.Fixtures.IsolationMode isolation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureLease<TState>!>
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresTemplate<TState>.PostgresTemplate(LiteVerify.Fixtures.PostgreSql.Host.PostgresHost! host) -> void
+LiteVerify.Fixtures.PostgreSql.Templates.PostgresTemplate<TState>.ReusedCachedTemplate.get -> bool
+abstract LiteVerify.Fixtures.PostgreSql.Templates.PostgresTemplate<TState>.CreateLeaseStateAsync(LiteVerify.Fixtures.PostgreSql.Templates.PostgresLeaseContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TState>
+abstract LiteVerify.Fixtures.PostgreSql.Templates.PostgresTemplate<TState>.SeedTemplateAsync(LiteVerify.Fixtures.PostgreSql.Templates.PostgresSeedContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+const LiteVerify.Fixtures.PostgreSql.Host.PostgresHost.DefaultExternalEndpointEnvironmentVariable = "LITEVERIFY_POSTGRES_URL" -> string!
+static LiteVerify.Fixtures.PostgreSql.LiteVerifyPostgresExtensions.UsePostgreSql(this LiteVerify.LiteVerifyBuilder! builder, LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions? options = null) -> LiteVerify.LiteVerifyBuilder!
+static LiteVerify.Fixtures.PostgreSql.LiteVerifyPostgresExtensions.UsePostgreSql(this LiteVerify.LiteVerifyBuilder! builder, LiteVerify.Fixtures.PostgreSql.Host.PostgresHostOptions? options, System.Action<LiteVerify.Fixtures.PostgreSql.LiteVerifyPostgresExtensions.PostgresRegistration!>! configure) -> LiteVerify.LiteVerifyBuilder!
+virtual LiteVerify.Fixtures.PostgreSql.Templates.PostgresTemplate<TState>.DatabasePrefix.get -> string!
+virtual LiteVerify.Fixtures.PostgreSql.Templates.PostgresTemplate<TState>.MaxSavepointPoolSize.get -> int
+virtual LiteVerify.Fixtures.PostgreSql.Templates.PostgresTemplate<TState>.TemplateCacheKey.get -> string?

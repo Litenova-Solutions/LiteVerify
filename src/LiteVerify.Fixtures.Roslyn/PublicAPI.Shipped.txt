@@ -1,0 +1,72 @@
+#nullable enable
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynCompilationFactory
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynSourceFile
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynSourceFile.Content.get -> string!
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynSourceFile.Content.init -> void
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynSourceFile.Path.get -> string!
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynSourceFile.Path.init -> void
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynSourceFile.RoslynSourceFile() -> void
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.AdditionalReferences.get -> System.Collections.Generic.IReadOnlyList<Microsoft.CodeAnalysis.MetadataReference!>!
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.AdditionalReferences.init -> void
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.AdditionalTexts.get -> System.Collections.Generic.IReadOnlyList<Microsoft.CodeAnalysis.AdditionalText!>!
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.AdditionalTexts.init -> void
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.AssemblyName.get -> string!
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.AssemblyName.init -> void
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.FileAnalyzerOptions.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyDictionary<string!, string!>!>!
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.FileAnalyzerOptions.init -> void
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.GlobalAnalyzerOptions.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.GlobalAnalyzerOptions.init -> void
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.LanguageVersion.get -> Microsoft.CodeAnalysis.CSharp.LanguageVersion
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.LanguageVersion.init -> void
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.NullableContext.get -> Microsoft.CodeAnalysis.NullableContextOptions
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.NullableContext.init -> void
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.OutputKind.get -> Microsoft.CodeAnalysis.OutputKind
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.OutputKind.init -> void
+LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions.RoslynVerificationOptions() -> void
+LiteVerify.Fixtures.Roslyn.Verification.ExpectedDiagnostic
+LiteVerify.Fixtures.Roslyn.Verification.ExpectedDiagnostic.Column.get -> int?
+LiteVerify.Fixtures.Roslyn.Verification.ExpectedDiagnostic.Column.init -> void
+LiteVerify.Fixtures.Roslyn.Verification.ExpectedDiagnostic.ExpectedDiagnostic() -> void
+LiteVerify.Fixtures.Roslyn.Verification.ExpectedDiagnostic.FilePath.get -> string?
+LiteVerify.Fixtures.Roslyn.Verification.ExpectedDiagnostic.FilePath.init -> void
+LiteVerify.Fixtures.Roslyn.Verification.ExpectedDiagnostic.Id.get -> string!
+LiteVerify.Fixtures.Roslyn.Verification.ExpectedDiagnostic.Id.init -> void
+LiteVerify.Fixtures.Roslyn.Verification.ExpectedDiagnostic.Line.get -> int?
+LiteVerify.Fixtures.Roslyn.Verification.ExpectedDiagnostic.Line.init -> void
+LiteVerify.Fixtures.Roslyn.Verification.ExpectedDiagnostic.MessageContains.get -> string?
+LiteVerify.Fixtures.Roslyn.Verification.ExpectedDiagnostic.MessageContains.init -> void
+LiteVerify.Fixtures.Roslyn.Verification.ExpectedDiagnostic.Severity.get -> Microsoft.CodeAnalysis.DiagnosticSeverity?
+LiteVerify.Fixtures.Roslyn.Verification.ExpectedDiagnostic.Severity.init -> void
+LiteVerify.Fixtures.Roslyn.Verification.GeneratorRunSummary
+LiteVerify.Fixtures.Roslyn.Verification.GeneratorRunSummary.CompilationDiagnostics.get -> System.Collections.Generic.IReadOnlyList<Microsoft.CodeAnalysis.Diagnostic!>!
+LiteVerify.Fixtures.Roslyn.Verification.GeneratorRunSummary.CompilationDiagnostics.init -> void
+LiteVerify.Fixtures.Roslyn.Verification.GeneratorRunSummary.GeneratedSources.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+LiteVerify.Fixtures.Roslyn.Verification.GeneratorRunSummary.GeneratedSources.init -> void
+LiteVerify.Fixtures.Roslyn.Verification.GeneratorRunSummary.GeneratorDiagnostics.get -> System.Collections.Generic.IReadOnlyList<Microsoft.CodeAnalysis.Diagnostic!>!
+LiteVerify.Fixtures.Roslyn.Verification.GeneratorRunSummary.GeneratorDiagnostics.init -> void
+LiteVerify.Fixtures.Roslyn.Verification.GeneratorRunSummary.GeneratorRunSummary() -> void
+LiteVerify.Fixtures.Roslyn.Verification.GeneratorRunSummary.OutputCompilation.get -> Microsoft.CodeAnalysis.CSharp.CSharpCompilation!
+LiteVerify.Fixtures.Roslyn.Verification.GeneratorRunSummary.OutputCompilation.init -> void
+LiteVerify.Fixtures.Roslyn.Verification.IncrementalGeneratorCachingSummary
+LiteVerify.Fixtures.Roslyn.Verification.IncrementalGeneratorCachingSummary.AssertStepCached(string! stepName) -> void
+LiteVerify.Fixtures.Roslyn.Verification.IncrementalGeneratorCachingSummary.FirstRun.get -> LiteVerify.Fixtures.Roslyn.Verification.GeneratorRunSummary!
+LiteVerify.Fixtures.Roslyn.Verification.IncrementalGeneratorCachingSummary.FirstRun.init -> void
+LiteVerify.Fixtures.Roslyn.Verification.IncrementalGeneratorCachingSummary.IncrementalGeneratorCachingSummary() -> void
+LiteVerify.Fixtures.Roslyn.Verification.IncrementalGeneratorCachingSummary.SecondRun.get -> LiteVerify.Fixtures.Roslyn.Verification.GeneratorRunSummary!
+LiteVerify.Fixtures.Roslyn.Verification.IncrementalGeneratorCachingSummary.SecondRun.init -> void
+LiteVerify.Fixtures.Roslyn.Verification.IncrementalGeneratorCachingSummary.StepRunReasons.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<Microsoft.CodeAnalysis.IncrementalStepRunReason>!>!
+LiteVerify.Fixtures.Roslyn.Verification.IncrementalGeneratorCachingSummary.StepRunReasons.init -> void
+LiteVerify.Fixtures.Roslyn.Verification.RoslynVerifier
+static LiteVerify.Fixtures.Roslyn.Compilation.RoslynCompilationFactory.Create(System.Collections.Generic.IReadOnlyList<LiteVerify.Fixtures.Roslyn.Compilation.RoslynSourceFile!>! sources, LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions? options = null) -> Microsoft.CodeAnalysis.CSharp.CSharpCompilation!
+static LiteVerify.Fixtures.Roslyn.Compilation.RoslynCompilationFactory.Create(string! source, LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions? options = null) -> Microsoft.CodeAnalysis.CSharp.CSharpCompilation!
+static LiteVerify.Fixtures.Roslyn.Compilation.RoslynCompilationFactory.CreateAnalyzerOptions(LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions? options = null) -> Microsoft.CodeAnalysis.Diagnostics.AnalyzerOptions!
+static LiteVerify.Fixtures.Roslyn.Verification.RoslynVerifier.GetAnalyzerDiagnosticsAsync(Microsoft.CodeAnalysis.CSharp.CSharpCompilation! compilation, System.Collections.Generic.IReadOnlyList<Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer!>! analyzers, LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Microsoft.CodeAnalysis.Diagnostic!>!>
+static LiteVerify.Fixtures.Roslyn.Verification.RoslynVerifier.VerifyAnalyzerAsync(System.Collections.Generic.IReadOnlyList<LiteVerify.Fixtures.Roslyn.Compilation.RoslynSourceFile!>! sources, Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer! analyzer, System.Collections.Generic.IReadOnlyList<LiteVerify.Fixtures.Roslyn.Verification.ExpectedDiagnostic!>! expected, LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+static LiteVerify.Fixtures.Roslyn.Verification.RoslynVerifier.VerifyAnalyzerAsync(string! source, Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer! analyzer, System.Collections.Generic.IReadOnlyList<LiteVerify.Fixtures.Roslyn.Verification.ExpectedDiagnostic!>! expected, LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+static LiteVerify.Fixtures.Roslyn.Verification.RoslynVerifier.VerifyGenerator(System.Collections.Generic.IReadOnlyList<LiteVerify.Fixtures.Roslyn.Compilation.RoslynSourceFile!>! sources, Microsoft.CodeAnalysis.IIncrementalGenerator! generator, LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions? options = null, bool requireZeroCompilationErrors = true, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> LiteVerify.Fixtures.Roslyn.Verification.GeneratorRunSummary!
+static LiteVerify.Fixtures.Roslyn.Verification.RoslynVerifier.VerifyGenerator(string! source, Microsoft.CodeAnalysis.IIncrementalGenerator! generator, LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions? options = null, bool requireZeroCompilationErrors = true, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> LiteVerify.Fixtures.Roslyn.Verification.GeneratorRunSummary!
+static LiteVerify.Fixtures.Roslyn.Verification.RoslynVerifier.VerifyGeneratorIncremental(System.Collections.Generic.IReadOnlyList<LiteVerify.Fixtures.Roslyn.Compilation.RoslynSourceFile!>! initialSources, System.Collections.Generic.IReadOnlyList<LiteVerify.Fixtures.Roslyn.Compilation.RoslynSourceFile!>! modifiedSources, Microsoft.CodeAnalysis.IIncrementalGenerator! generator, LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions? options = null, bool requireZeroCompilationErrors = true, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> LiteVerify.Fixtures.Roslyn.Verification.IncrementalGeneratorCachingSummary!
+static LiteVerify.Fixtures.Roslyn.Verification.RoslynVerifier.VerifyGeneratorIncremental(string! initialSource, string! modifiedSource, Microsoft.CodeAnalysis.IIncrementalGenerator! generator, LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions? options = null, bool requireZeroCompilationErrors = true, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> LiteVerify.Fixtures.Roslyn.Verification.IncrementalGeneratorCachingSummary!
+static LiteVerify.Fixtures.Roslyn.Verification.RoslynVerifier.VerifyNoDiagnosticsAsync(System.Collections.Generic.IReadOnlyList<LiteVerify.Fixtures.Roslyn.Compilation.RoslynSourceFile!>! sources, Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer! analyzer, LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+static LiteVerify.Fixtures.Roslyn.Verification.RoslynVerifier.VerifyNoDiagnosticsAsync(string! source, Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer! analyzer, LiteVerify.Fixtures.Roslyn.Compilation.RoslynVerificationOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask

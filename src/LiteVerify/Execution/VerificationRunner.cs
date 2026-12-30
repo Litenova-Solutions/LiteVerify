@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Runtime.ExceptionServices;
 using LiteVerify.Abstractions.Discovery;
 using LiteVerify.Abstractions.Fixtures;
 using LiteVerify.Abstractions.Outcomes;
@@ -34,12 +36,26 @@ public sealed class VerificationRunner : IAsyncDisposable
     private readonly IReadOnlyList<IAsyncDisposable> _sessionResources;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="VerificationRunner" /> class.
+    ///     Named exclusive resource locks acquired in canonical ordinal order.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _resourceLocks = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     Tracks whether disposal has already started or completed.
+    /// </summary>
+    private int _disposed;
+
+    /// <summary>
+    ///     Creates a runner over compiled manifests, fixtures, services, and session resources.
     /// </summary>
     /// <param name="manifests">The compiled verification manifests.</param>
     /// <param name="fixtures">The session fixture registry.</param>
     /// <param name="serviceFactories">Registered typed service factories.</param>
     /// <param name="sessionResources">Session-scoped resources disposed after fixtures.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="manifests" />, <paramref name="fixtures" />, or
+    ///     <paramref name="sessionResources" /> is <see langword="null" />.
+    /// </exception>
     internal VerificationRunner(
         IReadOnlyList<IVerificationManifest> manifests,
         IFixtureRegistry fixtures,
@@ -91,86 +107,210 @@ public sealed class VerificationRunner : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(descriptors);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+
+        if (descriptors.Count == 0)
+        {
+            return [];
+        }
+
         var effectiveOptions = options ?? new RunOptions();
         var maxConcurrency = Math.Max(1, effectiveOptions.MaxConcurrency);
+        var workerCount = Math.Min(maxConcurrency, descriptors.Count);
 
         var reports = new TestReport[descriptors.Count];
+        var nextIndex = -1;
         var failed = 0;
 
-        using var semaphore = new SemaphoreSlim(maxConcurrency, maxConcurrency);
-        var tasks = new Task[descriptors.Count];
-
-        for (var i = 0; i < descriptors.Count; i++)
+        var workers = new Task[workerCount];
+        for (var w = 0; w < workerCount; w++)
         {
-            var index = i;
-            var descriptor = descriptors[i];
-            tasks[i] = Task.Run(
+            workers[w] = Task.Run(
                 async () =>
                 {
-                    await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
-                    try
+                    while (true)
                     {
-                        if (effectiveOptions.FailFast && Volatile.Read(ref failed) != 0)
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var index = Interlocked.Increment(ref nextIndex);
+                        if (index >= descriptors.Count)
                         {
-                            var skipped = new TestReport
+                            break;
+                        }
+
+                        var descriptor = descriptors[index];
+                        var resourceLocks = ResolveOrderedResourceLocks(descriptor.ExclusiveResources);
+                        var acquiredResources = 0;
+
+                        try
+                        {
+                            foreach (var resourceLock in resourceLocks)
                             {
-                                Descriptor = descriptor,
-                                Outcome = new TestOutcome.Skipped { Reason = "Skipped due to fail-fast." },
-                                StartedAtUtc = DateTimeOffset.UtcNow,
-                                Duration = TimeSpan.Zero,
-                            };
-                            reports[index] = skipped;
-                            if (onCompleted is not null)
-                            {
-                                await onCompleted(skipped).ConfigureAwait(false);
+                                await resourceLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+                                acquiredResources++;
                             }
 
-                            return;
-                        }
+                            if (effectiveOptions.FailFast && Volatile.Read(ref failed) != 0)
+                            {
+                                var skipped = new TestReport
+                                {
+                                    Descriptor = descriptor,
+                                    Outcome = new TestOutcome.Skipped { Reason = "Skipped due to fail-fast." },
+                                    StartedAtUtc = DateTimeOffset.UtcNow,
+                                    Duration = TimeSpan.Zero,
+                                };
+                                reports[index] = skipped;
+                                if (onCompleted is not null)
+                                {
+                                    await onCompleted(skipped).ConfigureAwait(false);
+                                }
 
-                        if (onStarting is not null)
+                                continue;
+                            }
+
+                            if (onStarting is not null)
+                            {
+                                await onStarting(descriptor).ConfigureAwait(false);
+                            }
+
+                            var report = await _executor
+                                .ExecuteAsync(
+                                    descriptor,
+                                    effectiveOptions.ExplicitSeed,
+                                    effectiveOptions.FailOnSkip,
+                                    maxConcurrency,
+                                    cancellationToken)
+                                .ConfigureAwait(false);
+
+                            reports[index] = report;
+
+                            if (report.Outcome is TestOutcome.Failed or TestOutcome.Falsified or TestOutcome.Refuted)
+                            {
+                                Interlocked.Exchange(ref failed, 1);
+                            }
+
+                            if (onCompleted is not null)
+                            {
+                                await onCompleted(report).ConfigureAwait(false);
+                            }
+                        }
+                        finally
                         {
-                            await onStarting(descriptor).ConfigureAwait(false);
+                            for (var r = acquiredResources - 1; r >= 0; r--)
+                            {
+                                resourceLocks[r].Release();
+                            }
                         }
-
-                        var report = await _executor
-                            .ExecuteAsync(descriptor, effectiveOptions.ExplicitSeed, cancellationToken)
-                            .ConfigureAwait(false);
-
-                        reports[index] = report;
-
-                        if (report.Outcome is TestOutcome.Failed or TestOutcome.Falsified or TestOutcome.Refuted)
-                        {
-                            Interlocked.Exchange(ref failed, 1);
-                        }
-
-                        if (onCompleted is not null)
-                        {
-                            await onCompleted(report).ConfigureAwait(false);
-                        }
-                    }
-                    finally
-                    {
-                        semaphore.Release();
                     }
                 },
                 cancellationToken);
         }
 
-        await Task.WhenAll(tasks).ConfigureAwait(false);
+        await Task.WhenAll(workers).ConfigureAwait(false);
         return reports;
     }
 
     /// <summary>
-    ///     Disposes the underlying fixture registry and all session resources.
+    ///     Disposes the underlying fixture registry, session resources, and exclusive resource locks.
     /// </summary>
-    /// <returns>A task representing cleanup completion.</returns>
+    /// <returns>Completes once fixtures, session resources, and resource locks are disposed.</returns>
     public async ValueTask DisposeAsync()
     {
-        await _fixtures.DisposeAsync().ConfigureAwait(false);
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        List<Exception>? exceptions = null;
+
+        try
+        {
+            await _fixtures.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            exceptions ??= [];
+            exceptions.Add(ex);
+        }
+
         for (var i = _sessionResources.Count - 1; i >= 0; i--)
         {
-            await _sessionResources[i].DisposeAsync().ConfigureAwait(false);
+            try
+            {
+                await _sessionResources[i].DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                exceptions ??= [];
+                exceptions.Add(ex);
+            }
         }
+
+        foreach (var resourceLock in _resourceLocks.Values)
+        {
+            try
+            {
+                resourceLock.Dispose();
+            }
+            catch (Exception ex)
+            {
+                exceptions ??= [];
+                exceptions.Add(ex);
+            }
+        }
+
+        _resourceLocks.Clear();
+
+        if (exceptions is not null)
+        {
+            if (exceptions.Count == 1)
+            {
+                ExceptionDispatchInfo.Capture(exceptions[0]).Throw();
+            }
+
+            throw new AggregateException("One or more runner resources failed during disposal.", exceptions);
+        }
+    }
+
+    /// <summary>
+    ///     Resolves distinct exclusive resource names into canonically sorted semaphores.
+    /// </summary>
+    /// <param name="exclusiveResources">The resource names declared on the descriptor.</param>
+    /// <returns>An array of semaphores ordered by ordinal resource name.</returns>
+    private SemaphoreSlim[] ResolveOrderedResourceLocks(IReadOnlyList<string> exclusiveResources)
+    {
+        if (exclusiveResources.Count == 0)
+        {
+            return [];
+        }
+
+        if (exclusiveResources.Count == 1)
+        {
+            var single = exclusiveResources[0];
+            if (string.IsNullOrWhiteSpace(single))
+            {
+                return [];
+            }
+
+            return [_resourceLocks.GetOrAdd(single, static _ => new SemaphoreSlim(1, 1))];
+        }
+
+        var orderedNames = exclusiveResources
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+
+        if (orderedNames.Length == 0)
+        {
+            return [];
+        }
+
+        var locks = new SemaphoreSlim[orderedNames.Length];
+        for (var i = 0; i < orderedNames.Length; i++)
+        {
+            locks[i] = _resourceLocks.GetOrAdd(orderedNames[i], static _ => new SemaphoreSlim(1, 1));
+        }
+
+        return locks;
     }
 }

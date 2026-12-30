@@ -10,13 +10,17 @@ namespace LiteVerify.Fixtures.Sqlite.Templates;
 public sealed class SqliteLeaseContext
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="SqliteLeaseContext" /> class.
+    ///     Creates a lease context describing the leased SQLite file and optional savepoint transaction.
     /// </summary>
     /// <param name="databasePath">The absolute path of the database file serving this lease.</param>
     /// <param name="connectionString">The SQLite connection string for this lease.</param>
     /// <param name="isolation">The active isolation mode.</param>
     /// <param name="savepointConnection">The open connection holding the active transaction in savepoint mode.</param>
     /// <param name="savepointTransaction">The active transaction rolled back on lease disposal in savepoint mode.</param>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="databasePath" /> or <paramref name="connectionString" /> is
+    ///     <see langword="null" />, empty, or whitespace.
+    /// </exception>
     public SqliteLeaseContext(
         string databasePath,
         string connectionString,

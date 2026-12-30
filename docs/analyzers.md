@@ -1,26 +1,33 @@
 # Compile-Time Analyzers
 
-`LiteVerify.SourceGen` ships four Roslyn analyzers (`LV1001` through `LV1004`) enabled as compile-time errors by default. They enforce deterministic simulations and prevent empty or tautological verification methods from passing silently.
+`LiteVerify.SourceGen` ships seven Roslyn analyzers (`LV1001` through `LV1007`) enabled by default. Six report compile-time errors to enforce deterministic simulations, assertion integrity, valid return types, and fixture bindings; `LV1006` reports a warning for verification declarations that cannot be discovered.
 
 ## Diagnostic Summary
 
 | ID | Category | Default Severity | Purpose |
 | :--- | :--- | :--- | :--- |
 | `LV1001` | `LiteVerify.Determinism` | Error | Rejects non-deterministic clock, sleep, RNG, and GUID APIs inside `[Simulation]` methods. |
-| `LV1002` | `LiteVerify.Integrity` | Error | Rejects verification methods that perform no assertion, state-machine run, outbox check, or theorem proof. |
+| `LV1002` | `LiteVerify.Integrity` | Error | Rejects verification methods that perform no assertion, `[AssertionMethod]` helper call, state-machine run, outbox check, or theorem proof. |
 | `LV1003` | `LiteVerify.Integrity` | Error | Rejects proof assemblies that opt into `LiteVerifyRequireProductionReference` without referencing a production assembly. |
 | `LV1004` | `LiteVerify.Integrity` | Error | Rejects compile-time tautological `Expect.That(...)` assertions that can never fail. |
+| `LV1005` | `LiteVerify.Integrity` | Error | Enforces a strict allowlist of non-async `void`, `Task`, or `ValueTask` return types on verification methods. |
+| `LV1006` | `LiteVerify.Discovery` | Warning | Warns on inaccessible, `file`-local, or open-generic verification methods and types that cannot be discovered. |
+| `LV1007` | `LiteVerify.Discovery` | Error | Rejects `FixtureLease<TState>` parameters with no matching `[UseFixture<TFixture>]` attribute providing `TState`. |
 
 ## LV1001
 
 **Title:** Non-deterministic API used inside `[Simulation]`
 
-Triggered when a method decorated with `[Simulation]` directly accesses any of the following non-deterministic members:
+Triggered when a method decorated with `[Simulation]` accesses any of the following non-deterministic APIs (including inside lambdas, local functions, and `using static` imports):
 
 - `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`
-- `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`
+- `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `DateTimeOffset.Today`
 - `Task.Delay`, `Thread.Sleep`
-- `Random.Shared`
+- `Random.Shared`, `new Random(...)`
+- `RandomNumberGenerator.*`
+- `Stopwatch.GetTimestamp`, `Stopwatch.StartNew`
+- `Environment.TickCount`, `Environment.TickCount64`
+- `TimeProvider.System`
 - `Guid.NewGuid`, `Guid.CreateVersion7`
 
 **How to fix:** Replace wall-clock reads, sleeps, and unseeded randomness with `SimulationContext.Clock`, `SimulationContext.Scheduler`, and `SimulationContext.Random`.
@@ -33,12 +40,14 @@ Triggered when a method decorated with `[Test]`, `[Case]`, `[Property]`, `[Simul
 
 Recognized proof primitives:
 
-- Any terminal method on `Expect`, `Expectation<TValue>`, or `AssertionGroup`
+- Any terminal method on `Expect`, `Expectation<TValue>`, or `AssertionGroup` (excluding `Expect.That`, `Expect.Sequence`, and `Expect.CollectAsync`)
+- Any method decorated with `[AssertionMethod]` (`LiteVerify.Abstractions.Assertions`), including the stepping and assertion methods on `OutboxDriver` (`LiteVerify.Harnesses.LiteBus`)
 - `SmtSolver.Prove` or `SmtSolver.Check` (`LiteVerify.Theorems.Z3`)
 - `StateMachine<TState>.RunAsync` (`LiteVerify`)
-- `OutboxDriver.AssertNoDeadLettersAsync`, `RequeueDeadLetterAsync`, `DeliverOneHopAsync`, or `DrainToSettledAsync` (`LiteVerify.Harnesses.LiteBus`)
 
-**How to fix:** Add an explicit `Expect.That(...)` assertion, `StateMachine<TState>.RunAsync(...)` call, `OutboxDriver` check, or `SmtSolver.Prove(...)` / `Check(...)` call.
+`LV1002` skips uninvoked lambdas and local functions so only assertions executed along the verification method body satisfy the rule.
+
+**How to fix:** Add an explicit `Expect.That(...)` terminal assertion, `[AssertionMethod]` helper call, `StateMachine<TState>.RunAsync(...)` call, or `SmtSolver.Prove(...)` / `Check(...)` call. Annotate custom assertion helpers with `[AssertionMethod]` so `LV1002` recognizes them without hardcoding library-specific method names.
 
 ## LV1003
 
@@ -62,3 +71,27 @@ Triggered when an `Expect.That(...)` check can never fail regardless of producti
 - `Expect.That(value).IsEqualTo(value)` (comparing an identifier or deterministic member/element expression against itself for `IsEqualTo`, `IsAtLeast`, or `IsAtMost`)
 
 **How to fix:** Assert against an independent expected value, oracle, or domain invariant produced by the code under test.
+
+## LV1005
+
+**Title:** Verification method has unsupported return type
+
+Triggered when a method decorated with `[Test]`, `[Case]`, `[Property]`, `[Simulation]`, or `[Theorem]` uses any return type outside the strict allowlist of non-async `void`, `Task`, or `ValueTask`. This rejects `async void` and all other return types (including `Task<T>`, `ValueTask<T>`, `int`, and custom awaitables).
+
+**How to fix:** Change the method return type to non-async `void`, `Task`, or `ValueTask`.
+
+## LV1006
+
+**Title:** Verification method cannot be discovered
+
+Default severity is Warning. Triggered when a verification attribute is applied to a non-public method, a generic method, or a method inside an open-generic, `file`-local, or inaccessible containing type that `LiteVerify.SourceGen` cannot emit into a zero-reflection manifest. Containing types may be `public`, `internal`, or `protected internal`.
+
+**How to fix:** Make the verification method `public` and non-generic, and place it inside a non-generic `public`, `internal`, or `protected internal` containing type (or bind open-generic contract suites with `[ContractSuite<TContract>]`).
+
+## LV1007
+
+**Title:** FixtureLease parameter has no matching `[UseFixture]`
+
+Triggered when a concrete verification method requests a `FixtureLease<TState>` parameter and neither the method nor its containing type hierarchy declares a matching `[UseFixture<TFixture>]` providing `TState`.
+
+**How to fix:** Add `[UseFixture<TFixture>]` for a fixture implementing `ITestFixture<TState>` to the verification method or its class (or a base class).
