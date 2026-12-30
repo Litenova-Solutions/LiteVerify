@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Kafka-compatible broker test fixture (Redpanda and Confluent Kafka) and per-lease topic and consumer group isolation for LiteVerify.</Description>
+    <PackageTags>liteverify;testing;fixtures;kafka;redpanda;messaging;isolation;nativeaot</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LiteVerify.Abstractions\LiteVerify.Abstractions.csproj" />
+    <ProjectReference Include="..\LiteVerify\LiteVerify.csproj" />
+    <ProjectReference Include="..\LiteVerify.Fixtures.Containers\LiteVerify.Fixtures.Containers.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Confluent.Kafka" />
+    <PackageReference Include="Testcontainers.Kafka" />
+    <PackageReference Include="Testcontainers.Redpanda" />
+  </ItemGroup>
+</Project>

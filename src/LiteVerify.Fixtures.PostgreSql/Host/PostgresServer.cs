@@ -1,6 +1,5 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using LiteVerify.Abstractions.Fixtures;
+using LiteVerify.Fixtures.Containers.Host;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -123,7 +122,7 @@ public sealed class PostgresServer : IAsyncDisposable
             }
             else
             {
-                result = await ProbeDockerAsync(cancellationToken).ConfigureAwait(false);
+                result = await DockerAvailabilityProbe.Default.CheckAsync(cancellationToken).ConfigureAwait(false);
             }
 
             _availability = result;
@@ -251,77 +250,6 @@ public sealed class PostgresServer : IAsyncDisposable
 
         _startGate.Dispose();
         _availabilityGate.Dispose();
-    }
-
-    /// <summary>
-    ///     Runs a fast non-blocking <c>docker info</c> check with a 5-second timeout to verify daemon availability.
-    /// </summary>
-    /// <param name="cancellationToken">Cancels probing.</param>
-    /// <returns>The availability result.</returns>
-    private static async ValueTask<FixtureAvailability> ProbeDockerAsync(CancellationToken cancellationToken)
-    {
-        const string unavailableReason = "Docker daemon is unavailable for PostgreSQL container fixture.";
-        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
-
-        var startInfo = new ProcessStartInfo("docker")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        startInfo.ArgumentList.Add("info");
-
-        try
-        {
-            using var process = Process.Start(startInfo);
-            if (process is null)
-            {
-                return FixtureAvailability.Unavailable(unavailableReason);
-            }
-
-            try
-            {
-                await process.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-                try
-                {
-                    if (!process.HasExited)
-                    {
-                        process.Kill(entireProcessTree: true);
-                    }
-                }
-                catch (InvalidOperationException)
-                {
-                    // Process already exited.
-                }
-                catch (Win32Exception)
-                {
-                    // Ignore process termination errors.
-                }
-
-                return FixtureAvailability.Unavailable(unavailableReason);
-            }
-
-            return process.ExitCode == 0
-                ? FixtureAvailability.Available
-                : FixtureAvailability.Unavailable(unavailableReason);
-        }
-        catch (Win32Exception)
-        {
-            return FixtureAvailability.Unavailable(unavailableReason);
-        }
-        catch (IOException)
-        {
-            return FixtureAvailability.Unavailable(unavailableReason);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return FixtureAvailability.Unavailable(unavailableReason);
-        }
     }
 
     /// <summary>

@@ -83,7 +83,7 @@ dotnet publish smoke/LiteVerify.Smoke/LiteVerify.Smoke.csproj -c Release -p:Smok
 
 ## Packages and Installation
 
-LiteVerify ships 12 role-explicit packages so every project installs only what it uses.
+LiteVerify ships 17 role-explicit packages so every project installs only what it uses.
 
 ### What to Install When
 
@@ -96,11 +96,16 @@ dotnet add package LiteVerify.SourceGen
 dotnet add package LiteVerify.TestingPlatform
 ```
 
-**2. Add real database, workspace, or Roslyn fixtures (install only what you use):**
+**2. Add real database, broker, container, workspace, or Roslyn fixtures (install only what you use):**
 
 ```bash
+dotnet add package LiteVerify.Fixtures.Containers   # Shared Docker probe, ContainerHostMode, ContainerFixture base
 dotnet add package LiteVerify.Fixtures.PostgreSql   # Real PostgreSQL 18 templates and savepoint pools
+dotnet add package LiteVerify.Fixtures.SqlServer    # Real SQL Server 2022 templates and per-lease databases
+dotnet add package LiteVerify.Fixtures.MySql        # Real MySQL 8.4 templates and per-lease databases
 dotnet add package LiteVerify.Fixtures.Sqlite       # Real SQLite WAL snapshots and /dev/shm clones
+dotnet add package LiteVerify.Fixtures.RabbitMq     # Real RabbitMQ 4 broker with tracked queue/exchange leases
+dotnet add package LiteVerify.Fixtures.Kafka        # Real Redpanda / Confluent Kafka with tracked topic leases
 dotnet add package LiteVerify.Fixtures.Workspace    # Isolated directories, git templates, and process runner
 dotnet add package LiteVerify.Fixtures.Roslyn       # Zero-xUnit Roslyn analyzer and generator verification
 ```
@@ -128,8 +133,13 @@ dotnet add package LiteVerify.Harnesses.LiteBus                         # LiteBu
 | [`LiteVerify.SourceGen`](https://www.nuget.org/packages/LiteVerify.SourceGen) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.SourceGen.svg)](https://www.nuget.org/packages/LiteVerify.SourceGen) | Every test project (generates zero-reflection discovery manifests and enforces `LV1001`-`LV1007` at build time) |
 | [`LiteVerify.TestingPlatform`](https://www.nuget.org/packages/LiteVerify.TestingPlatform) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.TestingPlatform.svg)](https://www.nuget.org/packages/LiteVerify.TestingPlatform) | Every executable test host (wires `dotnet test`, IDE Test Explorers, TRX, CLI flags, and NativeAOT) |
 | [`LiteVerify.Extensions.Microsoft.DependencyInjection`](https://www.nuget.org/packages/LiteVerify.Extensions.Microsoft.DependencyInjection) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Extensions.Microsoft.DependencyInjection.svg)](https://www.nuget.org/packages/LiteVerify.Extensions.Microsoft.DependencyInjection) | Swapping `TimeProvider` for `SimulatedClock` in any `IServiceCollection` without installing LiteBus |
+| [`LiteVerify.Fixtures.Containers`](https://www.nuget.org/packages/LiteVerify.Fixtures.Containers) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Fixtures.Containers.svg)](https://www.nuget.org/packages/LiteVerify.Fixtures.Containers) | Building lazy session-shared Docker/Testcontainers fixtures with cached availability probing and external-host switching |
 | [`LiteVerify.Fixtures.PostgreSql`](https://www.nuget.org/packages/LiteVerify.Fixtures.PostgreSql) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Fixtures.PostgreSql.svg)](https://www.nuget.org/packages/LiteVerify.Fixtures.PostgreSql) | Verifying real PostgreSQL 18 schemas, constraints, locks, and races with `FILE_COPY` templates and savepoints |
+| [`LiteVerify.Fixtures.SqlServer`](https://www.nuget.org/packages/LiteVerify.Fixtures.SqlServer) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Fixtures.SqlServer.svg)](https://www.nuget.org/packages/LiteVerify.Fixtures.SqlServer) | Verifying real SQL Server 2022 schemas with pooled savepoints, isolated per-lease databases, and read-only leases |
+| [`LiteVerify.Fixtures.MySql`](https://www.nuget.org/packages/LiteVerify.Fixtures.MySql) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Fixtures.MySql.svg)](https://www.nuget.org/packages/LiteVerify.Fixtures.MySql) | Verifying real MySQL 8.4 schemas with pooled savepoints, isolated per-lease databases, and read-only leases |
 | [`LiteVerify.Fixtures.Sqlite`](https://www.nuget.org/packages/LiteVerify.Fixtures.Sqlite) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Fixtures.Sqlite.svg)](https://www.nuget.org/packages/LiteVerify.Fixtures.Sqlite) | Verifying real SQLite schemas and WAL concurrency with quiesced snapshots and `/dev/shm` clones |
+| [`LiteVerify.Fixtures.RabbitMq`](https://www.nuget.org/packages/LiteVerify.Fixtures.RabbitMq) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Fixtures.RabbitMq.svg)](https://www.nuget.org/packages/LiteVerify.Fixtures.RabbitMq) | Verifying real RabbitMQ 4 messaging with unique per-lease queue/exchange prefixes and cleanup on disposal |
+| [`LiteVerify.Fixtures.Kafka`](https://www.nuget.org/packages/LiteVerify.Fixtures.Kafka) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Fixtures.Kafka.svg)](https://www.nuget.org/packages/LiteVerify.Fixtures.Kafka) | Verifying real Kafka-compatible messaging on Redpanda (default) or Confluent Kafka with tracked topic leases |
 | [`LiteVerify.Fixtures.Workspace`](https://www.nuget.org/packages/LiteVerify.Fixtures.Workspace) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Fixtures.Workspace.svg)](https://www.nuget.org/packages/LiteVerify.Fixtures.Workspace) | Running tests with isolated temporary directories, pre-baked git repo templates, worktrees, and processes |
 | [`LiteVerify.Fixtures.Roslyn`](https://www.nuget.org/packages/LiteVerify.Fixtures.Roslyn) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Fixtures.Roslyn.svg)](https://www.nuget.org/packages/LiteVerify.Fixtures.Roslyn) | Verifying Roslyn compilations, diagnostic analyzers, and incremental source generators without xUnit |
 | [`LiteVerify.Snapshots`](https://www.nuget.org/packages/LiteVerify.Snapshots) | [![NuGet](https://img.shields.io/nuget/v/LiteVerify.Snapshots.svg)](https://www.nuget.org/packages/LiteVerify.Snapshots) | Comparing normalized text and JSON golden snapshots with unified diffs and `--update-snapshots` |

@@ -13,8 +13,13 @@ Read this file before changing source code, project files, analyzers, documentat
 | `src/LiteVerify.SourceGen/` | Roslyn incremental manifest generator (`netstandard2.0`), `LV1001`-`LV1007` analyzers, `AnalyzerReleases` tracking, and `buildTransitive/LiteVerify.SourceGen.props` | `VerificationManifestGenerator`, `VerificationRulesAnalyzer` |
 | `src/LiteVerify.TestingPlatform/` | Thin `Microsoft.Testing.Platform` `ITestFramework` adapter, CLI argument parser, `ICommandLineOptionsProvider`, TRX integration, and `buildTransitive/LiteVerify.TestingPlatform.props` | `LiteVerifyApplication` |
 | `src/LiteVerify.Extensions.Microsoft.DependencyInjection/` | `IServiceCollection` extensions wiring `SimulatedClock` as `TimeProvider` | `LiteVerifyServiceCollectionExtensions` (`UseLiteVerifyClock`, `AddLiteVerifyClock`) |
+| `src/LiteVerify.Fixtures.Containers/` | Reusable Docker/Testcontainers fixture foundation with cached daemon probing, host modes, lazy container lifecycle, lease serialization, and resource naming | `ContainerFixture<TContainer, TState>`, `ContainerHostMode`, `DockerAvailabilityProbe`, `LeaseIdentifier` |
 | `src/LiteVerify.Fixtures.PostgreSql/` | Shared PostgreSQL 18 server (`LITEVERIFY_POSTGRES_URL` or `tmpfs` container), schema-hash cached `FILE_COPY` templates, warm savepoint pools, and isolated clones | `LiteVerifyPostgresExtensions`, `PostgresServer`, `PostgresHostOptions`, `PostgresHostMode`, `PostgresTemplate<TState>` |
+| `src/LiteVerify.Fixtures.SqlServer/` | Shared SQL Server 2022 server (`LITEVERIFY_SQLSERVER_URL` or managed container), pooled savepoints, isolated per-lease databases, and read-only leases | `LiteVerifySqlServerExtensions`, `SqlServerServer`, `SqlServerHostOptions`, `SqlServerTemplate<TState>`, `SqlServerDatabaseFixture` |
+| `src/LiteVerify.Fixtures.MySql/` | Shared MySQL 8.4 server (`LITEVERIFY_MYSQL_URL` or managed container), pooled savepoints, isolated per-lease databases, and read-only leases | `LiteVerifyMySqlExtensions`, `MySqlServer`, `MySqlHostOptions`, `MySqlTemplate<TState>`, `MySqlDatabaseFixture` |
 | `src/LiteVerify.Fixtures.Sqlite/` | Quiesced WAL SQLite template snapshots, `/dev/shm` `tmpfs` clones, pooled savepoints, and read-only leases | `LiteVerifySqliteExtensions`, `SqliteTemplateOptions`, `SqliteStorageMode`, `SqliteTemplate<TState>` |
+| `src/LiteVerify.Fixtures.RabbitMq/` | Shared RabbitMQ 4 broker (`LITEVERIFY_RABBITMQ_URL` or managed container) with unique per-lease queue/exchange prefixes and disposal cleanup | `LiteVerifyRabbitMqExtensions`, `RabbitMqFixture`, `RabbitMqHostOptions`, `RabbitMqLease` |
+| `src/LiteVerify.Fixtures.Kafka/` | Shared Redpanda / Confluent Kafka broker (`LITEVERIFY_KAFKA_BOOTSTRAP_SERVERS` or managed container) with metadata warmup and tracked topic cleanup | `LiteVerifyKafkaExtensions`, `KafkaFixture`, `KafkaHostOptions`, `KafkaBrokerKind`, `KafkaLease` |
 | `src/LiteVerify.Fixtures.Workspace/` | Isolated temporary directories, pre-baked git repository templates, worktrees, and process execution utilities | `WorkspaceDirectory`, `GitRepoTemplate<TState>`, `GitWorktreeLease`, `ProcessRunner`, `ProcessResult` |
 | `src/LiteVerify.Fixtures.Roslyn/` | Zero-xUnit Roslyn compilation, diagnostic analyzer, and incremental source generator verification fixture | `RoslynCompilationFactory`, `RoslynVerifier`, `ExpectedDiagnostic`, `GeneratorRunSummary` |
 | `src/LiteVerify.Snapshots/` | NativeAOT-compatible golden snapshot verification with line-ending and JSON normalization, unified diffs, and update mode | `ExpectSnapshot`, `SnapshotOptions`, `SnapshotSettings`, `UnifiedDiffFormatter` |
@@ -22,7 +27,7 @@ Read this file before changing source code, project files, analyzers, documentat
 | `src/LiteVerify.Harnesses.LiteBus/` | Deterministic in-process LiteBus 8.3 host, synchronous outbox driver, virtual-clock recurring job driver, and fault-injecting dispatcher | `LiteBusVerificationHost`, `OutboxDriver`, `RecurringJobDriver`, `FaultInjectingOutboxDispatcher`, `LiteVerifyLiteBusServiceExtensions` |
 | `tests/LiteVerify.Analyzers.Verify/` | Self-hosted Roslyn compilation verification for `LV1001`-`LV1007` and JSON report/analyzer edge cases | `AnalyzerRulesVerification` |
 | `tests/LiteVerify.Verification/` | Self-hosted LiteVerify verification suite covering core runtime, assertions, determinism, snapshots, and fixtures | Executable test host |
-| `smoke/` | End-to-end JIT and `PublishAot=true` smoke suites (`LiteVerify.Smoke`, `LiteVerify.Smoke.Sqlite`, `LiteVerify.Smoke.LiteBus`, `LiteVerify.Smoke.PostgreSql`) and 150-table stress benchmark (`LiteVerify.Bench.HeavyPostgres`) | Executable test hosts |
+| `smoke/` | End-to-end JIT and `PublishAot=true` smoke suites (`LiteVerify.Smoke`, `LiteVerify.Smoke.Sqlite`, `LiteVerify.Smoke.LiteBus`, `LiteVerify.Smoke.PostgreSql`, `LiteVerify.Smoke.Containers`) and 150-table stress benchmark (`LiteVerify.Bench.HeavyPostgres`) | Executable test hosts |
 | `docs/` | Guides and reference documentation synced to shipped code | [docs/README.md](docs/README.md) |
 | `scripts/` | NuGet package verification and consumer smoke script (`verify-packages.sh`) | CI and local release checks |
 | `.github/` | CI, release publishing, Dependabot, CODEOWNERS, and issue/PR templates | `ci.yml`, `release.yml` |
@@ -65,6 +70,7 @@ dotnet run --project smoke/LiteVerify.Smoke/LiteVerify.Smoke.csproj -c Release -
 dotnet run --project smoke/LiteVerify.Smoke.Sqlite/LiteVerify.Smoke.Sqlite.csproj -c Release --no-build
 dotnet run --project smoke/LiteVerify.Smoke.LiteBus/LiteVerify.Smoke.LiteBus.csproj -c Release --no-build
 dotnet run --project smoke/LiteVerify.Smoke.PostgreSql/LiteVerify.Smoke.PostgreSql.csproj -c Release --no-build
+dotnet run --project smoke/LiteVerify.Smoke.Containers/LiteVerify.Smoke.Containers.csproj -c Release --no-build
 dotnet publish smoke/LiteVerify.Smoke/LiteVerify.Smoke.csproj -c Release -p:SmokeAot=true
 dotnet publish smoke/LiteVerify.Smoke.Sqlite/LiteVerify.Smoke.Sqlite.csproj -c Release -p:SmokeAot=true
 ./scripts/verify-packages.sh
@@ -77,7 +83,7 @@ Execute both published NativeAOT binaries (`smoke/LiteVerify.Smoke/bin/Release/n
 - Version prefix lives in `src/Directory.Build.props` (`<VersionPrefix>`). `MtpTestFramework.Version` reads the assembly version automatically.
 - Update `src/LiteVerify.SourceGen/AnalyzerReleases.Unshipped.md` (and move entries to `AnalyzerReleases.Shipped.md` on release) whenever adding or changing `LV1xxx` rules, and update `docs/analyzers.md`.
 - Record every user-visible change under `## v<version>` in [CHANGELOG.md](CHANGELOG.md) before tagging.
-- Pushing a `v*` tag triggers `.github/workflows/release.yml`, which requires a green CI run on the exact tagged commit, verifies the changelog heading, signs and packs all 12 NuGet packages, validates every `.nupkg`/`.snupkg`, publishes to NuGet.org (OIDC) and GitHub Packages, and creates the GitHub Release.
+- Pushing a `v*` tag triggers `.github/workflows/release.yml`, which requires a green CI run on the exact tagged commit, verifies the changelog heading, signs and packs all 17 NuGet packages, validates every `.nupkg`/`.snupkg`, publishes to NuGet.org (OIDC) and GitHub Packages, and creates the GitHub Release.
 
 ## Authoritative References
 

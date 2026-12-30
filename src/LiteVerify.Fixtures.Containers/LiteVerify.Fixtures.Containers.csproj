@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Reusable Docker and Testcontainers fixture foundation for LiteVerify: cached daemon availability probing, Auto/External/Container host modes, lazy session-shared containers, optional lease serialization, and resource naming.</Description>
+    <PackageTags>liteverify;testing;fixtures;containers;docker;testcontainers;isolation;nativeaot</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LiteVerify.Abstractions\LiteVerify.Abstractions.csproj" />
+    <ProjectReference Include="..\LiteVerify\LiteVerify.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Testcontainers" />
+  </ItemGroup>
+</Project>

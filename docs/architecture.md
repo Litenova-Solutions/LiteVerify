@@ -1,6 +1,6 @@
 # Architecture and Canonical Vocabulary
 
-LiteVerify is structured as twelve single-responsibility packages whose dependencies point strictly inward toward `LiteVerify.Abstractions`. Optional packages use a role-explicit naming grammar (`Fixtures.*`, `Theorems.*`, `Harnesses.*`, `Extensions.*`, and role packages such as `LiteVerify.Snapshots`) so each package's purpose is clear from its name alone.
+LiteVerify is structured as seventeen single-responsibility packages whose dependencies point strictly inward toward `LiteVerify.Abstractions`. Optional packages use a role-explicit naming grammar (`Fixtures.*`, `Theorems.*`, `Harnesses.*`, `Extensions.*`, and role packages such as `LiteVerify.Snapshots`) so each package's purpose is clear from its name alone.
 
 ## Package Graph
 
@@ -11,8 +11,13 @@ flowchart TB
     SG["LiteVerify.SourceGen (Manifest Generator + LV1001-LV1007)"]
     MTP["LiteVerify.TestingPlatform (MTP ITestFramework + CLI + TRX)"]
     DI["LiteVerify.Extensions.Microsoft.DependencyInjection"]
+    CT["LiteVerify.Fixtures.Containers (Docker Probe + ContainerFixture)"]
     PG["LiteVerify.Fixtures.PostgreSql (PG 18 FILE_COPY + Savepoints)"]
+    MS["LiteVerify.Fixtures.SqlServer (SQL Server 2022 Templates + Savepoints)"]
+    MY["LiteVerify.Fixtures.MySql (MySQL 8.4 Templates + Savepoints)"]
     SQ["LiteVerify.Fixtures.Sqlite (WAL Snapshots + /dev/shm)"]
+    RMQ["LiteVerify.Fixtures.RabbitMq (RabbitMQ 4 Leases + Cleanup)"]
+    KAF["LiteVerify.Fixtures.Kafka (Redpanda / Kafka Leases + Cleanup)"]
     WS["LiteVerify.Fixtures.Workspace (Temp Dirs, Git Templates, Processes)"]
     RS["LiteVerify.Fixtures.Roslyn (Analyzer & Generator Verification)"]
     SN["LiteVerify.Snapshots (Golden Snapshots + Unified Diffs)"]
@@ -25,8 +30,13 @@ flowchart TB
     MTP --> Abs
     DI --> Core
     DI --> Abs
-    PG --> Core
-    PG --> Abs
+    CT --> Core
+    CT --> Abs
+    PG --> CT
+    MS --> CT
+    MY --> CT
+    RMQ --> CT
+    KAF --> CT
     SQ --> Core
     SQ --> Abs
     WS --> Abs
@@ -48,8 +58,13 @@ flowchart TB
 | `LiteVerify.SourceGen` | Compile-time manifest generator (`IVerificationManifest`) and `LV1001`-`LV1007` analyzers | `Microsoft.CodeAnalysis.CSharp` (`PrivateAssets=all`) |
 | `LiteVerify.TestingPlatform` | `Microsoft.Testing.Platform` `ITestFramework` adapter, CLI argument parser, `ICommandLineOptionsProvider`, and TRX support | `Microsoft.Testing.Platform`, `Microsoft.Testing.Extensions.TrxReport` |
 | `LiteVerify.Extensions.Microsoft.DependencyInjection` | `IServiceCollection` extensions wiring `SimulatedClock` as `TimeProvider` | None (uses .NET 11 built-in DI abstractions) |
+| `LiteVerify.Fixtures.Containers` | Shared Docker availability probe, `ContainerHostMode`, lazy session-shared `ContainerFixture<TContainer, TState>`, optional lease serialization, and `LeaseIdentifier` | `Testcontainers` |
 | `LiteVerify.Fixtures.PostgreSql` | Shared PostgreSQL 18 server, schema-hash cached `FILE_COPY` templates, warm savepoint pools, and isolated clones | `Npgsql`, `Testcontainers.PostgreSql` |
+| `LiteVerify.Fixtures.SqlServer` | Shared SQL Server 2022 server, pooled savepoints, isolated per-lease databases, and read-only leases | `Microsoft.Data.SqlClient`, `Testcontainers.MsSql` |
+| `LiteVerify.Fixtures.MySql` | Shared MySQL 8.4 server, pooled savepoints, isolated per-lease databases, and read-only leases | `MySqlConnector`, `Testcontainers.MySql` |
 | `LiteVerify.Fixtures.Sqlite` | Quiesced WAL SQLite template snapshots, `/dev/shm` `tmpfs` clones, savepoint pools, and read-only leases | `Microsoft.Data.Sqlite` |
+| `LiteVerify.Fixtures.RabbitMq` | Shared RabbitMQ 4 broker leasing unique queue, exchange, and routing-key prefixes with disposal cleanup | `RabbitMQ.Client`, `Testcontainers.RabbitMq` |
+| `LiteVerify.Fixtures.Kafka` | Shared Redpanda / Confluent Kafka broker with metadata warmup and tracked topic cleanup | `Confluent.Kafka`, `Testcontainers.Kafka`, `Testcontainers.Redpanda` |
 | `LiteVerify.Fixtures.Workspace` | Isolated temporary directories, pre-baked git repository templates, worktrees, and process runner utilities | None |
 | `LiteVerify.Fixtures.Roslyn` | Zero-xUnit Roslyn compilation, diagnostic analyzer, and incremental source generator verification | `Microsoft.CodeAnalysis.CSharp` |
 | `LiteVerify.Snapshots` | NativeAOT-compatible golden snapshot verification with line-ending/JSON normalization, unified diffs, and update mode | None |
