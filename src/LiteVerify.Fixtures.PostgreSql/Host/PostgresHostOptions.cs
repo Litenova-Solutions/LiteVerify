@@ -34,4 +34,10 @@ public sealed class PostgresHostOptions
     ///     Default Docker image tag when <see cref="PostgresHostMode.Auto" /> falls back to a container.
     /// </summary>
     public string DefaultImage { get; init; } = "postgres:18-alpine";
+
+    /// <summary>
+    ///     Environment variable inspected in <see cref="PostgresHostMode.Auto" /> mode to reuse a pre-started
+    ///     PostgreSQL server.
+    /// </summary>
+    public string ExternalEndpointEnvironmentVariable { get; init; } = PostgresServer.ExternalUrlEnvironmentVariable;
 }

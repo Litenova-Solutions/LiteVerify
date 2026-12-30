@@ -31,6 +31,21 @@ public static class LiteVerifyPostgresExtensions
     }
 
     /// <summary>
+    ///     Creates and registers a single shared <see cref="PostgresServer" /> together with the default
+    ///     <see cref="PostgresDatabaseFixture" /> exposing isolated empty databases per lease.
+    /// </summary>
+    /// <param name="builder">The verification builder.</param>
+    /// <param name="options">Optional PostgreSQL host options.</param>
+    /// <returns>The same builder instance.</returns>
+    public static LiteVerifyBuilder UsePostgreSql(
+        this LiteVerifyBuilder builder,
+        PostgresHostOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        return builder.UsePostgreSql(options, static registration => registration.RegisterDatabaseFixture());
+    }
+
+    /// <summary>
     ///     Fluent registration scope binding <see cref="PostgresTemplate{TState}" /> fixtures to one shared server.
     /// </summary>
     public sealed class PostgresRegistration
@@ -74,6 +89,16 @@ public static class LiteVerifyPostgresExtensions
             ArgumentNullException.ThrowIfNull(factory);
             _builder.RegisterFixture<TTemplate, TState>(() => factory(_server));
             return this;
+        }
+
+        /// <summary>
+        ///     Registers the default <see cref="PostgresDatabaseFixture" /> exposing isolated empty databases per lease.
+        /// </summary>
+        /// <returns>This registration scope.</returns>
+        public PostgresRegistration RegisterDatabaseFixture()
+        {
+            return RegisterTemplate<PostgresDatabaseFixture, PostgresLeaseContext>(
+                static server => new PostgresDatabaseFixture(server));
         }
     }
 }

@@ -35,7 +35,7 @@ public sealed class RabbitMqHostOptions
     /// <summary>
     ///     Environment variable inspected in <see cref="ContainerHostMode.Auto" /> mode for an external AMQP URL.
     /// </summary>
-    public string ExternalConnectionStringEnvironmentVariable { get; init; } = RabbitMqFixture.ExternalUrlEnvironmentVariable;
+    public string ExternalEndpointEnvironmentVariable { get; init; } = RabbitMqFixture.DefaultExternalEndpointEnvironmentVariable;
 
     /// <summary>
     ///     Maximum time allowed for managed RabbitMQ container startup.

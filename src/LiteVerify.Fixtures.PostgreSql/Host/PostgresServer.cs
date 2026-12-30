@@ -116,7 +116,7 @@ public sealed class PostgresServer : IAsyncDisposable
                     ? FixtureAvailability.Unavailable("LITEVERIFY_POSTGRES_URL is not configured for PostgresHostMode.External.")
                     : FixtureAvailability.Available;
             }
-            else if (ResolveExternalConnectionString(Options.Mode) is not null)
+            else if (ResolveExternalConnectionString(Options) is not null)
             {
                 result = FixtureAvailability.Available;
             }
@@ -159,7 +159,7 @@ public sealed class PostgresServer : IAsyncDisposable
                 return;
             }
 
-            var externalUrl = ResolveExternalConnectionString(Options.Mode);
+            var externalUrl = ResolveExternalConnectionString(Options);
             if (externalUrl is not null)
             {
                 _baseConnectionString = externalUrl;
@@ -255,18 +255,19 @@ public sealed class PostgresServer : IAsyncDisposable
     /// <summary>
     ///     Resolves an external PostgreSQL connection string when configured via mode or environment variable.
     /// </summary>
-    /// <param name="mode">The configured host mode.</param>
+    /// <param name="options">The configured host options.</param>
     /// <returns>The external connection string, or <see langword="null" />.</returns>
-    private static string? ResolveExternalConnectionString(PostgresHostMode mode)
+    private static string? ResolveExternalConnectionString(PostgresHostOptions options)
     {
-        if (mode is PostgresHostMode.ExternalMode external)
+        if (options.Mode is PostgresHostMode.ExternalMode external)
         {
             return external.ConnectionString;
         }
 
-        if (mode is PostgresHostMode.AutoMode)
+        if (options.Mode is PostgresHostMode.AutoMode &&
+            !string.IsNullOrWhiteSpace(options.ExternalEndpointEnvironmentVariable))
         {
-            var env = Environment.GetEnvironmentVariable(ExternalUrlEnvironmentVariable);
+            var env = Environment.GetEnvironmentVariable(options.ExternalEndpointEnvironmentVariable);
             if (!string.IsNullOrWhiteSpace(env))
             {
                 return env.Trim();

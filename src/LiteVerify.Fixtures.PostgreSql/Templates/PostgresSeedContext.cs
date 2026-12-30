@@ -35,7 +35,7 @@ public sealed class PostgresSeedContext
     /// </summary>
     /// <param name="cancellationToken">Cancels opening.</param>
     /// <returns>An open PostgreSQL connection.</returns>
-    public async ValueTask<NpgsqlConnection> OpenConnectionAsync(CancellationToken cancellationToken)
+    public async ValueTask<NpgsqlConnection> OpenConnectionAsync(CancellationToken cancellationToken = default)
     {
         var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);

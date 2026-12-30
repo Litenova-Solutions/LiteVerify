@@ -40,7 +40,7 @@ public sealed class SqlServerSeedContext
     /// </summary>
     /// <param name="cancellationToken">Cancels opening.</param>
     /// <returns>An open SQL Server connection.</returns>
-    public async ValueTask<SqlConnection> OpenConnectionAsync(CancellationToken cancellationToken)
+    public async ValueTask<SqlConnection> OpenConnectionAsync(CancellationToken cancellationToken = default)
     {
         var connection = new SqlConnection(ConnectionString);
         try

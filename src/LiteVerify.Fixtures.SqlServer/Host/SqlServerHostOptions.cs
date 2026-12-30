@@ -22,7 +22,7 @@ public sealed class SqlServerHostOptions
     ///     Environment variable inspected in <see cref="ContainerHostMode.Auto" /> mode to reuse a pre-started
     ///     external SQL Server instance.
     /// </summary>
-    public string ExternalConnectionStringEnvironmentVariable { get; init; } = SqlServerServer.ExternalUrlEnvironmentVariable;
+    public string ExternalEndpointEnvironmentVariable { get; init; } = SqlServerServer.DefaultExternalEndpointEnvironmentVariable;
 
     /// <summary>
     ///     Maximum duration allowed for a managed SQL Server container to start and accept connections.

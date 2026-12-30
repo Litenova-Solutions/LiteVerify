@@ -14,29 +14,29 @@ public sealed class MySqlLeaseContext
     /// </summary>
     /// <param name="databaseName">The isolated database name serving this lease.</param>
     /// <param name="connectionString">The database connection string targeting <paramref name="databaseName" />.</param>
-    /// <param name="serverConnectionString">The server maintenance connection string.</param>
+    /// <param name="maintenanceConnectionString">The server maintenance connection string.</param>
     /// <param name="isolation">The active isolation mode.</param>
     /// <param name="savepointConnection">The open connection holding the active transaction in savepoint mode.</param>
     /// <param name="savepointTransaction">The active transaction rolled back on lease disposal in savepoint mode.</param>
     /// <exception cref="ArgumentException">
     ///     Thrown when <paramref name="databaseName" />, <paramref name="connectionString" />, or
-    ///     <paramref name="serverConnectionString" /> is <see langword="null" />, empty, or whitespace.
+    ///     <paramref name="maintenanceConnectionString" /> is <see langword="null" />, empty, or whitespace.
     /// </exception>
     public MySqlLeaseContext(
         string databaseName,
         string connectionString,
-        string serverConnectionString,
+        string maintenanceConnectionString,
         IsolationMode isolation,
         MySqlConnection? savepointConnection = null,
         MySqlTransaction? savepointTransaction = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databaseName);
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
-        ArgumentException.ThrowIfNullOrWhiteSpace(serverConnectionString);
+        ArgumentException.ThrowIfNullOrWhiteSpace(maintenanceConnectionString);
 
         DatabaseName = databaseName;
         ConnectionString = connectionString;
-        ServerConnectionString = serverConnectionString;
+        MaintenanceConnectionString = maintenanceConnectionString;
         Isolation = isolation;
         SavepointConnection = savepointConnection;
         SavepointTransaction = savepointTransaction;
@@ -53,9 +53,9 @@ public sealed class MySqlLeaseContext
     public string ConnectionString { get; }
 
     /// <summary>
-    ///     Base connection string targeting the shared MySQL server.
+    ///     Base maintenance connection string targeting the shared MySQL server.
     /// </summary>
-    public string ServerConnectionString { get; }
+    public string MaintenanceConnectionString { get; }
 
     /// <summary>
     ///     Active isolation mode.

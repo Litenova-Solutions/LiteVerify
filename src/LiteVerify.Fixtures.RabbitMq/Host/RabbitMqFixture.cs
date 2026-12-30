@@ -10,12 +10,12 @@ namespace LiteVerify.Fixtures.RabbitMq.Host;
 /// <summary>
 ///     Session-shared RabbitMQ container fixture leasing unique queue, exchange, and routing-key prefixes per test.
 /// </summary>
-public class RabbitMqFixture : ContainerFixture<RabbitMqContainer, RabbitMqLease>
+public sealed class RabbitMqFixture : ContainerFixture<RabbitMqContainer, RabbitMqLease>
 {
     /// <summary>
     ///     Default environment variable name inspected in <see cref="ContainerHostMode.Auto" /> mode for an external AMQP URL.
     /// </summary>
-    public const string ExternalUrlEnvironmentVariable = "LITEVERIFY_RABBITMQ_URL";
+    public const string DefaultExternalEndpointEnvironmentVariable = "LITEVERIFY_RABBITMQ_URL";
 
     /// <summary>
     ///     Host options controlling image, credentials, prefix, timeout, and external URL resolution.
@@ -41,7 +41,7 @@ public class RabbitMqFixture : ContainerFixture<RabbitMqContainer, RabbitMqLease
     protected override ContainerHostMode HostMode => _options.Mode;
 
     /// <inheritdoc />
-    protected override string? ExternalEndpointEnvironmentVariable => _options.ExternalConnectionStringEnvironmentVariable;
+    protected override string? ExternalEndpointEnvironmentVariable => _options.ExternalEndpointEnvironmentVariable;
 
     /// <inheritdoc />
     protected override TimeSpan StartupTimeout => _options.StartupTimeout;

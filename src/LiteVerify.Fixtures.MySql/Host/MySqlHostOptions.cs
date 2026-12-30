@@ -35,7 +35,7 @@ public sealed class MySqlHostOptions
     /// <summary>
     ///     Environment variable inspected in <see cref="ContainerHostMode.Auto" /> mode for an external MySQL connection string.
     /// </summary>
-    public string ExternalConnectionStringEnvironmentVariable { get; init; } = MySqlServer.ExternalUrlEnvironmentVariable;
+    public string ExternalEndpointEnvironmentVariable { get; init; } = MySqlServer.DefaultExternalEndpointEnvironmentVariable;
 
     /// <summary>
     ///     Maximum wait duration allowed for a managed MySQL container to start and become ready.

@@ -14,21 +14,21 @@ public sealed class SqlServerLeaseContext
     /// </summary>
     /// <param name="databaseName">The isolated database name serving this lease.</param>
     /// <param name="connectionString">The connection string targeting the lease database.</param>
-    /// <param name="masterConnectionString">The connection string targeting the <c>master</c> database.</param>
+    /// <param name="maintenanceConnectionString">The connection string targeting the <c>master</c> database.</param>
     /// <param name="isolation">The active isolation mode.</param>
     /// <param name="savepointConnection">The open connection holding the active transaction in savepoint mode.</param>
     /// <param name="savepointTransaction">The active transaction rolled back on lease disposal in savepoint mode.</param>
     public SqlServerLeaseContext(
         string databaseName,
         string connectionString,
-        string masterConnectionString,
+        string maintenanceConnectionString,
         IsolationMode isolation,
         SqlConnection? savepointConnection = null,
         SqlTransaction? savepointTransaction = null)
     {
         DatabaseName = databaseName;
         ConnectionString = connectionString;
-        MasterConnectionString = masterConnectionString;
+        MaintenanceConnectionString = maintenanceConnectionString;
         Isolation = isolation;
         SavepointConnection = savepointConnection;
         SavepointTransaction = savepointTransaction;
@@ -47,7 +47,7 @@ public sealed class SqlServerLeaseContext
     /// <summary>
     ///     Connection string targeting the <c>master</c> maintenance database on the same server.
     /// </summary>
-    public string MasterConnectionString { get; }
+    public string MaintenanceConnectionString { get; }
 
     /// <summary>
     ///     Active isolation mode.

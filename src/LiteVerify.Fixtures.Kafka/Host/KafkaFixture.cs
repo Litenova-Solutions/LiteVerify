@@ -14,13 +14,13 @@ namespace LiteVerify.Fixtures.Kafka.Host;
 ///     Session-shared Kafka-compatible broker fixture (Redpanda by default, Confluent Platform Kafka when configured)
 ///     leasing unique topic and consumer group names per test with best-effort topic cleanup on disposal.
 /// </summary>
-public class KafkaFixture : ContainerFixture<IContainer, KafkaLease>
+public sealed class KafkaFixture : ContainerFixture<IContainer, KafkaLease>
 {
     /// <summary>
     ///     Default environment variable inspected in <see cref="ContainerHostMode.Auto" /> mode for an external
     ///     bootstrap server list.
     /// </summary>
-    public const string ExternalUrlEnvironmentVariable = "LITEVERIFY_KAFKA_BOOTSTRAP_SERVERS";
+    public const string DefaultExternalEndpointEnvironmentVariable = "LITEVERIFY_KAFKA_BOOTSTRAP_SERVERS";
 
     /// <summary>
     ///     Host configuration controlling broker family, image tags, timeouts, and naming.
@@ -47,7 +47,7 @@ public class KafkaFixture : ContainerFixture<IContainer, KafkaLease>
 
     /// <inheritdoc />
     protected override string? ExternalEndpointEnvironmentVariable =>
-        _options.ExternalBootstrapServersEnvironmentVariable;
+        _options.ExternalEndpointEnvironmentVariable;
 
     /// <inheritdoc />
     protected override TimeSpan StartupTimeout => _options.StartupTimeout;

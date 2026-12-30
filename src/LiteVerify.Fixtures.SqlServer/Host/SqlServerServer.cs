@@ -9,17 +9,17 @@ namespace LiteVerify.Fixtures.SqlServer.Host;
 ///     Thread-safe single shared SQL Server instance reused across every template and lease in a verification session.
 /// </summary>
 /// <remarks>
-///     In <see cref="ContainerHostMode.Auto" /> mode, startup connects to the configured external connection string
-///     environment variable (<see cref="ExternalUrlEnvironmentVariable" /> by default) when set; otherwise it launches
-///     one managed SQL Server container. Disposing the server stops and removes any container it started while leaving
-///     external servers untouched.
+///     In <see cref="ContainerHostMode.Auto" /> mode, startup connects to the configured external endpoint
+///     environment variable (<see cref="DefaultExternalEndpointEnvironmentVariable" /> by default) when set; otherwise it
+///     launches one managed SQL Server container. Disposing the server stops and removes any container it started
+///     while leaving external servers untouched.
 /// </remarks>
 public sealed class SqlServerServer : IAsyncDisposable
 {
     /// <summary>
     ///     Default environment variable allowing runs to reuse a pre-started SQL Server instance with zero container startup.
     /// </summary>
-    public const string ExternalUrlEnvironmentVariable = "LITEVERIFY_SQLSERVER_URL";
+    public const string DefaultExternalEndpointEnvironmentVariable = "LITEVERIFY_SQLSERVER_URL";
 
     /// <summary>
     ///     Serializes lazy startup.
@@ -88,7 +88,7 @@ public sealed class SqlServerServer : IAsyncDisposable
     /// </summary>
     /// <remarks>
     ///     Returns <see cref="FixtureAvailability.Available" /> when an external connection string resolves from
-    ///     <see cref="SqlServerHostOptions.Mode" /> or <see cref="SqlServerHostOptions.ExternalConnectionStringEnvironmentVariable" />;
+    ///     <see cref="SqlServerHostOptions.Mode" /> or <see cref="SqlServerHostOptions.ExternalEndpointEnvironmentVariable" />;
     ///     otherwise delegates to <see cref="DockerAvailabilityProbe.Default" />. The result is memoized per instance.
     /// </remarks>
     /// <param name="cancellationToken">Cancels probing.</param>
@@ -113,7 +113,7 @@ public sealed class SqlServerServer : IAsyncDisposable
                 return existing;
             }
 
-            var externalEndpoint = Options.Mode.ResolveExternalEndpoint(Options.ExternalConnectionStringEnvironmentVariable);
+            var externalEndpoint = Options.Mode.ResolveExternalEndpoint(Options.ExternalEndpointEnvironmentVariable);
             var result = externalEndpoint is not null
                 ? FixtureAvailability.Available
                 : await DockerAvailabilityProbe.Default.CheckAsync(cancellationToken).ConfigureAwait(false);
@@ -152,7 +152,7 @@ public sealed class SqlServerServer : IAsyncDisposable
                 return;
             }
 
-            var externalEndpoint = Options.Mode.ResolveExternalEndpoint(Options.ExternalConnectionStringEnvironmentVariable);
+            var externalEndpoint = Options.Mode.ResolveExternalEndpoint(Options.ExternalEndpointEnvironmentVariable);
             if (externalEndpoint is not null)
             {
                 _baseConnectionString = externalEndpoint;

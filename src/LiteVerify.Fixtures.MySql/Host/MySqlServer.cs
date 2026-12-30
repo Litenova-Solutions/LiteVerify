@@ -11,7 +11,7 @@ namespace LiteVerify.Fixtures.MySql.Host;
 /// </summary>
 /// <remarks>
 ///     In <see cref="ContainerHostMode.Auto" /> mode, startup connects to
-///     <see cref="MySqlHostOptions.ExternalConnectionStringEnvironmentVariable" /> when set; otherwise it launches one
+///     <see cref="MySqlHostOptions.ExternalEndpointEnvironmentVariable" /> when set; otherwise it launches one
 ///     managed <c>mysql:8.4</c> container. Disposing the server stops and removes any container it started while
 ///     leaving external servers untouched.
 /// </remarks>
@@ -20,7 +20,7 @@ public sealed class MySqlServer : IAsyncDisposable
     /// <summary>
     ///     Environment variable allowing runs to reuse a pre-started MySQL server with zero container startup.
     /// </summary>
-    public const string ExternalUrlEnvironmentVariable = "LITEVERIFY_MYSQL_URL";
+    public const string DefaultExternalEndpointEnvironmentVariable = "LITEVERIFY_MYSQL_URL";
 
     /// <summary>
     ///     Serializes lazy startup.
@@ -117,7 +117,7 @@ public sealed class MySqlServer : IAsyncDisposable
             }
 
             var externalEndpoint = Options.Mode.ResolveExternalEndpoint(
-                Options.ExternalConnectionStringEnvironmentVariable);
+                Options.ExternalEndpointEnvironmentVariable);
             var result = externalEndpoint is not null
                 ? FixtureAvailability.Available
                 : await DockerAvailabilityProbe.Default.CheckAsync(cancellationToken).ConfigureAwait(false);
@@ -157,7 +157,7 @@ public sealed class MySqlServer : IAsyncDisposable
             }
 
             var externalEndpoint = Options.Mode.ResolveExternalEndpoint(
-                Options.ExternalConnectionStringEnvironmentVariable);
+                Options.ExternalEndpointEnvironmentVariable);
             if (externalEndpoint is not null)
             {
                 _baseConnectionString = externalEndpoint;

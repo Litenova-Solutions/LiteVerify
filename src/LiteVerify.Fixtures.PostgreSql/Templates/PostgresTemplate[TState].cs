@@ -350,7 +350,7 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>, IFixtureA
         try
         {
             var state = await CreateLeaseStateAsync(
-                new PostgresLeaseContext(dbName, connStr, IsolationMode.Savepoint, connection, transaction),
+                new PostgresLeaseContext(dbName, connStr, IsolationMode.Savepoint, connection, transaction, _server.MaintenanceConnectionString),
                 cancellationToken).ConfigureAwait(false);
 
             return new FixtureLease<TState>(
@@ -393,7 +393,7 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>, IFixtureA
         try
         {
             var state = await CreateLeaseStateAsync(
-                new PostgresLeaseContext(dbName, connStr, IsolationMode.ClonedDatabase),
+                new PostgresLeaseContext(dbName, connStr, IsolationMode.ClonedDatabase, maintenanceConnectionString: _server.MaintenanceConnectionString),
                 cancellationToken).ConfigureAwait(false);
 
             return new FixtureLease<TState>(
@@ -428,7 +428,7 @@ public abstract class PostgresTemplate<TState> : ITestFixture<TState>, IFixtureA
         var dbName = await CloneTemplateAsync(templateName, "ro", cancellationToken).ConfigureAwait(false);
         var connStr = _server.BuildConnectionString(dbName);
         var state = await CreateLeaseStateAsync(
-            new PostgresLeaseContext(dbName, connStr, IsolationMode.ReadOnly),
+            new PostgresLeaseContext(dbName, connStr, IsolationMode.ReadOnly, maintenanceConnectionString: _server.MaintenanceConnectionString),
             cancellationToken).ConfigureAwait(false);
 
         return new FixtureLease<TState>(

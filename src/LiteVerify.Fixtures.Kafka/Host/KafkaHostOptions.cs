@@ -38,9 +38,9 @@ public sealed class KafkaHostOptions
 
     /// <summary>
     ///     Environment variable inspected in <see cref="ContainerHostMode.Auto" /> mode for an external bootstrap server list.
-    ///     Defaults to <see cref="KafkaFixture.ExternalUrlEnvironmentVariable" />.
+    ///     Defaults to <see cref="KafkaFixture.DefaultExternalEndpointEnvironmentVariable" />.
     /// </summary>
-    public string ExternalBootstrapServersEnvironmentVariable { get; init; } = KafkaFixture.ExternalUrlEnvironmentVariable;
+    public string ExternalEndpointEnvironmentVariable { get; init; } = KafkaFixture.DefaultExternalEndpointEnvironmentVariable;
 
     /// <summary>
     ///     Maximum time allowed for managed container startup.

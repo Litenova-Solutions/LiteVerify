@@ -15,6 +15,8 @@ return await LiteVerifyApplication.RunAsync(args, builder =>
                 UseTmpfs = true,
                 UseFileCopyStrategy = true,
             },
-            pg => pg.RegisterTemplate<BillingLedgerTemplate, BillingLedgerState>(
-                server => new BillingLedgerTemplate(server)));
+            pg => pg
+                .RegisterDatabaseFixture()
+                .RegisterTemplate<BillingLedgerTemplate, BillingLedgerState>(
+                    server => new BillingLedgerTemplate(server)));
 });

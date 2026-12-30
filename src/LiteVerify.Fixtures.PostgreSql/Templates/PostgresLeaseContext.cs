@@ -17,18 +17,21 @@ public sealed class PostgresLeaseContext
     /// <param name="isolation">The active isolation mode.</param>
     /// <param name="savepointConnection">The open connection holding the active transaction in savepoint mode.</param>
     /// <param name="savepointTransaction">The active transaction rolled back on lease disposal in savepoint mode.</param>
+    /// <param name="maintenanceConnectionString">Optional connection string targeting the <c>postgres</c> maintenance database.</param>
     public PostgresLeaseContext(
         string databaseName,
         string connectionString,
         IsolationMode isolation,
         NpgsqlConnection? savepointConnection = null,
-        NpgsqlTransaction? savepointTransaction = null)
+        NpgsqlTransaction? savepointTransaction = null,
+        string? maintenanceConnectionString = null)
     {
         DatabaseName = databaseName;
         ConnectionString = connectionString;
         Isolation = isolation;
         SavepointConnection = savepointConnection;
         SavepointTransaction = savepointTransaction;
+        MaintenanceConnectionString = maintenanceConnectionString;
     }
 
     /// <summary>
@@ -40,6 +43,11 @@ public sealed class PostgresLeaseContext
     ///     Connection string targeting the database serving this lease.
     /// </summary>
     public string ConnectionString { get; }
+
+    /// <summary>
+    ///     Connection string targeting the <c>postgres</c> maintenance database on the same server, when provided.
+    /// </summary>
+    public string? MaintenanceConnectionString { get; }
 
     /// <summary>
     ///     Active isolation mode.

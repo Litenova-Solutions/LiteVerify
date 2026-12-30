@@ -1,6 +1,7 @@
 using LiteVerify.Abstractions.Assertions;
 using LiteVerify.Abstractions.Attributes;
 using LiteVerify.Abstractions.Fixtures;
+using LiteVerify.Fixtures.PostgreSql.Templates;
 using Npgsql;
 
 namespace LiteVerify.Smoke.PostgreSql;
@@ -45,6 +46,22 @@ public sealed class PostgresSmokeSuite
 
         var winners = results.Count(updated => updated);
         Expect.That(winners).IsEqualTo(1);
+    }
+
+    [Test]
+    [UseFixture<PostgresDatabaseFixture>(Isolation = IsolationMode.ClonedDatabase)]
+    public async ValueTask DatabaseFixture_ProvidesEmptyIsolatedDatabaseAndMaintenanceString(
+        FixtureLease<PostgresLeaseContext> lease,
+        CancellationToken cancellationToken)
+    {
+        Expect.That(lease.State.DatabaseName).IsNotNullOrWhiteSpace();
+        Expect.That(lease.State.MaintenanceConnectionString).IsNotNullOrWhiteSpace();
+
+        await using var conn = new NpgsqlConnection(lease.State.ConnectionString);
+        await conn.OpenAsync(cancellationToken);
+        await using var cmd = new NpgsqlCommand("SELECT current_database();", conn);
+        var currentDb = (string)(await cmd.ExecuteScalarAsync(cancellationToken))!;
+        Expect.That(currentDb).IsEqualTo(lease.State.DatabaseName);
     }
 
     private static async Task<bool> TryBumpVersionAsync(
