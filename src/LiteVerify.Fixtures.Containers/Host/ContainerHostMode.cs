@@ -6,7 +6,7 @@ namespace LiteVerify.Fixtures.Containers.Host;
 public abstract class ContainerHostMode
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="ContainerHostMode" /> class.
+    ///     Restricts direct instantiation to the nested closed-union mode types.
     /// </summary>
     private ContainerHostMode()
     {

@@ -9,10 +9,16 @@ namespace LiteVerify.Fixtures.SqlServer.Host;
 ///     Thread-safe single shared SQL Server instance reused across every template and lease in a verification session.
 /// </summary>
 /// <remarks>
-///     In <see cref="ContainerHostMode.Auto" /> mode, startup connects to the configured external endpoint
-///     environment variable (<see cref="DefaultExternalEndpointEnvironmentVariable" /> by default) when set; otherwise it
-///     launches one managed SQL Server container. Disposing the server stops and removes any container it started
-///     while leaving external servers untouched.
+///     <para>
+///         In <see cref="ContainerHostMode.Auto" /> mode, startup connects to the configured external endpoint
+///         environment variable (<see cref="DefaultExternalEndpointEnvironmentVariable" /> by default) when set;
+///         otherwise it launches one managed SQL Server container. Disposing the server stops and removes any container
+///         it started while leaving external servers untouched.
+///     </para>
+///     <para>
+///         Managed container mode depends on Testcontainers, so this package targets JIT execution hosts rather than
+///         NativeAOT.
+///     </para>
 /// </remarks>
 public sealed class SqlServerServer : IAsyncDisposable
 {
@@ -57,7 +63,7 @@ public sealed class SqlServerServer : IAsyncDisposable
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="SqlServerServer" /> class.
+    ///     Creates a shared SQL Server instance configured by <paramref name="options" />.
     /// </summary>
     /// <param name="options">The server host options.</param>
     /// <exception cref="ArgumentNullException">
@@ -81,6 +87,9 @@ public sealed class SqlServerServer : IAsyncDisposable
     /// <summary>
     ///     Connection string targeting the <c>master</c> maintenance database.
     /// </summary>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when <see cref="EnsureStartedAsync" /> has not completed yet.
+    /// </exception>
     public string MaintenanceConnectionString => BuildConnectionString("master");
 
     /// <summary>
@@ -91,7 +100,7 @@ public sealed class SqlServerServer : IAsyncDisposable
     ///     <see cref="SqlServerHostOptions.Mode" /> or <see cref="SqlServerHostOptions.ExternalEndpointEnvironmentVariable" />;
     ///     otherwise delegates to <see cref="DockerAvailabilityProbe.Default" />. The result is memoized per instance.
     /// </remarks>
-    /// <param name="cancellationToken">Cancels probing.</param>
+    /// <param name="cancellationToken">Cancels probing while waiting for the availability gate or Docker probe.</param>
     /// <returns>The availability result.</returns>
     /// <exception cref="ObjectDisposedException">
     ///     Thrown when the server has already been disposed.
@@ -130,8 +139,8 @@ public sealed class SqlServerServer : IAsyncDisposable
     /// <summary>
     ///     Ensures the shared SQL Server instance is running and ready to accept connections.
     /// </summary>
-    /// <param name="cancellationToken">Cancels server startup.</param>
-    /// <returns>A task completing when the server is ready.</returns>
+    /// <param name="cancellationToken">Cancels server startup; any partially started container is disposed before rethrowing.</param>
+    /// <returns>Completes when the server is ready to accept connections.</returns>
     /// <exception cref="ObjectDisposedException">
     ///     Thrown when the server has already been disposed.
     /// </exception>
@@ -225,7 +234,7 @@ public sealed class SqlServerServer : IAsyncDisposable
     /// <summary>
     ///     Stops and disposes any managed container owned by this server.
     /// </summary>
-    /// <returns>A task representing cleanup completion.</returns>
+    /// <returns>Completes when any managed container has stopped and been disposed.</returns>
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)

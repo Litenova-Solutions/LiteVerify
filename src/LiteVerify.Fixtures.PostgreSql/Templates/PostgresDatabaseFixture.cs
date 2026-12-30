@@ -9,15 +9,21 @@ namespace LiteVerify.Fixtures.PostgreSql.Templates;
 public sealed class PostgresDatabaseFixture : PostgresTemplate<PostgresLeaseContext>
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="PostgresDatabaseFixture" /> class.
+    ///     Creates a database fixture bound to the shared <paramref name="server" />.
     /// </summary>
     /// <param name="server">The shared PostgreSQL 18 server.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="server" /> is <see langword="null" />.
+    /// </exception>
     public PostgresDatabaseFixture(PostgresServer server)
         : base(server)
     {
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="context" /> is <see langword="null" />.
+    /// </exception>
     protected override ValueTask SeedTemplateAsync(PostgresSeedContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -25,6 +31,9 @@ public sealed class PostgresDatabaseFixture : PostgresTemplate<PostgresLeaseCont
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="context" /> is <see langword="null" />.
+    /// </exception>
     protected override ValueTask<PostgresLeaseContext> CreateLeaseStateAsync(
         PostgresLeaseContext context,
         CancellationToken cancellationToken)

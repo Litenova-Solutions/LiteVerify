@@ -12,6 +12,41 @@ namespace LiteVerify.Fixtures.Roslyn.Verification;
 ///     Runs Roslyn diagnostic analyzers and incremental source generators against in-memory compilations
 ///     and raises <see cref="AssertionException" /> with detailed diagnostics when expectations fail.
 /// </summary>
+/// <remarks>
+///     <para>
+///         In-memory compilations are created through <see cref="RoslynCompilationFactory" />, which lazily caches
+///         baseline <see cref="MetadataReference" /> entries from <c>TRUSTED_PLATFORM_ASSEMBLIES</c> once per process
+///         so repeated analyzer and generator tests avoid reloading runtime metadata.
+///     </para>
+///     <para>
+///         Analyzer diagnostics are sorted deterministically by file path, source span start, and identifier before
+///         comparison. Incremental source generators run via <see cref="CSharpGeneratorDriver" /> and fail immediately
+///         on generator errors and, by default, on compilation errors in the updated output compilation.
+///     </para>
+///     <para>
+///         Roslyn compilation, analyzer loading, and source-generator execution require JIT compilation rather than
+///         NativeAOT trimming.
+///     </para>
+/// </remarks>
+/// <example>
+///     <code>
+/// await RoslynVerifier.VerifyAnalyzerAsync(
+///     "public class Sample { int unused; }",
+///     new MyDiagnosticAnalyzer(),
+///     [
+///         new ExpectedDiagnostic
+///         {
+///             Id = "MY0001",
+///             Severity = DiagnosticSeverity.Warning,
+///             Line = 1,
+///         },
+///     ]);
+///
+/// var summary = RoslynVerifier.VerifyGenerator(
+///     "public partial class Model { }",
+///     new MyIncrementalGenerator());
+///     </code>
+/// </example>
 public static class RoslynVerifier
 {
     /// <summary>
@@ -21,7 +56,7 @@ public static class RoslynVerifier
     /// <param name="compilation">The compilation to analyze.</param>
     /// <param name="analyzers">The diagnostic analyzers to execute.</param>
     /// <param name="options">Optional verification settings providing analyzer options and additional texts.</param>
-    /// <param name="cancellationToken">Token used to cancel analysis.</param>
+    /// <param name="cancellationToken">Token observed while Roslyn executes analyzer passes.</param>
     /// <returns>The sorted analyzer diagnostics.</returns>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="compilation" /> or <paramref name="analyzers" /> is <c>null</c>.
@@ -62,8 +97,8 @@ public static class RoslynVerifier
     /// <param name="analyzer">The diagnostic analyzer under test.</param>
     /// <param name="expected">The expected diagnostics to match.</param>
     /// <param name="options">Optional compilation and analyzer configuration.</param>
-    /// <param name="cancellationToken">Token used to cancel analysis.</param>
-    /// <returns>A task representing the asynchronous verification check.</returns>
+    /// <param name="cancellationToken">Token observed while Roslyn executes analyzer passes.</param>
+    /// <returns>Completes when actual diagnostics match <paramref name="expected" />.</returns>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="source" />, <paramref name="analyzer" />, or <paramref name="expected" />
     ///     is <c>null</c>.
@@ -97,8 +132,8 @@ public static class RoslynVerifier
     /// <param name="analyzer">The diagnostic analyzer under test.</param>
     /// <param name="expected">The expected diagnostics to match.</param>
     /// <param name="options">Optional compilation and analyzer configuration.</param>
-    /// <param name="cancellationToken">Token used to cancel analysis.</param>
-    /// <returns>A task representing the asynchronous verification check.</returns>
+    /// <param name="cancellationToken">Token observed while Roslyn executes analyzer passes.</param>
+    /// <returns>Completes when actual diagnostics match <paramref name="expected" />.</returns>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="sources" />, <paramref name="analyzer" />, or <paramref name="expected" />
     ///     is <c>null</c>.
@@ -144,8 +179,11 @@ public static class RoslynVerifier
     /// <param name="source">The C# source text to analyze.</param>
     /// <param name="analyzer">The diagnostic analyzer under test.</param>
     /// <param name="options">Optional compilation and analyzer configuration.</param>
-    /// <param name="cancellationToken">Token used to cancel analysis.</param>
-    /// <returns>A task representing the asynchronous verification check.</returns>
+    /// <param name="cancellationToken">Token observed while Roslyn executes analyzer passes.</param>
+    /// <returns>Completes when the analyzer reports zero diagnostics.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="source" /> or <paramref name="analyzer" /> is <see langword="null" />.
+    /// </exception>
     /// <exception cref="AssertionException">
     ///     Thrown when the analyzer reports one or more diagnostics.
     /// </exception>
@@ -166,8 +204,11 @@ public static class RoslynVerifier
     /// <param name="sources">The C# source files to analyze.</param>
     /// <param name="analyzer">The diagnostic analyzer under test.</param>
     /// <param name="options">Optional compilation and analyzer configuration.</param>
-    /// <param name="cancellationToken">Token used to cancel analysis.</param>
-    /// <returns>A task representing the asynchronous verification check.</returns>
+    /// <param name="cancellationToken">Token observed while Roslyn executes analyzer passes.</param>
+    /// <returns>Completes when the analyzer reports zero diagnostics.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="sources" /> or <paramref name="analyzer" /> is <see langword="null" />.
+    /// </exception>
     /// <exception cref="AssertionException">
     ///     Thrown when the analyzer reports one or more diagnostics.
     /// </exception>
@@ -194,6 +235,9 @@ public static class RoslynVerifier
     /// <returns>The summary of the generator run and updated compilation.</returns>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="source" /> or <paramref name="generator" /> is <c>null</c>.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when the generator driver does not return a <see cref="CSharpCompilation" />.
     /// </exception>
     /// <exception cref="AssertionException">
     ///     Thrown when generator errors occur or when <paramref name="requireZeroCompilationErrors" /> is
@@ -228,6 +272,9 @@ public static class RoslynVerifier
     /// <returns>The summary of the generator run and updated compilation.</returns>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="sources" /> or <paramref name="generator" /> is <c>null</c>.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when the generator driver does not return a <see cref="CSharpCompilation" />.
     /// </exception>
     /// <exception cref="AssertionException">
     ///     Thrown when generator errors occur or when <paramref name="requireZeroCompilationErrors" /> is

@@ -8,8 +8,38 @@ using Testcontainers.RabbitMq;
 namespace LiteVerify.Fixtures.RabbitMq.Host;
 
 /// <summary>
-///     Session-shared RabbitMQ container fixture leasing unique queue, exchange, and routing-key prefixes per test.
+///     Session-shared RabbitMQ 4 container fixture leasing unique queue, exchange, and routing-key prefixes per test.
 /// </summary>
+/// <remarks>
+///     <para>
+///         Inherits thread-safe lazy startup and disposal from <see cref="ContainerFixture{TContainer, TState}" />: one
+///         broker container is shared across the verification session and stopped when the fixture is disposed.
+///     </para>
+///     <para>
+///         In <see cref="ContainerHostMode.Auto" /> mode, setting <see cref="DefaultExternalEndpointEnvironmentVariable" />
+///         (<c>LITEVERIFY_RABBITMQ_URL</c>) connects to an external broker and leaves it running at teardown.
+///     </para>
+///     <para>
+///         Queues and exchanges created through <see cref="RabbitMqLease.QueueName" />,
+///         <see cref="RabbitMqLease.ExchangeName" />, <see cref="RabbitMqLease.TrackQueue" />, or
+///         <see cref="RabbitMqLease.TrackExchange" /> are deleted on a best-effort basis when each lease is disposed.
+///         RabbitMQ 4 uses durable classic or quorum queues by default when clients omit durability options.
+///     </para>
+///     <para>
+///         Managed container mode depends on Testcontainers and <c>RabbitMQ.Client</c>, so this package targets JIT
+///         execution hosts rather than NativeAOT.
+///     </para>
+/// </remarks>
+/// <example>
+///     <code>
+///     builder.UseRabbitMq(new RabbitMqHostOptions { ResourcePrefix = "orders" });
+///
+///     // Inside a test receiving FixtureLease&lt;RabbitMqLease&gt;:
+///     var queue = lease.State.QueueName("created");
+///     var exchange = lease.State.ExchangeName("events");
+///     await using var connection = await lease.State.CreateConnectionAsync(cancellationToken: ct);
+///     </code>
+/// </example>
 public sealed class RabbitMqFixture : ContainerFixture<RabbitMqContainer, RabbitMqLease>
 {
     /// <summary>
@@ -23,7 +53,7 @@ public sealed class RabbitMqFixture : ContainerFixture<RabbitMqContainer, Rabbit
     private readonly RabbitMqHostOptions _options;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="RabbitMqFixture" /> class.
+    ///     Creates a RabbitMQ fixture with optional host configuration and Docker availability probe overrides.
     /// </summary>
     /// <param name="options">Optional RabbitMQ host options.</param>
     /// <param name="availabilityProbe">
@@ -57,6 +87,9 @@ public sealed class RabbitMqFixture : ContainerFixture<RabbitMqContainer, Rabbit
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="container" /> is <see langword="null" />.
+    /// </exception>
     protected override string ResolveManagedEndpoint(RabbitMqContainer container)
     {
         ArgumentNullException.ThrowIfNull(container);
@@ -82,7 +115,7 @@ public sealed class RabbitMqFixture : ContainerFixture<RabbitMqContainer, Rabbit
     ///     Performs best-effort cleanup of queues and exchanges tracked by a released lease.
     /// </summary>
     /// <param name="lease">The lease being released.</param>
-    /// <returns>A task representing cleanup completion.</returns>
+    /// <returns>Completes when best-effort deletion finishes.</returns>
     private static async ValueTask CleanupLeaseAsync(RabbitMqLease lease)
     {
         var queues = lease.GetTrackedQueues();

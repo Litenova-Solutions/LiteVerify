@@ -45,6 +45,9 @@ public abstract class SimulatedClock : TimeProvider
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="timeZone" /> is <see langword="null" />.
     /// </exception>
+    /// <exception cref="NotSupportedException">
+    ///     Thrown when the derived clock does not override this method to support changing its local timezone.
+    /// </exception>
     public virtual void SetLocalTimeZone(TimeZoneInfo timeZone)
     {
         ArgumentNullException.ThrowIfNull(timeZone);

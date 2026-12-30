@@ -63,7 +63,7 @@ public sealed class SmtSolver : IDisposable
     private bool _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="SmtSolver" /> class.
+    ///     Allocates a fresh native Z3 context, solver instance, and cached integer sort.
     /// </summary>
     public SmtSolver()
     {
@@ -87,6 +87,15 @@ public sealed class SmtSolver : IDisposable
     /// </summary>
     /// <param name="name">The variable name shown in counterexamples.</param>
     /// <returns>The symbolic integer term.</returns>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when the solver has already been disposed.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="name" /> is empty or consists only of whitespace.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="name" /> is <see langword="null" />.
+    /// </exception>
     public IntTerm Variable(string name)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -102,6 +111,9 @@ public sealed class SmtSolver : IDisposable
     /// </summary>
     /// <param name="value">The constant integer value.</param>
     /// <returns>The constant term.</returns>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when the solver has already been disposed.
+    /// </exception>
     public IntTerm Const(long value)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -115,6 +127,9 @@ public sealed class SmtSolver : IDisposable
     /// <param name="whenTrue">Value when condition holds.</param>
     /// <param name="whenFalse">Value when condition is false.</param>
     /// <returns>The conditional integer term.</returns>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when the solver has already been disposed.
+    /// </exception>
     public IntTerm IfThenElse(BoolTerm condition, IntTerm whenTrue, IntTerm whenFalse)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -125,6 +140,9 @@ public sealed class SmtSolver : IDisposable
     ///     Adds a domain precondition constraint that all valid inputs must satisfy.
     /// </summary>
     /// <param name="precondition">The boolean precondition term.</param>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when the solver has already been disposed.
+    /// </exception>
     public void Assume(BoolTerm precondition)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -137,6 +155,9 @@ public sealed class SmtSolver : IDisposable
     /// </summary>
     /// <param name="theorem">The universal invariant to prove.</param>
     /// <returns>The proof outcome (<c>Proved</c>, <c>Counterexample</c>, or <c>Unknown</c>).</returns>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when the solver has already been disposed.
+    /// </exception>
     public ProofOutcome Check(BoolTerm theorem)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

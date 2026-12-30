@@ -28,13 +28,16 @@ public sealed class RabbitMqLease
     private readonly HashSet<string> _trackedExchanges = new(StringComparer.Ordinal);
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="RabbitMqLease" /> class.
+    ///     Creates a lease backed by <paramref name="connectionString" /> and isolated under <paramref name="prefix" />.
     /// </summary>
     /// <param name="connectionString">The AMQP connection string for the shared RabbitMQ broker.</param>
     /// <param name="prefix">The unique topology prefix allocated for this lease.</param>
     /// <exception cref="ArgumentException">
     ///     Thrown when <paramref name="connectionString" /> or <paramref name="prefix" /> is <see langword="null" />,
     ///     empty, or whitespace.
+    /// </exception>
+    /// <exception cref="UriFormatException">
+    ///     Thrown when <paramref name="connectionString" /> is not a valid absolute URI.
     /// </exception>
     public RabbitMqLease(string connectionString, string prefix)
     {

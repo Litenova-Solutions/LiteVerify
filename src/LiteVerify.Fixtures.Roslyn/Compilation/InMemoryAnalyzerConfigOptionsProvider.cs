@@ -20,10 +20,13 @@ internal sealed class InMemoryAnalyzerConfigOptionsProvider : AnalyzerConfigOpti
     private readonly Dictionary<string, InMemoryAnalyzerConfigOptions> _fileOptions;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="InMemoryAnalyzerConfigOptionsProvider" /> class.
+    ///     Creates an options provider backed by global and per-file dictionaries.
     /// </summary>
     /// <param name="globalOptions">Global analyzer options such as <c>build_property.*</c> entries.</param>
     /// <param name="fileOptions">Per-file analyzer options keyed by syntax-tree or additional-text path.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="globalOptions" /> or <paramref name="fileOptions" /> is <see langword="null" />.
+    /// </exception>
     public InMemoryAnalyzerConfigOptionsProvider(
         IReadOnlyDictionary<string, string> globalOptions,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> fileOptions)
@@ -51,6 +54,9 @@ internal sealed class InMemoryAnalyzerConfigOptionsProvider : AnalyzerConfigOpti
     /// </summary>
     /// <param name="tree">The syntax tree whose options are requested.</param>
     /// <returns>The resolved analyzer configuration options.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="tree" /> is <see langword="null" />.
+    /// </exception>
     public override AnalyzerConfigOptions GetOptions(SyntaxTree tree)
     {
         ArgumentNullException.ThrowIfNull(tree);
@@ -66,6 +72,9 @@ internal sealed class InMemoryAnalyzerConfigOptionsProvider : AnalyzerConfigOpti
     /// </summary>
     /// <param name="textFile">The additional text file whose options are requested.</param>
     /// <returns>The resolved analyzer configuration options.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="textFile" /> is <see langword="null" />.
+    /// </exception>
     public override AnalyzerConfigOptions GetOptions(AdditionalText textFile)
     {
         ArgumentNullException.ThrowIfNull(textFile);
@@ -91,7 +100,7 @@ internal sealed class InMemoryAnalyzerConfigOptionsProvider : AnalyzerConfigOpti
         private readonly AnalyzerConfigOptions? _fallback;
 
         /// <summary>
-        ///     Initializes a new instance of the <see cref="InMemoryAnalyzerConfigOptions" /> class.
+        ///     Creates an options scope backed by <paramref name="values" /> with an optional fallback scope.
         /// </summary>
         /// <param name="values">The key-value entries for this scope.</param>
         /// <param name="fallback">Optional fallback options queried when a key is not present locally.</param>

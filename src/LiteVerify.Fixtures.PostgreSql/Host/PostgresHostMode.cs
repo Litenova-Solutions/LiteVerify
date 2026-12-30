@@ -6,7 +6,7 @@ namespace LiteVerify.Fixtures.PostgreSql.Host;
 public abstract class PostgresHostMode
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="PostgresHostMode" /> class.
+    ///     Restricts direct instantiation to the nested closed-union mode types.
     /// </summary>
     private PostgresHostMode()
     {
@@ -23,6 +23,9 @@ public abstract class PostgresHostMode
     /// </summary>
     /// <param name="connectionString">The maintenance or admin connection string.</param>
     /// <returns>An external-server mode instance.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="connectionString" /> is <see langword="null" />, empty, or whitespace.
+    /// </exception>
     public static PostgresHostMode External(string connectionString)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
@@ -34,6 +37,9 @@ public abstract class PostgresHostMode
     /// </summary>
     /// <param name="image">The PostgreSQL image tag (defaults to <c>postgres:18-alpine</c>).</param>
     /// <returns>A container mode instance.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="image" /> is <see langword="null" />, empty, or whitespace.
+    /// </exception>
     public static PostgresHostMode Container(string image = "postgres:18-alpine")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(image);

@@ -16,6 +16,9 @@ public static class LiteVerifyPostgresExtensions
     /// <param name="options">Optional PostgreSQL host options.</param>
     /// <param name="configure">Registers <see cref="PostgresTemplate{TState}" /> fixtures bound to the shared server.</param>
     /// <returns>The same builder instance.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="builder" /> or <paramref name="configure" /> is <see langword="null" />.
+    /// </exception>
     public static LiteVerifyBuilder UsePostgreSql(
         this LiteVerifyBuilder builder,
         PostgresHostOptions? options,
@@ -37,6 +40,9 @@ public static class LiteVerifyPostgresExtensions
     /// <param name="builder">The verification builder.</param>
     /// <param name="options">Optional PostgreSQL host options.</param>
     /// <returns>The same builder instance.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="builder" /> is <see langword="null" />.
+    /// </exception>
     public static LiteVerifyBuilder UsePostgreSql(
         this LiteVerifyBuilder builder,
         PostgresHostOptions? options = null)
@@ -61,7 +67,7 @@ public static class LiteVerifyPostgresExtensions
         private readonly PostgresServer _server;
 
         /// <summary>
-        ///     Initializes a new instance of the <see cref="PostgresRegistration" /> class.
+        ///     Creates a registration scope bound to <paramref name="builder" /> and <paramref name="server" />.
         /// </summary>
         /// <param name="builder">The parent builder.</param>
         /// <param name="server">The shared server.</param>
@@ -83,6 +89,9 @@ public static class LiteVerifyPostgresExtensions
         /// <typeparam name="TState">The typed state exposed to tests.</typeparam>
         /// <param name="factory">Factory creating the template over the shared server.</param>
         /// <returns>This registration scope.</returns>
+        /// <exception cref="ArgumentNullException">
+        ///     Thrown when <paramref name="factory" /> is <see langword="null" />.
+        /// </exception>
         public PostgresRegistration RegisterTemplate<TTemplate, TState>(Func<PostgresServer, TTemplate> factory)
             where TTemplate : PostgresTemplate<TState>
         {

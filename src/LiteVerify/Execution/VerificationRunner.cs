@@ -40,12 +40,16 @@ public sealed class VerificationRunner : IAsyncDisposable
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _resourceLocks = new(StringComparer.Ordinal);
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="VerificationRunner" /> class.
+    ///     Creates a runner over compiled manifests, fixtures, services, and session resources.
     /// </summary>
     /// <param name="manifests">The compiled verification manifests.</param>
     /// <param name="fixtures">The session fixture registry.</param>
     /// <param name="serviceFactories">Registered typed service factories.</param>
     /// <param name="sessionResources">Session-scoped resources disposed after fixtures.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="manifests" />, <paramref name="fixtures" />, or
+    ///     <paramref name="sessionResources" /> is <see langword="null" />.
+    /// </exception>
     internal VerificationRunner(
         IReadOnlyList<IVerificationManifest> manifests,
         IFixtureRegistry fixtures,
@@ -194,7 +198,7 @@ public sealed class VerificationRunner : IAsyncDisposable
     /// <summary>
     ///     Disposes the underlying fixture registry, session resources, and exclusive resource locks.
     /// </summary>
-    /// <returns>A task representing cleanup completion.</returns>
+    /// <returns>Completes once fixtures, session resources, and resource locks are disposed.</returns>
     public async ValueTask DisposeAsync()
     {
         await _fixtures.DisposeAsync().ConfigureAwait(false);

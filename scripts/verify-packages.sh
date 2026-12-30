@@ -152,6 +152,10 @@ for pkg_path in nupkgs:
             errors.append(f"{pkg_id}: empty description")
         if readme != "README.md" or "README.md" not in names:
             errors.append(f"{pkg_id}: missing packed README.md")
+        else:
+            readme_text = zf.read("README.md").decode("utf-8", errors="replace")
+            if not readme_text.startswith(f"# {pkg_id}"):
+                errors.append(f"{pkg_id}: packed README.md does not start with '# {pkg_id}'")
         if icon != "icon.png" or "icon.png" not in names:
             errors.append(f"{pkg_id}: missing packed icon.png")
         if repo is None or repo.attrib.get("url") != "https://github.com/Litenova-Solutions/LiteVerify":
@@ -277,6 +281,8 @@ cat > "${WORK_DIR}/ConsumerSmoke.csproj" <<EOF
     <PackageReference Include="LiteVerify.TestingPlatform" Version="${VERSION}" />
     <PackageReference Include="LiteVerify.Extensions.Microsoft.DependencyInjection" Version="${VERSION}" />
     <PackageReference Include="LiteVerify.Fixtures.Sqlite" Version="${VERSION}" />
+    <PackageReference Include="LiteVerify.Fixtures.Workspace" Version="${VERSION}" />
+    <PackageReference Include="LiteVerify.Snapshots" Version="${VERSION}" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
   </ItemGroup>
 </Project>

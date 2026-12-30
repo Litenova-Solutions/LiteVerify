@@ -34,10 +34,13 @@ public sealed class OutboxDriver
     private readonly SimulatedClock? _clock;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="OutboxDriver" /> class.
+    ///     Creates a synchronous outbox driver bound to <paramref name="services" /> and an optional virtual clock.
     /// </summary>
     /// <param name="services">The host service provider.</param>
     /// <param name="clock">Optional virtual clock backing the host.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="services" /> is <see langword="null" />.
+    /// </exception>
     public OutboxDriver(IServiceProvider services, SimulatedClock? clock = null)
     {
         _services = services ?? throw new ArgumentNullException(nameof(services));
@@ -107,8 +110,12 @@ public sealed class OutboxDriver
     /// <param name="allowDeadLetters">
     ///     When <see langword="false" />, fails immediately if any envelope entered <see cref="OutboxStatus.DeadLettered" />.
     /// </param>
-    /// <param name="cancellationToken">Cancels delivery.</param>
+    /// <param name="cancellationToken">Token observed during processing.</param>
     /// <returns>The processor pass result.</returns>
+    /// <exception cref="AssertionException">
+    ///     Thrown when <paramref name="allowDeadLetters" /> is <see langword="false" /> and any envelope enters
+    ///     <see cref="OutboxStatus.DeadLettered" />.
+    /// </exception>
     [AssertionMethod]
     public async ValueTask<ProcessorPassResult> DeliverOneHopAsync(
         bool allowDeadLetters = false,
@@ -137,8 +144,15 @@ public sealed class OutboxDriver
     /// <param name="allowDeadLetters">
     ///     When <see langword="false" />, fails immediately if any dead-lettered envelope exists after draining.
     /// </param>
-    /// <param name="cancellationToken">Cancels draining.</param>
+    /// <param name="cancellationToken">Token observed between and during passes.</param>
     /// <returns>A summary of passes executed and remaining counts.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="maxPasses" /> is less than or equal to zero.
+    /// </exception>
+    /// <exception cref="AssertionException">
+    ///     Thrown when <paramref name="allowDeadLetters" /> is <see langword="false" /> and any dead-lettered envelope
+    ///     exists after draining.
+    /// </exception>
     [AssertionMethod]
     public async ValueTask<OutboxDrainSummary> DrainToSettledAsync(
         int maxPasses = 50,
@@ -191,8 +205,14 @@ public sealed class OutboxDriver
     ///     idempotency against the actual serialized row.
     /// </summary>
     /// <param name="messageId">The stored <see cref="OutboxEnvelope.Id" /> to redeliver.</param>
-    /// <param name="cancellationToken">Cancels redelivery.</param>
+    /// <param name="cancellationToken">Token observed while loading and dispatching the envelope.</param>
     /// <returns>The exact stored envelope that was redelivered.</returns>
+    /// <exception cref="AssertionException">
+    ///     Thrown when no outbox envelope exists with identifier <paramref name="messageId" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown if execution continues after the missing-envelope assertion fails.
+    /// </exception>
     public async ValueTask<OutboxEnvelope> RedeliverAsync(
         Guid messageId,
         CancellationToken cancellationToken = default)
@@ -220,8 +240,11 @@ public sealed class OutboxDriver
     ///     a fresh DI scope to simulate at-least-once duplicate delivery of the exact stored payload and headers.
     /// </summary>
     /// <param name="envelope">The real captured outbox envelope to redeliver.</param>
-    /// <param name="cancellationToken">Cancels redelivery.</param>
-    /// <returns>A task completing when dispatch finishes.</returns>
+    /// <param name="cancellationToken">Token observed while dispatching the envelope.</param>
+    /// <returns>Completes when dispatch and scope disposal finish.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="envelope" /> is <see langword="null" />.
+    /// </exception>
     public async ValueTask RedeliverEnvelopeAsync(
         OutboxEnvelope envelope,
         CancellationToken cancellationToken = default)
@@ -242,8 +265,12 @@ public sealed class OutboxDriver
     /// </summary>
     /// <param name="messageId">The dead-lettered <see cref="OutboxEnvelope.Id" /> to requeue.</param>
     /// <param name="allowDeadLetters">Whether dead-lettered outcomes are allowed.</param>
-    /// <param name="cancellationToken">Cancels redelivery.</param>
+    /// <param name="cancellationToken">Token observed while requeuing and delivering.</param>
     /// <returns>The processor pass result after requeuing.</returns>
+    /// <exception cref="AssertionException">
+    ///     Thrown when the envelope cannot be requeued or when <paramref name="allowDeadLetters" /> is
+    ///     <see langword="false" /> and a dead-lettered envelope occurs during delivery.
+    /// </exception>
     [AssertionMethod]
     public async ValueTask<ProcessorPassResult> RequeueDeadLetterAsync(
         Guid messageId,
@@ -267,8 +294,14 @@ public sealed class OutboxDriver
     /// </summary>
     /// <param name="stepAdvance">Virtual duration added before each retry pass.</param>
     /// <param name="maxSteps">Maximum advance-and-process iterations.</param>
-    /// <param name="cancellationToken">Cancels stepping.</param>
+    /// <param name="cancellationToken">Token observed between and during retry passes.</param>
     /// <returns>The resulting dead-lettered envelopes.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when no <see cref="SimulatedClock" /> was supplied to the driver.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="maxSteps" /> is less than or equal to zero.
+    /// </exception>
     public async ValueTask<IReadOnlyList<OutboxEnvelope>> AdvanceAndExhaustRetriesAsync(
         TimeSpan stepAdvance,
         int maxSteps = 20,
@@ -302,8 +335,11 @@ public sealed class OutboxDriver
     ///     Asserts that zero envelopes have been moved to <see cref="OutboxStatus.DeadLettered" />, reporting
     ///     the contract name, attempt count, and last error for any dead-lettered row found.
     /// </summary>
-    /// <param name="cancellationToken">Cancels the check.</param>
-    /// <returns>A task completing when zero dead letters exist.</returns>
+    /// <param name="cancellationToken">Token observed while querying dead-lettered envelopes.</param>
+    /// <returns>Completes when zero dead-lettered envelopes exist.</returns>
+    /// <exception cref="AssertionException">
+    ///     Thrown when one or more envelopes are in <see cref="OutboxStatus.DeadLettered" />.
+    /// </exception>
     [AssertionMethod]
     public async ValueTask AssertNoDeadLettersAsync(CancellationToken cancellationToken = default)
     {

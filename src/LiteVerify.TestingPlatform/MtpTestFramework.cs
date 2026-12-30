@@ -34,10 +34,13 @@ internal sealed class MtpTestFramework : ITestFramework, IDataProducer
     private VerificationRunner? _runner;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="MtpTestFramework" /> class.
+    ///     Creates an MTP test framework adapter backed by <paramref name="runnerFactory" /> and <paramref name="options" />.
     /// </summary>
     /// <param name="runnerFactory">Factory creating the verification runner for the test session.</param>
     /// <param name="options">Execution tuning options.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="runnerFactory" /> or <paramref name="options" /> is <see langword="null" />.
+    /// </exception>
     public MtpTestFramework(Func<VerificationRunner> runnerFactory, RunOptions options)
     {
         _runnerFactory = runnerFactory ?? throw new ArgumentNullException(nameof(runnerFactory));
@@ -78,6 +81,12 @@ internal sealed class MtpTestFramework : ITestFramework, IDataProducer
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="context" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when <see cref="CreateTestSessionAsync" /> has not been called before executing a request.
+    /// </exception>
     public async Task ExecuteRequestAsync(ExecuteRequestContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

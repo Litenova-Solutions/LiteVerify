@@ -7,7 +7,7 @@ namespace LiteVerify.Abstractions.Fixtures;
 public readonly record struct FixtureAvailability
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="FixtureAvailability" /> struct.
+    ///     Creates a fixture availability result with an optional diagnostic reason.
     /// </summary>
     /// <param name="isAvailable">Whether the fixture environment is ready to initialize.</param>
     /// <param name="unavailableReason">Diagnostic reason when unavailable.</param>
@@ -37,6 +37,9 @@ public readonly record struct FixtureAvailability
     /// </summary>
     /// <param name="reason">The non-empty explanation.</param>
     /// <returns>An unavailable <see cref="FixtureAvailability" /> value.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="reason" /> is <see langword="null" />, empty, or whitespace.
+    /// </exception>
     public static FixtureAvailability Unavailable(string reason)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);

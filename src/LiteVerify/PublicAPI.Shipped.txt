@@ -1,0 +1,132 @@
+#nullable enable
+LiteVerify.Diagnostics.RecordedMeasurement
+LiteVerify.Diagnostics.RecordedMeasurement.InstrumentName.get -> string!
+LiteVerify.Diagnostics.RecordedMeasurement.InstrumentName.init -> void
+LiteVerify.Diagnostics.RecordedMeasurement.LongValue.get -> long?
+LiteVerify.Diagnostics.RecordedMeasurement.LongValue.init -> void
+LiteVerify.Diagnostics.RecordedMeasurement.MeterName.get -> string!
+LiteVerify.Diagnostics.RecordedMeasurement.MeterName.init -> void
+LiteVerify.Diagnostics.RecordedMeasurement.RecordedMeasurement() -> void
+LiteVerify.Diagnostics.RecordedMeasurement.Tags.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
+LiteVerify.Diagnostics.RecordedMeasurement.Tags.init -> void
+LiteVerify.Diagnostics.RecordedMeasurement.Value.get -> double
+LiteVerify.Diagnostics.RecordedMeasurement.Value.init -> void
+LiteVerify.Diagnostics.ScopedActivityCapture
+LiteVerify.Diagnostics.ScopedActivityCapture.Activities.get -> System.Collections.Generic.IReadOnlyList<System.Diagnostics.Activity!>!
+LiteVerify.Diagnostics.ScopedActivityCapture.Dispose() -> void
+LiteVerify.Diagnostics.ScopedActivityCapture.ScopedActivityCapture(System.Collections.Generic.IReadOnlyCollection<string!>! sourceNames, string? operationName = null) -> void
+LiteVerify.Diagnostics.ScopedActivityCapture.ScopedActivityCapture(string! sourceName, string? operationName = null) -> void
+LiteVerify.Diagnostics.ScopedActivityCapture.TraceId.get -> System.Diagnostics.ActivityTraceId
+LiteVerify.Diagnostics.ScopedMetricCapture
+LiteVerify.Diagnostics.ScopedMetricCapture.Dispose() -> void
+LiteVerify.Diagnostics.ScopedMetricCapture.Measurements.get -> System.Collections.Generic.IReadOnlyList<LiteVerify.Diagnostics.RecordedMeasurement!>!
+LiteVerify.Diagnostics.ScopedMetricCapture.ScopedMetricCapture(System.Collections.Generic.IReadOnlyCollection<string!>! meterNames, string? filterTagKey = null, object? filterTagValue = null) -> void
+LiteVerify.Diagnostics.ScopedMetricCapture.ScopedMetricCapture(string! meterName, string? filterTagKey = null, object? filterTagValue = null) -> void
+LiteVerify.Execution.RunOptions
+LiteVerify.Execution.RunOptions.ExcludeNameFilters.get -> System.Collections.Generic.IReadOnlyList<string!>!
+LiteVerify.Execution.RunOptions.ExcludeNameFilters.init -> void
+LiteVerify.Execution.RunOptions.ExcludeTagFilters.get -> System.Collections.Generic.IReadOnlyList<string!>!
+LiteVerify.Execution.RunOptions.ExcludeTagFilters.init -> void
+LiteVerify.Execution.RunOptions.ExplicitSeed.get -> LiteVerify.Abstractions.Determinism.Seed?
+LiteVerify.Execution.RunOptions.ExplicitSeed.init -> void
+LiteVerify.Execution.RunOptions.FailFast.get -> bool
+LiteVerify.Execution.RunOptions.FailFast.init -> void
+LiteVerify.Execution.RunOptions.FailOnSkip.get -> bool
+LiteVerify.Execution.RunOptions.FailOnSkip.init -> void
+LiteVerify.Execution.RunOptions.KindFilters.get -> System.Collections.Generic.IReadOnlyList<LiteVerify.Abstractions.Discovery.TestKind>!
+LiteVerify.Execution.RunOptions.KindFilters.init -> void
+LiteVerify.Execution.RunOptions.MaxConcurrency.get -> int
+LiteVerify.Execution.RunOptions.MaxConcurrency.init -> void
+LiteVerify.Execution.RunOptions.NameFilters.get -> System.Collections.Generic.IReadOnlyList<string!>!
+LiteVerify.Execution.RunOptions.NameFilters.init -> void
+LiteVerify.Execution.RunOptions.ReportJsonPath.get -> string?
+LiteVerify.Execution.RunOptions.ReportJsonPath.init -> void
+LiteVerify.Execution.RunOptions.RunOptions() -> void
+LiteVerify.Execution.RunOptions.ShardCount.get -> int?
+LiteVerify.Execution.RunOptions.ShardCount.init -> void
+LiteVerify.Execution.RunOptions.ShardIndex.get -> int?
+LiteVerify.Execution.RunOptions.ShardIndex.init -> void
+LiteVerify.Execution.RunOptions.SlowestCount.get -> int
+LiteVerify.Execution.RunOptions.SlowestCount.init -> void
+LiteVerify.Execution.RunOptions.TagFilters.get -> System.Collections.Generic.IReadOnlyList<string!>!
+LiteVerify.Execution.RunOptions.TagFilters.init -> void
+LiteVerify.Execution.VerificationReportWriter
+LiteVerify.Execution.VerificationRunner
+LiteVerify.Execution.VerificationRunner.Discover() -> System.Collections.Generic.IReadOnlyList<LiteVerify.Abstractions.Discovery.TestDescriptor!>!
+LiteVerify.Execution.VerificationRunner.DisposeAsync() -> System.Threading.Tasks.ValueTask
+LiteVerify.Execution.VerificationRunner.RunAsync(System.Collections.Generic.IReadOnlyList<LiteVerify.Abstractions.Discovery.TestDescriptor!>! descriptors, LiteVerify.Execution.RunOptions? options = null, System.Func<LiteVerify.Abstractions.Discovery.TestDescriptor!, System.Threading.Tasks.ValueTask>? onStarting = null, System.Func<LiteVerify.Abstractions.Outcomes.TestReport!, System.Threading.Tasks.ValueTask>? onCompleted = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<LiteVerify.Abstractions.Outcomes.TestReport!>!>!
+LiteVerify.LiteVerifyBuilder
+LiteVerify.LiteVerifyBuilder.AddManifest(LiteVerify.Abstractions.Discovery.IVerificationManifest! manifest) -> LiteVerify.LiteVerifyBuilder!
+LiteVerify.LiteVerifyBuilder.Build() -> LiteVerify.Execution.VerificationRunner!
+LiteVerify.LiteVerifyBuilder.LiteVerifyBuilder() -> void
+LiteVerify.LiteVerifyBuilder.Options.get -> LiteVerify.Execution.RunOptions!
+LiteVerify.LiteVerifyBuilder.Options.set -> void
+LiteVerify.LiteVerifyBuilder.RegisterFixture<TFixture, TState>(System.Func<LiteVerify.Abstractions.Fixtures.IFixtureRegistry!, TFixture>! factory) -> LiteVerify.LiteVerifyBuilder!
+LiteVerify.LiteVerifyBuilder.RegisterFixture<TFixture, TState>(System.Func<TFixture>! factory) -> LiteVerify.LiteVerifyBuilder!
+LiteVerify.LiteVerifyBuilder.RegisterService<TService>(System.Func<TService!>! factory) -> LiteVerify.LiteVerifyBuilder!
+LiteVerify.LiteVerifyBuilder.RegisterSessionResource(System.IAsyncDisposable! resource) -> LiteVerify.LiteVerifyBuilder!
+LiteVerify.Scoping.EnvScope
+LiteVerify.Scoping.EnvScope.Dispose() -> void
+LiteVerify.Simulation.DeterministicClock
+LiteVerify.Simulation.DeterministicClock.DeterministicClock(System.DateTimeOffset startUtc, System.TimeZoneInfo? localTimeZone = null) -> void
+LiteVerify.Simulation.StateAction<TState>
+LiteVerify.Simulation.StateAction<TState>.CanExecute.get -> System.Func<TState, bool>?
+LiteVerify.Simulation.StateAction<TState>.ExecuteAsync.get -> System.Func<TState, LiteVerify.Abstractions.Determinism.SimulationContext!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask>!
+LiteVerify.Simulation.StateAction<TState>.Name.get -> string!
+LiteVerify.Simulation.StateAction<TState>.StateAction(string! name, System.Func<TState, LiteVerify.Abstractions.Determinism.SimulationContext!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask>! executeAsync, System.Func<TState, bool>? canExecute = null) -> void
+LiteVerify.Simulation.StateInvariant<TState>
+LiteVerify.Simulation.StateInvariant<TState>.Assert.get -> System.Action<TState>!
+LiteVerify.Simulation.StateInvariant<TState>.Name.get -> string!
+LiteVerify.Simulation.StateInvariant<TState>.StateInvariant(string! name, System.Action<TState>! assert) -> void
+LiteVerify.Simulation.StateMachine<TState>
+LiteVerify.Simulation.StateMachine<TState>.RunAsync(LiteVerify.Abstractions.Determinism.SimulationContext! simulation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+LiteVerify.Simulation.StateMachine<TState>.StateMachine(System.Func<TState>! createInitialState, System.Collections.Generic.IReadOnlyList<LiteVerify.Simulation.StateAction<TState>!>! actions, System.Collections.Generic.IReadOnlyList<LiteVerify.Simulation.StateInvariant<TState>!>! invariants) -> void
+LiteVerify.Streams.FaultInjectingDuplexStream
+LiteVerify.Streams.FaultInjectingDuplexStream.CompleteWrites() -> void
+LiteVerify.Streams.StreamFaultOptions
+LiteVerify.Streams.StreamFaultOptions.Clock.get -> LiteVerify.Abstractions.Determinism.SimulatedClock?
+LiteVerify.Streams.StreamFaultOptions.Clock.init -> void
+LiteVerify.Streams.StreamFaultOptions.FailAfterBytes.get -> long?
+LiteVerify.Streams.StreamFaultOptions.FailAfterBytes.init -> void
+LiteVerify.Streams.StreamFaultOptions.FaultExceptionFactory.get -> System.Func<System.Exception!>?
+LiteVerify.Streams.StreamFaultOptions.FaultExceptionFactory.init -> void
+LiteVerify.Streams.StreamFaultOptions.InjectEofAfterBytes.get -> long?
+LiteVerify.Streams.StreamFaultOptions.InjectEofAfterBytes.init -> void
+LiteVerify.Streams.StreamFaultOptions.MaxReadChunkBytes.get -> int
+LiteVerify.Streams.StreamFaultOptions.MaxReadChunkBytes.init -> void
+LiteVerify.Streams.StreamFaultOptions.Random.get -> LiteVerify.Abstractions.Determinism.IRandomGenerator?
+LiteVerify.Streams.StreamFaultOptions.Random.init -> void
+LiteVerify.Streams.StreamFaultOptions.ReadLatency.get -> System.TimeSpan
+LiteVerify.Streams.StreamFaultOptions.ReadLatency.init -> void
+LiteVerify.Streams.StreamFaultOptions.StreamFaultOptions() -> void
+LiteVerify.Streams.StreamFaultOptions.WriteLatency.get -> System.TimeSpan
+LiteVerify.Streams.StreamFaultOptions.WriteLatency.init -> void
+const LiteVerify.Execution.VerificationReportWriter.SchemaVersion = 1 -> int
+override LiteVerify.Simulation.DeterministicClock.Advance(System.TimeSpan delta) -> void
+override LiteVerify.Simulation.DeterministicClock.AdvanceTo(System.DateTimeOffset targetUtc) -> void
+override LiteVerify.Simulation.DeterministicClock.AdvanceToNextTimer() -> bool
+override LiteVerify.Simulation.DeterministicClock.CreateTimer(System.Threading.TimerCallback! callback, object? state, System.TimeSpan dueTime, System.TimeSpan period) -> System.Threading.ITimer!
+override LiteVerify.Simulation.DeterministicClock.GetTimestamp() -> long
+override LiteVerify.Simulation.DeterministicClock.GetUtcNow() -> System.DateTimeOffset
+override LiteVerify.Simulation.DeterministicClock.LocalTimeZone.get -> System.TimeZoneInfo!
+override LiteVerify.Simulation.DeterministicClock.SetLocalTimeZone(System.TimeZoneInfo! timeZone) -> void
+override LiteVerify.Simulation.DeterministicClock.TimestampFrequency.get -> long
+override LiteVerify.Streams.FaultInjectingDuplexStream.CanRead.get -> bool
+override LiteVerify.Streams.FaultInjectingDuplexStream.CanSeek.get -> bool
+override LiteVerify.Streams.FaultInjectingDuplexStream.CanWrite.get -> bool
+override LiteVerify.Streams.FaultInjectingDuplexStream.Flush() -> void
+override LiteVerify.Streams.FaultInjectingDuplexStream.FlushAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override LiteVerify.Streams.FaultInjectingDuplexStream.Length.get -> long
+override LiteVerify.Streams.FaultInjectingDuplexStream.Position.get -> long
+override LiteVerify.Streams.FaultInjectingDuplexStream.Position.set -> void
+override LiteVerify.Streams.FaultInjectingDuplexStream.Read(byte[]! buffer, int offset, int count) -> int
+override LiteVerify.Streams.FaultInjectingDuplexStream.ReadAsync(System.Memory<byte> buffer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+override LiteVerify.Streams.FaultInjectingDuplexStream.Seek(long offset, System.IO.SeekOrigin origin) -> long
+override LiteVerify.Streams.FaultInjectingDuplexStream.SetLength(long value) -> void
+override LiteVerify.Streams.FaultInjectingDuplexStream.Write(byte[]! buffer, int offset, int count) -> void
+override LiteVerify.Streams.FaultInjectingDuplexStream.WriteAsync(System.ReadOnlyMemory<byte> buffer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+static LiteVerify.Diagnostics.ScopedMetricCapture.EnterScope(string! tagKey, object? tagValue) -> System.IDisposable!
+static LiteVerify.Execution.VerificationReportWriter.Write(string! outputPath, System.Collections.Generic.IReadOnlyList<LiteVerify.Abstractions.Outcomes.TestReport!>! reports) -> void
+static LiteVerify.Scoping.EnvScope.Set(string! name, string? value) -> LiteVerify.Scoping.EnvScope!
+static LiteVerify.Scoping.EnvScope.SetMany(System.Collections.Generic.IReadOnlyDictionary<string!, string?>! values) -> LiteVerify.Scoping.EnvScope!
+static LiteVerify.Streams.FaultInjectingDuplexStream.CreatePair(LiteVerify.Streams.StreamFaultOptions? options = null) -> (LiteVerify.Streams.FaultInjectingDuplexStream! Left, LiteVerify.Streams.FaultInjectingDuplexStream! Right)

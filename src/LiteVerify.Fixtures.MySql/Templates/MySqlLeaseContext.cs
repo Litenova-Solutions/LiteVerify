@@ -10,7 +10,7 @@ namespace LiteVerify.Fixtures.MySql.Templates;
 public sealed class MySqlLeaseContext
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="MySqlLeaseContext" /> class.
+    ///     Creates a lease context describing the leased database and optional savepoint transaction.
     /// </summary>
     /// <param name="databaseName">The isolated database name serving this lease.</param>
     /// <param name="connectionString">The database connection string targeting <paramref name="databaseName" />.</param>

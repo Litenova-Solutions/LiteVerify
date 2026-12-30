@@ -15,6 +15,9 @@ public static class LiteVerifySqliteExtensions
     /// <param name="options">Optional SQLite storage options.</param>
     /// <param name="configure">Registers <see cref="SqliteTemplate{TState}" /> fixtures bound to the shared options.</param>
     /// <returns>The same builder instance.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="builder" /> or <paramref name="configure" /> is <see langword="null" />.
+    /// </exception>
     public static LiteVerifyBuilder UseSqlite(
         this LiteVerifyBuilder builder,
         SqliteTemplateOptions? options,
@@ -44,7 +47,7 @@ public static class LiteVerifySqliteExtensions
         private readonly SqliteTemplateOptions _options;
 
         /// <summary>
-        ///     Initializes a new instance of the <see cref="SqliteRegistration" /> class.
+        ///     Creates a registration scope bound to <paramref name="builder" /> and <paramref name="options" />.
         /// </summary>
         /// <param name="builder">The parent builder.</param>
         /// <param name="options">The shared SQLite template options.</param>
@@ -66,6 +69,9 @@ public static class LiteVerifySqliteExtensions
         /// <typeparam name="TState">The typed state exposed to tests.</typeparam>
         /// <param name="factory">Factory creating the template over the shared options.</param>
         /// <returns>This registration scope.</returns>
+        /// <exception cref="ArgumentNullException">
+        ///     Thrown when <paramref name="factory" /> is <see langword="null" />.
+        /// </exception>
         public SqliteRegistration RegisterTemplate<TTemplate, TState>(Func<SqliteTemplateOptions, TTemplate> factory)
             where TTemplate : SqliteTemplate<TState>
         {

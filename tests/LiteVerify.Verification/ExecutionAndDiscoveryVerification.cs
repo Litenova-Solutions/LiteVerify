@@ -1,10 +1,10 @@
 using LiteVerify.Abstractions.Assertions;
-using LiteVerify.Execution;
 using LiteVerify.Abstractions.Attributes;
 using LiteVerify.Abstractions.Discovery;
 using LiteVerify.Abstractions.Execution;
 using LiteVerify.Abstractions.Fixtures;
 using LiteVerify.Abstractions.Outcomes;
+using LiteVerify.Execution;
 using LiteVerify.Verification.Support;
 
 namespace LiteVerify.Verification;

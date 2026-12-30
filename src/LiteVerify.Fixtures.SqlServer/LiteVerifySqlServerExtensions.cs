@@ -68,7 +68,7 @@ public static class LiteVerifySqlServerExtensions
         private readonly SqlServerServer _server;
 
         /// <summary>
-        ///     Initializes a new instance of the <see cref="SqlServerRegistration" /> class.
+        ///     Creates a registration scope bound to <paramref name="builder" /> and <paramref name="server" />.
         /// </summary>
         /// <param name="builder">The parent builder.</param>
         /// <param name="server">The shared server.</param>

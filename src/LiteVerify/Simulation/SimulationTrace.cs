@@ -20,9 +20,12 @@ internal sealed class SimulationTrace : ITraceSink
     private readonly List<TraceEvent> _events = [];
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="SimulationTrace" /> class.
+    ///     Creates an in-memory trace sink stamped by <paramref name="clock" />.
     /// </summary>
     /// <param name="clock">The virtual clock stamping recorded events.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="clock" /> is <see langword="null" />.
+    /// </exception>
     public SimulationTrace(SimulatedClock clock)
     {
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
@@ -32,6 +35,9 @@ internal sealed class SimulationTrace : ITraceSink
     public IReadOnlyList<TraceEvent> Events => _events;
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="action" /> is <see langword="null" />, empty, or whitespace.
+    /// </exception>
     public void Record(string action, string? detail = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(action);

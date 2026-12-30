@@ -7,10 +7,16 @@ namespace LiteVerify.Simulation;
 public sealed class StateInvariant<TState>
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="StateInvariant{TState}" /> class.
+    ///     Creates a named state-machine invariant.
     /// </summary>
     /// <param name="name">Short literal invariant name shown on violation.</param>
     /// <param name="assert">Checks the invariant using <c>Expect.That(...)</c>.</param>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="name" /> is <see langword="null" />, empty, or whitespace.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="assert" /> is <see langword="null" />.
+    /// </exception>
     public StateInvariant(string name, Action<TState> assert)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);

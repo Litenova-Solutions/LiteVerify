@@ -10,6 +10,14 @@ namespace LiteVerify.Fixtures.Workspace.Directories;
 ///     the directory tree. Set <see cref="KeepOnDispose" /> to <see langword="true" /> to retain the directory on disk
 ///     for diagnostic inspection after a failure.
 /// </remarks>
+/// <example>
+///     <code>
+/// using var workspace = WorkspaceDirectory.Create("my_test");
+/// workspace.WriteFile("src/Program.cs", "Console.WriteLine(\"hello\");");
+/// var fullPath = workspace.Combine("src", "Program.cs");
+/// var content = workspace.ReadFile("src/Program.cs");
+///     </code>
+/// </example>
 public sealed class WorkspaceDirectory : IAsyncDisposable, IDisposable
 {
     /// <summary>
@@ -28,7 +36,7 @@ public sealed class WorkspaceDirectory : IAsyncDisposable, IDisposable
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="WorkspaceDirectory" /> class.
+    ///     Wraps an existing directory path as a disposable workspace root.
     /// </summary>
     /// <param name="rootPath">The absolute path of the created workspace root directory.</param>
     private WorkspaceDirectory(string rootPath)
@@ -71,6 +79,9 @@ public sealed class WorkspaceDirectory : IAsyncDisposable, IDisposable
     /// </summary>
     /// <param name="segments">The relative path segments to append to <see cref="RootPath" />.</param>
     /// <returns>The combined path.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="segments" /> or any element inside it is <see langword="null" />.
+    /// </exception>
     public string Combine(params string[] segments)
     {
         ArgumentNullException.ThrowIfNull(segments);
@@ -90,6 +101,12 @@ public sealed class WorkspaceDirectory : IAsyncDisposable, IDisposable
     /// <param name="relativePath">The path relative to <see cref="RootPath" />.</param>
     /// <param name="content">The text content to write.</param>
     /// <returns>The full path of the written file.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="relativePath" /> is empty or consists only of whitespace.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="relativePath" /> or <paramref name="content" /> is <see langword="null" />.
+    /// </exception>
     public string WriteFile(string relativePath, string content)
     {
         return WriteTextFile(RootPath, relativePath, content);
@@ -101,6 +118,12 @@ public sealed class WorkspaceDirectory : IAsyncDisposable, IDisposable
     /// <param name="relativePath">The path relative to <see cref="RootPath" />.</param>
     /// <param name="bytes">The binary content to write.</param>
     /// <returns>The full path of the written file.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="relativePath" /> is empty or consists only of whitespace.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="relativePath" /> or <paramref name="bytes" /> is <see langword="null" />.
+    /// </exception>
     public string WriteBytes(string relativePath, byte[] bytes)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
@@ -117,6 +140,12 @@ public sealed class WorkspaceDirectory : IAsyncDisposable, IDisposable
     /// </summary>
     /// <param name="relativePath">The path relative to <see cref="RootPath" />.</param>
     /// <returns>The file text content.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="relativePath" /> is empty or consists only of whitespace.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="relativePath" /> is <see langword="null" />.
+    /// </exception>
     public string ReadFile(string relativePath)
     {
         return ReadTextFile(RootPath, relativePath);
@@ -143,7 +172,7 @@ public sealed class WorkspaceDirectory : IAsyncDisposable, IDisposable
     /// <summary>
     ///     Deletes the workspace directory unless <see cref="KeepOnDispose" /> is <see langword="true" />.
     /// </summary>
-    /// <returns>A completed task.</returns>
+    /// <returns><see cref="ValueTask.CompletedTask" /> after synchronous cleanup finishes.</returns>
     public ValueTask DisposeAsync()
     {
         Dispose();

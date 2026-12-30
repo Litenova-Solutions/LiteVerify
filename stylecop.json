@@ -5,8 +5,8 @@
       "companyName": "LiteNova Solutions",
       "documentExposedElements": true,
       "documentInternalElements": true,
-      "documentPrivateElements": true,
-      "documentPrivateFields": true,
+      "documentPrivateElements": false,
+      "documentPrivateFields": false,
       "documentInterfaces": true,
       "documentationCulture": "en-US"
     }

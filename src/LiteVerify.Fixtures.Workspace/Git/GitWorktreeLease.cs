@@ -20,7 +20,7 @@ public sealed class GitWorktreeLease : IAsyncDisposable
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="GitWorktreeLease" /> class.
+    ///     Creates a lease handle for an attached git worktree.
     /// </summary>
     /// <param name="repositoryPath">The parent repository path.</param>
     /// <param name="branchName">The branch checked out in the worktree.</param>
@@ -50,8 +50,11 @@ public sealed class GitWorktreeLease : IAsyncDisposable
     ///     Executes a <c>git</c> command inside the worktree directory.
     /// </summary>
     /// <param name="arguments">Arguments passed directly to <c>git</c>.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <param name="cancellationToken">Token that cancels the git process and terminates its process tree.</param>
     /// <returns>The captured process result.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="arguments" /> is <see langword="null" />.
+    /// </exception>
     public ValueTask<ProcessResult> RunGitAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(arguments);
@@ -64,6 +67,12 @@ public sealed class GitWorktreeLease : IAsyncDisposable
     /// <param name="relativePath">The path relative to <see cref="WorktreePath" />.</param>
     /// <param name="content">The text content to write.</param>
     /// <returns>The full path of the written file.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="relativePath" /> is empty or consists only of whitespace.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="relativePath" /> or <paramref name="content" /> is <see langword="null" />.
+    /// </exception>
     public string WriteFile(string relativePath, string content)
     {
         return WorkspaceDirectory.WriteTextFile(WorktreePath, relativePath, content);
@@ -74,6 +83,12 @@ public sealed class GitWorktreeLease : IAsyncDisposable
     /// </summary>
     /// <param name="relativePath">The path relative to <see cref="WorktreePath" />.</param>
     /// <returns>The file text content.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="relativePath" /> is empty or consists only of whitespace.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="relativePath" /> is <see langword="null" />.
+    /// </exception>
     public string ReadFile(string relativePath)
     {
         return WorkspaceDirectory.ReadTextFile(WorktreePath, relativePath);
@@ -82,7 +97,7 @@ public sealed class GitWorktreeLease : IAsyncDisposable
     /// <summary>
     ///     Detaches and deletes the worktree directory.
     /// </summary>
-    /// <returns>A task representing cleanup completion.</returns>
+    /// <returns>Completes once git detachment and directory removal finish.</returns>
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)

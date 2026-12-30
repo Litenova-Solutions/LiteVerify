@@ -30,14 +30,18 @@ public sealed class TestExecutionContext
     private readonly List<TestArtifact> _artifacts = [];
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="TestExecutionContext" /> class.
+    ///     Creates a runtime execution context for one verification invocation.
     /// </summary>
     /// <param name="fixtures">The session fixture registry.</param>
     /// <param name="rootSeed">The root seed for deterministic runs.</param>
     /// <param name="trace">The active trace sink.</param>
     /// <param name="serviceFactories">Typed service factories registered by adapter packages.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <param name="cancellationToken">Cancels the running verification item when signaled.</param>
     /// <param name="clock">Optional deterministic clock exposed to the verification method.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="fixtures" />, <paramref name="trace" />, or
+    ///     <paramref name="serviceFactories" /> is <see langword="null" />.
+    /// </exception>
     public TestExecutionContext(
         IFixtureRegistry fixtures,
         Seed rootSeed,
@@ -121,6 +125,9 @@ public sealed class TestExecutionContext
     ///     Records a diagnostic log line included in failure output and structured reports.
     /// </summary>
     /// <param name="message">The log line text.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="message" /> is <see langword="null" />.
+    /// </exception>
     public void Log(string message)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -136,6 +143,10 @@ public sealed class TestExecutionContext
     /// <param name="name">Display name for the artifact.</param>
     /// <param name="filePath">Path to the existing file.</param>
     /// <param name="description">Optional description.</param>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="name" /> or <paramref name="filePath" /> is <see langword="null" />, empty,
+    ///     or whitespace.
+    /// </exception>
     public void AttachFile(string name, string filePath, string? description = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -157,6 +168,12 @@ public sealed class TestExecutionContext
     /// <param name="name">Display name for the artifact.</param>
     /// <param name="content">The text content.</param>
     /// <param name="description">Optional description.</param>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="name" /> is <see langword="null" />, empty, or whitespace.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="content" /> is <see langword="null" />.
+    /// </exception>
     public void AttachText(string name, string content, string? description = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);

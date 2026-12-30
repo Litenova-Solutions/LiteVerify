@@ -4,6 +4,12 @@ namespace LiteVerify.Scoping;
 ///     Sets one or more process environment variables for the duration of a scope and restores their original
 ///     values in reverse order when disposed.
 /// </summary>
+/// <remarks>
+///     Environment variables are process-global state. Do not run tests that mutate the same variable
+///     concurrently; guard them with <see cref="LiteVerify.Abstractions.Attributes.ExclusiveAttribute" />.
+///     <see cref="Dispose" /> is idempotent and rolls back partial mutations if <see cref="SetMany" /> fails
+///     midway through validation.
+/// </remarks>
 public sealed class EnvScope : IDisposable
 {
     /// <summary>
@@ -17,7 +23,7 @@ public sealed class EnvScope : IDisposable
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="EnvScope" /> class.
+    ///     Captures the original environment variable entries to restore on disposal.
     /// </summary>
     /// <param name="originals">Original environment variable values captured before mutation.</param>
     private EnvScope((string Name, string? OriginalValue)[] originals)

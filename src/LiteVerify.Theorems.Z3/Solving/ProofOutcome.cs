@@ -6,7 +6,7 @@ namespace LiteVerify.Theorems.Z3.Solving;
 public abstract class ProofOutcome
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="ProofOutcome" /> class.
+    ///     Prevents external subclassing outside the closed union members.
     /// </summary>
     private ProofOutcome()
     {

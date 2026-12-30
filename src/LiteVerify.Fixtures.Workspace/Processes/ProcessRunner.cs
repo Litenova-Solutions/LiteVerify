@@ -17,6 +17,15 @@ public static class ProcessRunner
     /// <param name="timeout">Optional execution timeout; kills the entire process tree when exceeded.</param>
     /// <param name="cancellationToken">Cancels execution and kills the entire process tree when triggered.</param>
     /// <returns>The captured <see cref="ProcessResult" />.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="fileName" /> is empty or consists only of whitespace.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="fileName" /> or <paramref name="arguments" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="timeout" /> is zero or negative and not <see cref="Timeout.InfiniteTimeSpan" />.
+    /// </exception>
     /// <exception cref="TimeoutException">Thrown when <paramref name="timeout" /> elapses before the process exits.</exception>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken" /> is canceled.</exception>
     public static async ValueTask<ProcessResult> RunAsync(

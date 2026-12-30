@@ -12,6 +12,9 @@ public static class LiteVerifyZ3Extensions
     /// </summary>
     /// <param name="builder">The verification builder.</param>
     /// <returns>The same builder instance.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="builder" /> is <see langword="null" />.
+    /// </exception>
     public static LiteVerifyBuilder UseZ3(this LiteVerifyBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);

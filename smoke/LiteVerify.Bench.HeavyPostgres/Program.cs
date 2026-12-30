@@ -1,7 +1,7 @@
 using LiteVerify.Bench.HeavyPostgres;
-using LiteVerify.Generated;
 using LiteVerify.Fixtures.PostgreSql;
 using LiteVerify.Fixtures.PostgreSql.Host;
+using LiteVerify.Generated;
 using LiteVerify.TestingPlatform;
 
 return await LiteVerifyApplication.RunAsync(args, builder =>

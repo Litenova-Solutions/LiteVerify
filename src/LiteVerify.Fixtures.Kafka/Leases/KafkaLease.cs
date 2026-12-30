@@ -26,7 +26,7 @@ public sealed class KafkaLease
     private readonly Lock _sync = new();
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="KafkaLease" /> class.
+    ///     Creates a lease targeting <paramref name="bootstrapServers" /> with a pre-allocated topic and consumer group.
     /// </summary>
     /// <param name="bootstrapServers">The <c>host:port</c> bootstrap server list compatible with Confluent clients.</param>
     /// <param name="topicName">The unique default topic name allocated for this lease.</param>

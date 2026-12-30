@@ -1,0 +1,35 @@
+#nullable enable
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqFixture
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqFixture.RabbitMqFixture(LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions? options = null, LiteVerify.Fixtures.Containers.Host.DockerAvailabilityProbe? availabilityProbe = null) -> void
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions.DefaultImage.get -> string!
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions.DefaultImage.init -> void
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions.ExternalEndpointEnvironmentVariable.get -> string!
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions.ExternalEndpointEnvironmentVariable.init -> void
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions.Mode.get -> LiteVerify.Fixtures.Containers.Host.ContainerHostMode!
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions.Mode.init -> void
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions.Password.get -> string!
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions.Password.init -> void
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions.RabbitMqHostOptions() -> void
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions.ResourcePrefix.get -> string!
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions.ResourcePrefix.init -> void
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions.StartupTimeout.get -> System.TimeSpan
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions.StartupTimeout.init -> void
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions.Username.get -> string!
+LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions.Username.init -> void
+LiteVerify.Fixtures.RabbitMq.Leases.RabbitMqLease
+LiteVerify.Fixtures.RabbitMq.Leases.RabbitMqLease.ConnectionString.get -> string!
+LiteVerify.Fixtures.RabbitMq.Leases.RabbitMqLease.ConnectionUri.get -> System.Uri!
+LiteVerify.Fixtures.RabbitMq.Leases.RabbitMqLease.CreateConnectionAsync(string? clientProvidedName = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<RabbitMQ.Client.IConnection!>!
+LiteVerify.Fixtures.RabbitMq.Leases.RabbitMqLease.ExchangeName(string! suffix = "exchange") -> string!
+LiteVerify.Fixtures.RabbitMq.Leases.RabbitMqLease.GetTrackedExchanges() -> System.Collections.Generic.IReadOnlyList<string!>!
+LiteVerify.Fixtures.RabbitMq.Leases.RabbitMqLease.GetTrackedQueues() -> System.Collections.Generic.IReadOnlyList<string!>!
+LiteVerify.Fixtures.RabbitMq.Leases.RabbitMqLease.Prefix.get -> string!
+LiteVerify.Fixtures.RabbitMq.Leases.RabbitMqLease.QueueName(string! suffix = "queue") -> string!
+LiteVerify.Fixtures.RabbitMq.Leases.RabbitMqLease.RabbitMqLease(string! connectionString, string! prefix) -> void
+LiteVerify.Fixtures.RabbitMq.Leases.RabbitMqLease.RoutingKey(string! suffix = "key") -> string!
+LiteVerify.Fixtures.RabbitMq.Leases.RabbitMqLease.TrackExchange(string! exchangeName) -> void
+LiteVerify.Fixtures.RabbitMq.Leases.RabbitMqLease.TrackQueue(string! queueName) -> void
+LiteVerify.Fixtures.RabbitMq.LiteVerifyRabbitMqExtensions
+const LiteVerify.Fixtures.RabbitMq.Host.RabbitMqFixture.DefaultExternalEndpointEnvironmentVariable = "LITEVERIFY_RABBITMQ_URL" -> string!
+static LiteVerify.Fixtures.RabbitMq.LiteVerifyRabbitMqExtensions.UseRabbitMq(this LiteVerify.LiteVerifyBuilder! builder, LiteVerify.Fixtures.RabbitMq.Host.RabbitMqHostOptions? options = null) -> LiteVerify.LiteVerifyBuilder!

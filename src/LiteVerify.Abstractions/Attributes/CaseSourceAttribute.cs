@@ -8,8 +8,8 @@ namespace LiteVerify.Abstractions.Attributes;
 public sealed class CaseSourceAttribute : Attribute
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="CaseSourceAttribute" /> class referencing a static member
-    ///     on the declaring verification type or on <paramref name="memberType" />.
+    ///     Creates a case-source reference targeting a static member on the declaring verification type or on
+    ///     <paramref name="memberType" />.
     /// </summary>
     /// <param name="memberName">The static method or property name providing case rows.</param>
     /// <param name="memberType">Optional declaring type when the source member lives on another type.</param>

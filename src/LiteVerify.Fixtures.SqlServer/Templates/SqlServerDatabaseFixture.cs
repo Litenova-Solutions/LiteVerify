@@ -9,9 +9,12 @@ namespace LiteVerify.Fixtures.SqlServer.Templates;
 public sealed class SqlServerDatabaseFixture : SqlServerTemplate<SqlServerLeaseContext>
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="SqlServerDatabaseFixture" /> class.
+    ///     Creates a database fixture bound to the shared <paramref name="server" />.
     /// </summary>
     /// <param name="server">The shared SQL Server instance.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="server" /> is <see langword="null" />.
+    /// </exception>
     public SqlServerDatabaseFixture(SqlServerServer server)
         : base(server)
     {

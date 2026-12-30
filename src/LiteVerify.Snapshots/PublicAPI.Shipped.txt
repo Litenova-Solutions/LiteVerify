@@ -1,0 +1,20 @@
+#nullable enable
+LiteVerify.Snapshots.ExpectSnapshot
+LiteVerify.Snapshots.SnapshotOptions
+LiteVerify.Snapshots.SnapshotOptions.DirectoryName.get -> string!
+LiteVerify.Snapshots.SnapshotOptions.DirectoryName.init -> void
+LiteVerify.Snapshots.SnapshotOptions.Extension.get -> string!
+LiteVerify.Snapshots.SnapshotOptions.Extension.init -> void
+LiteVerify.Snapshots.SnapshotOptions.NormalizeLineEndings.get -> bool
+LiteVerify.Snapshots.SnapshotOptions.NormalizeLineEndings.init -> void
+LiteVerify.Snapshots.SnapshotOptions.SnapshotDirectory.get -> string?
+LiteVerify.Snapshots.SnapshotOptions.SnapshotDirectory.init -> void
+LiteVerify.Snapshots.SnapshotOptions.SnapshotOptions() -> void
+LiteVerify.Snapshots.SnapshotOptions.UpdateSnapshots.get -> bool?
+LiteVerify.Snapshots.SnapshotOptions.UpdateSnapshots.init -> void
+LiteVerify.Snapshots.SnapshotSettings
+static LiteVerify.Snapshots.ExpectSnapshot.Matches(string! actual, string? name = null, LiteVerify.Snapshots.SnapshotOptions? options = null, string! sourceFilePath = "", string! memberName = "") -> void
+static LiteVerify.Snapshots.ExpectSnapshot.MatchesJson(string! actualJson, string? name = null, LiteVerify.Snapshots.SnapshotOptions? options = null, string! sourceFilePath = "", string! memberName = "") -> void
+static LiteVerify.Snapshots.SnapshotSettings.IsUpdateEnabled.get -> bool
+static LiteVerify.Snapshots.SnapshotSettings.UpdateOverride.get -> bool?
+static LiteVerify.Snapshots.SnapshotSettings.UpdateOverride.set -> void

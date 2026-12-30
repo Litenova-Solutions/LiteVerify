@@ -15,6 +15,9 @@ public static class StringExpectations
     /// <param name="substring">The expected substring.</param>
     /// <param name="comparison">The string comparison mode.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="substring" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void Contains<TString>(
         this Expectation<TString> expectation,
@@ -41,6 +44,9 @@ public static class StringExpectations
     /// <param name="prefix">The expected prefix.</param>
     /// <param name="comparison">The string comparison mode.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="prefix" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void StartsWith<TString>(
         this Expectation<TString> expectation,
@@ -67,6 +73,9 @@ public static class StringExpectations
     /// <param name="suffix">The expected suffix.</param>
     /// <param name="comparison">The string comparison mode.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="suffix" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void EndsWith<TString>(
         this Expectation<TString> expectation,
@@ -93,6 +102,9 @@ public static class StringExpectations
     /// <param name="substring">The disallowed substring.</param>
     /// <param name="comparison">The string comparison mode.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="substring" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void DoesNotContain<TString>(
         this Expectation<TString> expectation,
@@ -162,6 +174,9 @@ public static class StringExpectations
     /// <param name="expectation">The string expectation.</param>
     /// <param name="regex">The regular expression pattern.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="regex" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void Matches<TString>(
         this Expectation<TString> expectation,

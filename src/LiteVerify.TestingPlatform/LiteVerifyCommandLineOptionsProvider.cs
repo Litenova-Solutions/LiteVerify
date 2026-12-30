@@ -54,6 +54,9 @@ internal sealed class LiteVerifyCommandLineOptionsProvider : ICommandLineOptions
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="commandOption" /> or <paramref name="arguments" /> is <see langword="null" />.
+    /// </exception>
     public Task<ValidationResult> ValidateOptionArgumentsAsync(CommandLineOption commandOption, string[] arguments)
     {
         ArgumentNullException.ThrowIfNull(commandOption);

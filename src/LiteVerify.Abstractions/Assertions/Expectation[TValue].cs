@@ -30,7 +30,7 @@ public readonly ref struct Expectation<TValue>
     private readonly AssertionGroup? _group;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="Expectation{TValue}" /> struct.
+    ///     Creates an expectation wrapper around <paramref name="actual" /> and its captured expression.
     /// </summary>
     /// <param name="actual">The observed value.</param>
     /// <param name="expression">The captured caller expression.</param>
@@ -72,6 +72,9 @@ public readonly ref struct Expectation<TValue>
     /// <param name="expected">The expected value.</param>
     /// <param name="comparer">The equality comparer.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="comparer" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public void IsEqualTo(TValue expected, IEqualityComparer<TValue> comparer, string? because = null)
     {
@@ -156,6 +159,10 @@ public readonly ref struct Expectation<TValue>
     /// <typeparam name="TExpected">The expected exact runtime type.</typeparam>
     /// <param name="because">An optional diagnostic reason.</param>
     /// <returns>The observed value typed as <typeparamref name="TExpected" />.</returns>
+    /// <exception cref="AssertionException">
+    ///     Thrown when the observed value is <see langword="null" /> or does not have exact runtime type
+    ///     <typeparamref name="TExpected" />.
+    /// </exception>
     [AssertionMethod]
     public TExpected IsTypeOf<TExpected>(string? because = null)
     {
@@ -186,6 +193,10 @@ public readonly ref struct Expectation<TValue>
     /// <typeparam name="TExpected">The expected assignable type.</typeparam>
     /// <param name="because">An optional diagnostic reason.</param>
     /// <returns>The observed value typed as <typeparamref name="TExpected" />.</returns>
+    /// <exception cref="AssertionException">
+    ///     Thrown when the observed value is <see langword="null" /> or is not assignable to
+    ///     <typeparamref name="TExpected" />.
+    /// </exception>
     [AssertionMethod]
     public TExpected IsAssignableTo<TExpected>(string? because = null)
     {
@@ -215,6 +226,9 @@ public readonly ref struct Expectation<TValue>
     /// </summary>
     /// <param name="predicate">The predicate that must return <see langword="true" />.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="predicate" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public void Satisfies(Func<TValue, bool> predicate, string? because = null)
     {
@@ -353,6 +367,9 @@ public readonly ref struct Expectation<TValue>
     /// </summary>
     /// <param name="expectedJson">The expected JSON document text.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="expectedJson" /> is <see langword="null" />, empty, or whitespace.
+    /// </exception>
     [AssertionMethod]
     public void JsonEquals(string expectedJson, string? because = null)
     {

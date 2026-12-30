@@ -1,10 +1,10 @@
 using LiteVerify.Abstractions.Assertions;
-using LiteVerify.Execution;
 using LiteVerify.Abstractions.Attributes;
 using LiteVerify.Abstractions.Concurrency;
 using LiteVerify.Abstractions.Determinism;
 using LiteVerify.Abstractions.Discovery;
 using LiteVerify.Abstractions.Outcomes;
+using LiteVerify.Execution;
 using LiteVerify.Simulation;
 
 namespace LiteVerify.Verification;

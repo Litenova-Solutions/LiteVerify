@@ -1,6 +1,6 @@
 # How LiteVerify Works
 
-LiteVerify achieves sub-50 ms NativeAOT test runs, zero-reflection discovery, deterministic shrinking, and millisecond real-database isolation by shifting discovery to compile time and structuring execution as a compact, strictly layered pipeline. This page explains the internal architecture across all nine packages.
+LiteVerify achieves sub-50 ms NativeAOT test runs, zero-reflection discovery, deterministic shrinking, and millisecond real-database isolation by shifting discovery to compile time and structuring execution as a compact, strictly layered pipeline. This page explains the internal architecture across all seventeen packages.
 
 ## End-to-End Pipeline
 
@@ -8,7 +8,7 @@ LiteVerify achieves sub-50 ms NativeAOT test runs, zero-reflection discovery, de
 flowchart TB
     subgraph Build["1. Compile Time (dotnet build)"]
         Gen["VerificationManifestGenerator (static IVerificationManifest + delegates)"]
-        Rules["VerificationRulesAnalyzer (LV1001 - LV1004)"]
+        Rules["VerificationRulesAnalyzer (LV1001 - LV1007)"]
     end
 
     subgraph Host["2. Host and Execution Engine"]
@@ -18,7 +18,7 @@ flowchart TB
     end
 
     subgraph Primitives["3. Execution Modes and Adapters"]
-        T["[Test] + Fixtures.PostgreSql / Fixtures.Sqlite"]
+        T["[Test] + Fixtures (PostgreSql, SqlServer, MySql, Sqlite, RabbitMq, Kafka, Workspace, Roslyn) + Snapshots"]
         P["[Property] (parallel PCG64 sweep + Size shrinking)"]
         S["[Simulation] (DeterministicClock, Scheduler, StateMachine, Harnesses.LiteBus)"]
         Th["[Theorem] (Theorems.Z3 LibraryImport libz3 UNSAT/SAT)"]

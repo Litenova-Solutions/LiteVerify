@@ -4,6 +4,12 @@ namespace LiteVerify.Streams;
 ///     In-memory bidirectional <see cref="Stream" /> supporting deterministic chunk splitting, virtual-clock
 ///     latency, half-close semantics, and scripted fault injection.
 /// </summary>
+/// <remarks>
+///     Always dispose both endpoints returned by <see cref="CreatePair" /> so waiting readers observe EOF
+///     instead of hanging. Individual channels are thread-safe for concurrent reader and writer endpoints,
+///     and seeking or querying <see cref="Length" /> or <see cref="Position" /> throws
+///     <see cref="NotSupportedException" />.
+/// </remarks>
 public sealed class FaultInjectingDuplexStream : Stream
 {
     /// <summary>
@@ -37,7 +43,7 @@ public sealed class FaultInjectingDuplexStream : Stream
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="FaultInjectingDuplexStream" /> class.
+    ///     Creates one endpoint of a connected duplex stream pair.
     /// </summary>
     /// <param name="inbound">The channel read by this endpoint.</param>
     /// <param name="outbound">The channel written by this endpoint.</param>
@@ -62,9 +68,11 @@ public sealed class FaultInjectingDuplexStream : Stream
     public override bool CanWrite => true;
 
     /// <inheritdoc />
+    /// <exception cref="NotSupportedException">Always thrown because duplex streams do not have a fixed length.</exception>
     public override long Length => throw new NotSupportedException("Duplex stream does not support Length.");
 
     /// <inheritdoc />
+    /// <exception cref="NotSupportedException">Always thrown because duplex streams do not track a seek position.</exception>
     public override long Position
     {
         get => throw new NotSupportedException("Duplex stream does not support Position.");
@@ -117,6 +125,9 @@ public sealed class FaultInjectingDuplexStream : Stream
     }
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this stream endpoint has been disposed.
+    /// </exception>
     public override async ValueTask<int> ReadAsync(
         Memory<byte> buffer,
         CancellationToken cancellationToken = default)
@@ -209,12 +220,14 @@ public sealed class FaultInjectingDuplexStream : Stream
     }
 
     /// <inheritdoc />
+    /// <exception cref="NotSupportedException">Always thrown because duplex streams do not support seeking.</exception>
     public override long Seek(long offset, SeekOrigin origin)
     {
         throw new NotSupportedException("Duplex stream does not support Seek.");
     }
 
     /// <inheritdoc />
+    /// <exception cref="NotSupportedException">Always thrown because duplex streams do not support resizing.</exception>
     public override void SetLength(long value)
     {
         throw new NotSupportedException("Duplex stream does not support SetLength.");
@@ -236,6 +249,9 @@ public sealed class FaultInjectingDuplexStream : Stream
     ///     Writes <paramref name="data" /> to the outbound channel after applying latency and fault checks.
     /// </summary>
     /// <param name="data">The bytes to transmit.</param>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this stream endpoint has been disposed.
+    /// </exception>
     private void WriteCore(ReadOnlySpan<byte> data)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);

@@ -1,7 +1,7 @@
 namespace LiteVerify.Diagnostics;
 
 /// <summary>
-///     Represents a single typed metric measurement captured by <see cref="ScopedMetricCapture" />.
+///     Single typed metric measurement captured by <see cref="ScopedMetricCapture" />.
 /// </summary>
 public sealed class RecordedMeasurement
 {

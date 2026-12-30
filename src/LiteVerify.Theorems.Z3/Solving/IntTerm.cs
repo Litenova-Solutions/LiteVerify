@@ -17,7 +17,7 @@ public readonly struct IntTerm
     internal readonly nint Handle;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="IntTerm" /> struct.
+    ///     Wraps a native Z3 integer AST handle bound to <paramref name="solver" />.
     /// </summary>
     /// <param name="solver">Owning solver.</param>
     /// <param name="handle">Native AST handle.</param>

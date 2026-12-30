@@ -127,7 +127,13 @@ public static class Verify
     /// <param name="pollInterval">Step size between checks. Defaults to 10 milliseconds.</param>
     /// <param name="because">Optional diagnostic message reported if the condition never becomes true.</param>
     /// <param name="cancellationToken">Cancels waiting.</param>
-    /// <returns>A task that completes when <paramref name="condition" /> returns <see langword="true" />.</returns>
+    /// <returns>Completes when <paramref name="condition" /> returns <see langword="true" />.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="condition" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="timeout" /> is negative or <paramref name="pollInterval" /> is zero or negative.
+    /// </exception>
     /// <exception cref="AssertionException">Thrown when <paramref name="timeout" /> elapses before the condition holds.</exception>
     [AssertionMethod]
     public static async ValueTask WaitUntilAsync(
@@ -209,7 +215,14 @@ public static class Verify
     /// <param name="pollInterval">Step size between checks. Defaults to 10 milliseconds.</param>
     /// <param name="because">Optional diagnostic message reported on timeout.</param>
     /// <param name="cancellationToken">Cancels waiting.</param>
-    /// <returns>A task that completes when <paramref name="condition" /> returns <see langword="true" />.</returns>
+    /// <returns>Completes when <paramref name="condition" /> returns <see langword="true" />.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="condition" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="timeout" /> is negative or <paramref name="pollInterval" /> is zero or negative.
+    /// </exception>
+    /// <exception cref="AssertionException">Thrown when <paramref name="timeout" /> elapses before the condition holds.</exception>
     [AssertionMethod]
     public static ValueTask WaitUntilAsync(
         Func<bool> condition,

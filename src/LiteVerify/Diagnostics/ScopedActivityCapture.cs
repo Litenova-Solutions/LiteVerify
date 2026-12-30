@@ -6,6 +6,11 @@ namespace LiteVerify.Diagnostics;
 ///     Captures <see cref="Activity" /> instances belonging to a single scoped <see cref="ActivityTraceId" />
 ///     so parallel verification tests never observe one another's traces.
 /// </summary>
+/// <remarks>
+///     Dispose the capture scope when the test finishes to unregister the <see cref="ActivityListener" />,
+///     stop any synthetic root activity, and restore the previous <see cref="Activity.Current" />.
+///     <see cref="Dispose" /> is idempotent and <see cref="Activities" /> returns a thread-safe snapshot.
+/// </remarks>
 public sealed class ScopedActivityCapture : IDisposable
 {
     /// <summary>
@@ -49,17 +54,20 @@ public sealed class ScopedActivityCapture : IDisposable
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="ScopedActivityCapture" /> class listening to a single source.
+    ///     Creates an activity capture scope listening to a single <see cref="ActivitySource" />.
     /// </summary>
     /// <param name="sourceName">The <see cref="ActivitySource" /> name to capture.</param>
     /// <param name="operationName">Optional operation name when creating a new root activity.</param>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="sourceName" /> is <see langword="null" />, empty, or whitespace.
+    /// </exception>
     public ScopedActivityCapture(string sourceName, string? operationName = null)
         : this([ValidateSourceName(sourceName)], operationName)
     {
     }
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="ScopedActivityCapture" /> class listening to the given sources.
+    ///     Creates an activity capture scope listening to the specified <see cref="ActivitySource" /> names.
     /// </summary>
     /// <param name="sourceNames">The <see cref="ActivitySource" /> names to capture.</param>
     /// <param name="operationName">Optional operation name when creating a new root activity.</param>

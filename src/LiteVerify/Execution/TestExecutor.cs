@@ -52,10 +52,13 @@ internal sealed class TestExecutor
     private readonly IReadOnlyDictionary<Type, Func<object>> _serviceFactories;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="TestExecutor" /> class.
+    ///     Creates an executor using the supplied fixture registry and typed service factories.
     /// </summary>
     /// <param name="fixtures">The session fixture registry.</param>
     /// <param name="serviceFactories">Typed service factories.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="fixtures" /> or <paramref name="serviceFactories" /> is <see langword="null" />.
+    /// </exception>
     public TestExecutor(
         IFixtureRegistry fixtures,
         IReadOnlyDictionary<Type, Func<object>> serviceFactories)
@@ -69,8 +72,11 @@ internal sealed class TestExecutor
     /// </summary>
     /// <param name="descriptor">The descriptor to execute.</param>
     /// <param name="explicitSeed">Optional explicit seed overriding default seed generation.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <param name="cancellationToken">Cancels execution of <paramref name="descriptor" /> when signaled.</param>
     /// <returns>The completed test report.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="descriptor" /> is <see langword="null" />.
+    /// </exception>
     public ValueTask<TestReport> ExecuteAsync(
         TestDescriptor descriptor,
         Seed? explicitSeed,
@@ -85,8 +91,11 @@ internal sealed class TestExecutor
     /// <param name="descriptor">The descriptor to execute.</param>
     /// <param name="explicitSeed">Optional explicit seed overriding default seed generation.</param>
     /// <param name="failOnSkip">Whether compile-time, runtime, or unavailable-fixture skips fail the run.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <param name="cancellationToken">Cancels execution of <paramref name="descriptor" /> when signaled.</param>
     /// <returns>The completed test report.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="descriptor" /> is <see langword="null" />.
+    /// </exception>
     public async ValueTask<TestReport> ExecuteAsync(
         TestDescriptor descriptor,
         Seed? explicitSeed,
@@ -166,7 +175,7 @@ internal sealed class TestExecutor
     /// <param name="descriptor">The descriptor.</param>
     /// <param name="rootSeed">The deterministic seed.</param>
     /// <param name="failOnSkip">Whether skips fail the test under strict mode.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <param name="cancellationToken">Cancels the test invocation when signaled.</param>
     /// <returns>The test outcome paired with captured logs and artifacts.</returns>
     private async ValueTask<(TestOutcome Outcome, IReadOnlyList<string> Logs, IReadOnlyList<TestArtifact> Artifacts)> ExecuteSingleAsync(
         TestDescriptor descriptor,
@@ -204,7 +213,7 @@ internal sealed class TestExecutor
     /// <param name="rootSeed">The root seed.</param>
     /// <param name="singleSeedReplay">Whether the caller pinned a single failing seed to replay directly.</param>
     /// <param name="failOnSkip">Whether skips fail the test under strict mode.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <param name="cancellationToken">Cancels remaining property cases or shrinking when signaled.</param>
     /// <returns>The property outcome paired with captured logs and artifacts.</returns>
     private async ValueTask<(TestOutcome Outcome, IReadOnlyList<string> Logs, IReadOnlyList<TestArtifact> Artifacts)> ExecutePropertyAsync(
         TestDescriptor descriptor,
@@ -407,7 +416,7 @@ internal sealed class TestExecutor
     /// <param name="seed">The case seed.</param>
     /// <param name="caseIndex">The case index.</param>
     /// <param name="size">The complexity scale.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <param name="cancellationToken">Cancels the property case invocation when signaled.</param>
     /// <param name="replayTape">Optional choice sequence replayed before falling back to <paramref name="seed" />.</param>
     /// <returns>The failure exception (if any), recorded draws, logs, and artifacts.</returns>
     private async ValueTask<(Exception? Failure, IReadOnlyList<ulong> Draws, IReadOnlyList<string> Logs, IReadOnlyList<TestArtifact> Artifacts)> TryRunPropertyCaseAsync(
@@ -453,7 +462,7 @@ internal sealed class TestExecutor
     /// <param name="rootSeed">The root seed.</param>
     /// <param name="singleSeedReplay">Whether the caller pinned one exact failing seed.</param>
     /// <param name="failOnSkip">Whether skips fail the test under strict mode.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <param name="cancellationToken">Cancels remaining simulation universes or shrinking when signaled.</param>
     /// <returns>The simulation outcome paired with captured logs and artifacts.</returns>
     private async ValueTask<(TestOutcome Outcome, IReadOnlyList<string> Logs, IReadOnlyList<TestArtifact> Artifacts)> ExecuteSimulationAsync(
         TestDescriptor descriptor,
@@ -635,7 +644,7 @@ internal sealed class TestExecutor
     /// <param name="seed">The universe seed.</param>
     /// <param name="runIndex">The run index.</param>
     /// <param name="maxSteps">The step budget for this execution.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <param name="cancellationToken">Cancels the simulation universe invocation when signaled.</param>
     /// <returns>Any thrown failure exception paired with the recorded simulation trace, logs, and artifacts.</returns>
     private async ValueTask<(Exception? Failure, SimulationTrace Trace, IReadOnlyList<string> Logs, IReadOnlyList<TestArtifact> Artifacts)> TryRunSimulationUniverseAsync(
         TestDescriptor descriptor,
@@ -682,7 +691,7 @@ internal sealed class TestExecutor
     /// <param name="descriptor">The theorem descriptor.</param>
     /// <param name="rootSeed">The deterministic seed.</param>
     /// <param name="failOnSkip">Whether skips fail the test under strict mode.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <param name="cancellationToken">Cancels the theorem proof invocation when signaled.</param>
     /// <returns>The theorem outcome paired with captured logs and artifacts.</returns>
     private async ValueTask<(TestOutcome Outcome, IReadOnlyList<string> Logs, IReadOnlyList<TestArtifact> Artifacts)> ExecuteTheoremAsync(
         TestDescriptor descriptor,

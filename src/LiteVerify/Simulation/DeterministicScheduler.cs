@@ -40,12 +40,15 @@ internal sealed class DeterministicScheduler : IDeterministicScheduler
     private long _nextSequence;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="DeterministicScheduler" /> class.
+    ///     Creates a discrete-event scheduler bound to a clock, PRNG, fault profile, and trace sink.
     /// </summary>
     /// <param name="clock">The simulated clock.</param>
     /// <param name="random">The deterministic PRNG.</param>
     /// <param name="faults">The active fault profile.</param>
     /// <param name="trace">The trace sink.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when any argument is <see langword="null" />.
+    /// </exception>
     public DeterministicScheduler(
         SimulatedClock clock,
         IRandomGenerator random,
@@ -62,6 +65,15 @@ internal sealed class DeterministicScheduler : IDeterministicScheduler
     public int PendingCount => _queue.Count;
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="label" /> is <see langword="null" />, empty, or whitespace.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="action" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="delay" /> is negative.
+    /// </exception>
     public void ScheduleAfter(string label, TimeSpan delay, Func<CancellationToken, ValueTask> action)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(label);
@@ -116,6 +128,9 @@ internal sealed class DeterministicScheduler : IDeterministicScheduler
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="maxSteps" /> is zero or negative.
+    /// </exception>
     public async ValueTask<int> RunUntilIdleAsync(int maxSteps, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxSteps);

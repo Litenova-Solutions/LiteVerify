@@ -14,6 +14,9 @@ public static class NumericExpectations
     /// <param name="expected">The target value.</param>
     /// <param name="tolerance">The non-negative inclusive tolerance.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="tolerance" /> is negative.
+    /// </exception>
     [AssertionMethod]
     public static void IsCloseTo(
         this Expectation<double> expectation,
@@ -38,6 +41,9 @@ public static class NumericExpectations
     /// <param name="expected">The target value.</param>
     /// <param name="tolerance">The non-negative inclusive tolerance.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="tolerance" /> is negative.
+    /// </exception>
     [AssertionMethod]
     public static void IsCloseTo(
         this Expectation<decimal> expectation,
@@ -62,6 +68,9 @@ public static class NumericExpectations
     /// <param name="expected">The target duration.</param>
     /// <param name="tolerance">The non-negative inclusive tolerance.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="tolerance" /> is less than <see cref="TimeSpan.Zero" />.
+    /// </exception>
     [AssertionMethod]
     public static void IsCloseTo(
         this Expectation<TimeSpan> expectation,
@@ -87,6 +96,9 @@ public static class NumericExpectations
     /// <param name="expected">The target instant.</param>
     /// <param name="tolerance">The non-negative inclusive tolerance.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="tolerance" /> is less than <see cref="TimeSpan.Zero" />.
+    /// </exception>
     [AssertionMethod]
     public static void IsCloseTo(
         this Expectation<DateTimeOffset> expectation,

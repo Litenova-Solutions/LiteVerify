@@ -15,7 +15,7 @@ public sealed class GitLeaseContext
     private readonly string _worktreeParentDirectory;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="GitLeaseContext" /> class.
+    ///     Creates a lease context bound to a repository directory and worktree parent path.
     /// </summary>
     /// <param name="rootPath">The leased repository root path.</param>
     /// <param name="isolation">The isolation mode backing this lease.</param>
@@ -44,8 +44,11 @@ public sealed class GitLeaseContext
     ///     Executes a <c>git</c> command inside the leased repository directory.
     /// </summary>
     /// <param name="arguments">Arguments passed directly to <c>git</c>.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <param name="cancellationToken">Token that cancels the git process and terminates its process tree.</param>
     /// <returns>The captured process result.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="arguments" /> is <see langword="null" />.
+    /// </exception>
     public ValueTask<ProcessResult> RunGitAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(arguments);
@@ -58,6 +61,12 @@ public sealed class GitLeaseContext
     /// <param name="relativePath">The path relative to <see cref="RootPath" />.</param>
     /// <param name="content">The text content to write.</param>
     /// <returns>The full path of the written file.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="relativePath" /> is empty or consists only of whitespace.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="relativePath" /> or <paramref name="content" /> is <see langword="null" />.
+    /// </exception>
     public string WriteFile(string relativePath, string content)
     {
         return WorkspaceDirectory.WriteTextFile(RootPath, relativePath, content);
@@ -68,6 +77,12 @@ public sealed class GitLeaseContext
     /// </summary>
     /// <param name="relativePath">The path relative to <see cref="RootPath" />.</param>
     /// <returns>The file text content.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="relativePath" /> is empty or consists only of whitespace.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="relativePath" /> is <see langword="null" />.
+    /// </exception>
     public string ReadFile(string relativePath)
     {
         return WorkspaceDirectory.ReadTextFile(RootPath, relativePath);
@@ -77,8 +92,17 @@ public sealed class GitLeaseContext
     ///     Creates a new git worktree on a newly created branch <paramref name="branchName" /> outside the repository working tree.
     /// </summary>
     /// <param name="branchName">The new branch name to create and check out in the worktree.</param>
-    /// <param name="cancellationToken">Cancels worktree creation.</param>
+    /// <param name="cancellationToken">Token that cancels worktree creation and terminates the git process tree.</param>
     /// <returns>A disposable <see cref="GitWorktreeLease" /> that removes the worktree on disposal.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="branchName" /> is empty or consists only of whitespace.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="branchName" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="LiteVerify.Abstractions.Assertions.AssertionException">
+    ///     Thrown when <c>git worktree add</c> exits with a non-zero code.
+    /// </exception>
     public async ValueTask<GitWorktreeLease> CreateWorktreeAsync(string branchName, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(branchName);

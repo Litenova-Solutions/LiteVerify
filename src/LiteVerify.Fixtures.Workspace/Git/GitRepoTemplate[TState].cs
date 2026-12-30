@@ -48,7 +48,7 @@ public abstract class GitRepoTemplate<TState> : ITestFixture<TState>, IFixtureAv
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="GitRepoTemplate{TState}" /> class.
+    ///     Configures a new git repository template with the specified options or defaults.
     /// </summary>
     /// <param name="options">Optional git template configuration options.</param>
     protected GitRepoTemplate(GitTemplateOptions? options = null)
@@ -86,6 +86,9 @@ public abstract class GitRepoTemplate<TState> : ITestFixture<TState>, IFixtureAv
     }
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this template has already been disposed.
+    /// </exception>
     public async ValueTask InitializeAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -123,6 +126,12 @@ public abstract class GitRepoTemplate<TState> : ITestFixture<TState>, IFixtureAv
     }
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this template has already been disposed.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when <see cref="InitializeAsync" /> has not completed before leasing.
+    /// </exception>
     public async ValueTask<FixtureLease<TState>> LeaseAsync(IsolationMode isolation, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -204,15 +213,15 @@ public abstract class GitRepoTemplate<TState> : ITestFixture<TState>, IFixtureAv
     ///     Populates baseline files and commits once on the template repository.
     /// </summary>
     /// <param name="context">The template seed context.</param>
-    /// <param name="cancellationToken">Cancels seeding.</param>
-    /// <returns>A task representing seeding completion.</returns>
+    /// <param name="cancellationToken">Token observed while seeding files and commits.</param>
+    /// <returns>Completes once baseline commits are written to the template repository.</returns>
     protected abstract ValueTask SeedTemplateAsync(GitSeedContext context, CancellationToken cancellationToken);
 
     /// <summary>
     ///     Creates the typed test state bound to a leased repository directory.
     /// </summary>
     /// <param name="context">The lease context describing the repository path and isolation mode.</param>
-    /// <param name="cancellationToken">Cancels state creation.</param>
+    /// <param name="cancellationToken">Token observed while constructing the lease state.</param>
     /// <returns>The typed state instance exposed to the test.</returns>
     protected abstract ValueTask<TState> CreateLeaseStateAsync(GitLeaseContext context, CancellationToken cancellationToken);
 

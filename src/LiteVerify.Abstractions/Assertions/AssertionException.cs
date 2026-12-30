@@ -6,9 +6,12 @@ namespace LiteVerify.Abstractions.Assertions;
 public sealed class AssertionException : Exception
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="AssertionException" /> class with a single failure.
+    ///     Creates an <see cref="AssertionException" /> recording a single failure.
     /// </summary>
     /// <param name="failure">The recorded failure.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="failure" /> is <see langword="null" />.
+    /// </exception>
     public AssertionException(AssertionFailure failure)
         : base(FormatMessage([failure ?? throw new ArgumentNullException(nameof(failure))]))
     {
@@ -16,9 +19,15 @@ public sealed class AssertionException : Exception
     }
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="AssertionException" /> class with one or more failures.
+    ///     Creates an <see cref="AssertionException" /> recording one or more failures.
     /// </summary>
     /// <param name="failures">The recorded failures.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="failures" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="failures" /> is empty.
+    /// </exception>
     public AssertionException(IReadOnlyList<AssertionFailure> failures)
         : base(FormatMessage(failures ?? throw new ArgumentNullException(nameof(failures))))
     {

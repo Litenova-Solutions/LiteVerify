@@ -13,7 +13,19 @@ namespace LiteVerify;
 ///     Register compile-time manifests via the generated <c>AddGeneratedManifest()</c> extension method and add
 ///     optional fixture, solver, or harness adapters before calling <see cref="Build" /> or passing the builder to
 ///     <c>LiteVerifyApplication.RunAsync</c>.
+///     <see cref="LiteVerifyBuilder" /> is not thread-safe and is intended for single-threaded startup composition.
 /// </remarks>
+/// <example>
+///     <code>
+///     var builder = new LiteVerifyBuilder();
+///     builder.AddManifest(manifest);
+///     builder.RegisterFixture&lt;MyFixture, MyState&gt;(() =&gt; new MyFixture());
+///     builder.Options = new RunOptions { MaxConcurrency = 4, FailFast = true };
+///
+///     await using var runner = builder.Build();
+///     var reports = await runner.RunAsync(runner.Discover());
+///     </code>
+/// </example>
 public sealed class LiteVerifyBuilder
 {
     /// <summary>
@@ -64,6 +76,9 @@ public sealed class LiteVerifyBuilder
     /// </summary>
     /// <param name="manifest">The manifest to register.</param>
     /// <returns>This builder for fluent composition.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="manifest" /> is <see langword="null" />.
+    /// </exception>
     public LiteVerifyBuilder AddManifest(IVerificationManifest manifest)
     {
         ArgumentNullException.ThrowIfNull(manifest);
@@ -78,6 +93,9 @@ public sealed class LiteVerifyBuilder
     /// <typeparam name="TState">The fixture state type.</typeparam>
     /// <param name="factory">The factory creating the fixture instance on first use.</param>
     /// <returns>This builder for fluent composition.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="factory" /> is <see langword="null" />.
+    /// </exception>
     public LiteVerifyBuilder RegisterFixture<TFixture, TState>(Func<TFixture> factory)
         where TFixture : ITestFixture<TState>
     {
@@ -94,6 +112,9 @@ public sealed class LiteVerifyBuilder
     /// <typeparam name="TState">The fixture state type.</typeparam>
     /// <param name="factory">The factory creating the fixture instance on first use.</param>
     /// <returns>This builder for fluent composition.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="factory" /> is <see langword="null" />.
+    /// </exception>
     public LiteVerifyBuilder RegisterFixture<TFixture, TState>(Func<IFixtureRegistry, TFixture> factory)
         where TFixture : ITestFixture<TState>
     {
@@ -109,6 +130,9 @@ public sealed class LiteVerifyBuilder
     /// <typeparam name="TService">The service type.</typeparam>
     /// <param name="factory">The factory creating or returning the service instance.</param>
     /// <returns>This builder for fluent composition.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="factory" /> is <see langword="null" />.
+    /// </exception>
     public LiteVerifyBuilder RegisterService<TService>(Func<TService> factory)
         where TService : class
     {

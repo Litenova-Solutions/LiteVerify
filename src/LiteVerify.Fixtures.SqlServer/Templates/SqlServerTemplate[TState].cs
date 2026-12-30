@@ -16,6 +16,34 @@ namespace LiteVerify.Fixtures.SqlServer.Templates;
 ///     <see cref="CreateLeaseStateAsync" /> to build the typed handle exposed inside each test's
 ///     <see cref="FixtureLease{TState}" />. All isolation modes are safe for concurrent test execution.
 /// </remarks>
+/// <example>
+///     <code>
+///     public sealed class AppSqlServerFixture : SqlServerTemplate&lt;string&gt;
+///     {
+///         public AppSqlServerFixture(SqlServerServer server) : base(server) { }
+///
+///         protected override async ValueTask SeedTemplateAsync(
+///             SqlServerSeedContext context,
+///             CancellationToken cancellationToken)
+///         {
+///             await using var connection = await context.OpenConnectionAsync(cancellationToken);
+///             await using var cmd = connection.CreateCommand();
+///             cmd.CommandText = "CREATE TABLE items (id INT PRIMARY KEY);";
+///             await cmd.ExecuteNonQueryAsync(cancellationToken);
+///         }
+///
+///         protected override ValueTask&lt;string&gt; CreateLeaseStateAsync(
+///             SqlServerLeaseContext context,
+///             CancellationToken cancellationToken) =&gt;
+///             ValueTask.FromResult(context.ConnectionString);
+///     }
+///
+///     builder.UseSqlServer(
+///         options: null,
+///         static sql =&gt; sql.RegisterTemplate&lt;AppSqlServerFixture, string&gt;(
+///             static server =&gt; new AppSqlServerFixture(server)));
+///     </code>
+/// </example>
 /// <typeparam name="TState">The typed test state exposed inside each <see cref="FixtureLease{TState}" />.</typeparam>
 public abstract class SqlServerTemplate<TState> : ITestFixture<TState>, IFixtureAvailability
 {
@@ -60,7 +88,7 @@ public abstract class SqlServerTemplate<TState> : ITestFixture<TState>, IFixture
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="SqlServerTemplate{TState}" /> class.
+    ///     Creates a template fixture backed by the shared <paramref name="server" />.
     /// </summary>
     /// <param name="server">The shared SQL Server instance.</param>
     /// <exception cref="ArgumentNullException">
@@ -82,6 +110,9 @@ public abstract class SqlServerTemplate<TState> : ITestFixture<TState>, IFixture
     protected virtual int MaxSavepointPoolSize => Math.Clamp(Environment.ProcessorCount, 2, 8);
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this template has already been disposed.
+    /// </exception>
     public ValueTask<FixtureAvailability> CheckAvailabilityAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -89,6 +120,9 @@ public abstract class SqlServerTemplate<TState> : ITestFixture<TState>, IFixture
     }
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this template has already been disposed.
+    /// </exception>
     public ValueTask InitializeAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -96,6 +130,9 @@ public abstract class SqlServerTemplate<TState> : ITestFixture<TState>, IFixture
     }
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this template has already been disposed.
+    /// </exception>
     public async ValueTask<FixtureLease<TState>> LeaseAsync(IsolationMode isolation, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -145,8 +182,8 @@ public abstract class SqlServerTemplate<TState> : ITestFixture<TState>, IFixture
     ///     Runs migrations and baseline state seeding on a newly created database.
     /// </summary>
     /// <param name="context">The seed context.</param>
-    /// <param name="cancellationToken">Cancels seeding.</param>
-    /// <returns>A task representing seeding completion.</returns>
+    /// <param name="cancellationToken">Cancels seeding; a failed seed drops the partially created database.</param>
+    /// <returns>Completes when schema migration and baseline seeding finish.</returns>
     protected abstract ValueTask SeedTemplateAsync(SqlServerSeedContext context, CancellationToken cancellationToken);
 
     /// <summary>
@@ -360,7 +397,7 @@ public abstract class SqlServerTemplate<TState> : ITestFixture<TState>, IFixture
     /// </summary>
     /// <param name="databaseName">The database name to drop.</param>
     /// <param name="cancellationToken">Cancels the drop command.</param>
-    /// <returns>A task representing completion.</returns>
+    /// <returns>Completes when the database is dropped.</returns>
     private ValueTask DropDatabaseAsync(string databaseName, CancellationToken cancellationToken)
     {
         var quoted = QuoteIdentifier(databaseName);
@@ -376,8 +413,8 @@ public abstract class SqlServerTemplate<TState> : ITestFixture<TState>, IFixture
     ///     Executes a DDL statement against the <c>master</c> maintenance database.
     /// </summary>
     /// <param name="sql">The SQL statement to execute.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
-    /// <returns>A task representing completion.</returns>
+    /// <param name="cancellationToken">Cancels executing the DDL statement.</param>
+    /// <returns>Completes when the DDL statement finishes.</returns>
     private async ValueTask ExecuteOnMasterAsync(string sql, CancellationToken cancellationToken)
     {
         var connection = new SqlConnection(_server.MaintenanceConnectionString);

@@ -8,7 +8,7 @@ namespace LiteVerify.Abstractions.Outcomes;
 public abstract class TestOutcome
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="TestOutcome" /> class.
+    ///     Restricts derivation to the nested outcome cases defined inside <see cref="TestOutcome" />.
     /// </summary>
     private TestOutcome()
     {

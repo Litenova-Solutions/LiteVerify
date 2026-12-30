@@ -29,7 +29,7 @@ internal sealed class ShrinkableRandom : IRandomGenerator
     private int _replayIndex;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="ShrinkableRandom" /> class in recording mode.
+    ///     Creates a shrinkable generator in recording mode.
     /// </summary>
     /// <param name="seed">The deterministic seed.</param>
     public ShrinkableRandom(Seed seed)
@@ -39,7 +39,7 @@ internal sealed class ShrinkableRandom : IRandomGenerator
     }
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="ShrinkableRandom" /> class in replay mode.
+    ///     Creates a shrinkable generator in replay mode backed by <paramref name="replayTape" />.
     /// </summary>
     /// <param name="seed">The fallback seed used after <paramref name="replayTape" /> is exhausted.</param>
     /// <param name="replayTape">The recorded draw sequence to replay.</param>
@@ -80,6 +80,9 @@ internal sealed class ShrinkableRandom : IRandomGenerator
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="minInclusive" /> is greater than or equal to <paramref name="maxExclusive" />.
+    /// </exception>
     public int NextInt(int minInclusive, int maxExclusive)
     {
         if (minInclusive >= maxExclusive)
@@ -94,6 +97,9 @@ internal sealed class ShrinkableRandom : IRandomGenerator
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="minInclusive" /> is greater than or equal to <paramref name="maxExclusive" />.
+    /// </exception>
     public long NextInt64(long minInclusive, long maxExclusive)
     {
         if (minInclusive >= maxExclusive)
@@ -130,6 +136,12 @@ internal sealed class ShrinkableRandom : IRandomGenerator
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="items" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="items" /> is empty.
+    /// </exception>
     public TItem Pick<TItem>(IReadOnlyList<TItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -147,6 +159,9 @@ internal sealed class ShrinkableRandom : IRandomGenerator
     /// </summary>
     /// <param name="tape">The failing choice sequence.</param>
     /// <returns>Candidate tapes ordered from coarsest reductions to fine value reductions.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="tape" /> is <see langword="null" />.
+    /// </exception>
     public static IEnumerable<IReadOnlyList<ulong>> GenerateShrinkCandidates(IReadOnlyList<ulong> tape)
     {
         ArgumentNullException.ThrowIfNull(tape);

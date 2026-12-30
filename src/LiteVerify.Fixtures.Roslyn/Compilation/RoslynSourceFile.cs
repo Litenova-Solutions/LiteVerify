@@ -1,7 +1,7 @@
 namespace LiteVerify.Fixtures.Roslyn.Compilation;
 
 /// <summary>
-///     Represents an in-memory C# source file supplied to a Roslyn verification compilation.
+///     In-memory C# source file supplied to a Roslyn verification compilation.
 /// </summary>
 public sealed class RoslynSourceFile
 {

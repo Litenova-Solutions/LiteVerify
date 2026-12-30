@@ -22,11 +22,14 @@ public sealed class FixtureLease<TState> : IAsyncDisposable
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="FixtureLease{TState}" /> class.
+    ///     Creates a lease wrapping <paramref name="state" /> and its asynchronous release callback.
     /// </summary>
     /// <param name="state">The leased isolated state.</param>
     /// <param name="isolation">The isolation mode backing this lease.</param>
     /// <param name="releaseAsync">The asynchronous cleanup delegate.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="releaseAsync" /> is <see langword="null" />.
+    /// </exception>
     public FixtureLease(TState state, IsolationMode isolation, Func<ValueTask> releaseAsync)
     {
         State = state;
@@ -47,7 +50,7 @@ public sealed class FixtureLease<TState> : IAsyncDisposable
     /// <summary>
     ///     Releases, rolls back, or returns the leased fixture resource.
     /// </summary>
-    /// <returns>A task representing cleanup completion.</returns>
+    /// <returns>Completes once the lease release callback finishes, or immediately if already disposed.</returns>
     public ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)

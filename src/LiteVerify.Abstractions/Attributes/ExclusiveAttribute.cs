@@ -12,7 +12,7 @@ namespace LiteVerify.Abstractions.Attributes;
 public sealed class ExclusiveAttribute : Attribute
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="ExclusiveAttribute" /> class.
+    ///     Declares an exclusive lock requirement for <paramref name="resourceName" />.
     /// </summary>
     /// <param name="resourceName">The non-empty name of the shared resource lock.</param>
     /// <exception cref="ArgumentException">

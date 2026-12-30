@@ -9,7 +9,7 @@ namespace LiteVerify.Fixtures.SqlServer.Templates;
 public sealed class SqlServerSeedContext
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="SqlServerSeedContext" /> class.
+    ///     Creates a seed context targeting the database being seeded.
     /// </summary>
     /// <param name="databaseName">The database name being seeded.</param>
     /// <param name="connectionString">The connection string targeting the database.</param>
@@ -38,7 +38,7 @@ public sealed class SqlServerSeedContext
     /// <summary>
     ///     Opens a new <see cref="SqlConnection" /> against the database being seeded.
     /// </summary>
-    /// <param name="cancellationToken">Cancels opening.</param>
+    /// <param name="cancellationToken">Cancels opening the SQL Server connection.</param>
     /// <returns>An open SQL Server connection.</returns>
     public async ValueTask<SqlConnection> OpenConnectionAsync(CancellationToken cancellationToken = default)
     {

@@ -25,7 +25,7 @@ internal static partial class Z3Native
     ];
 
     /// <summary>
-    ///     Initializes static members of the <see cref="Z3Native" /> class by registering the cross-platform library resolver.
+    ///     Registers the cross-platform <c>libz3</c> native library resolver.
     /// </summary>
     static Z3Native()
     {

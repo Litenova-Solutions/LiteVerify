@@ -15,7 +15,7 @@ public interface ITestFixture<TState> : IAsyncDisposable
     ///     Initializes shared fixture resources (such as a migrated and seeded database template) once per session.
     /// </summary>
     /// <param name="cancellationToken">Cancels initialization.</param>
-    /// <returns>A task representing initialization completion.</returns>
+    /// <returns>Completes once shared fixture resources are ready to serve leases.</returns>
     ValueTask InitializeAsync(CancellationToken cancellationToken);
 
     /// <summary>

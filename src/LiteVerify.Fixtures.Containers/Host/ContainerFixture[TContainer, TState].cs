@@ -7,6 +7,49 @@ namespace LiteVerify.Fixtures.Containers.Host;
 ///     Thread-safe session-shared container fixture template managing lazy Docker startup, external endpoint overrides,
 ///     cached Docker availability probing, optional serialized leasing, and safe container disposal.
 /// </summary>
+/// <remarks>
+///     <para>
+///         All public members are safe for concurrent use. Startup is serialized so at most one managed container is
+///         launched per fixture instance, and any failure or cancellation during startup or warmup disposes the
+///         partially started container before propagating the exception.
+///     </para>
+///     <para>
+///         When an external endpoint is resolved through <see cref="HostMode" /> or
+///         <see cref="ExternalEndpointEnvironmentVariable" />, no container is started and disposing the fixture leaves
+///         the external service untouched.
+///     </para>
+///     <para>
+///         Override <see cref="SerializeLeases" /> to return <see langword="true" /> when backing emulators share fixed
+///         queue, topic, or table topologies that cannot execute concurrently.
+///     </para>
+///     <para>
+///         Managed container mode depends on Testcontainers and the Docker client SDK, so this package targets JIT
+///         execution hosts rather than NativeAOT.
+///     </para>
+/// </remarks>
+/// <example>
+///     <code>
+///     public sealed class CacheFixture : ContainerFixture&lt;MyContainer, string&gt;
+///     {
+///         protected override string? ExternalEndpointEnvironmentVariable =&gt; "MY_CACHE_URL";
+///
+///         protected override MyContainer BuildContainer(string? imageOverride) =&gt;
+///             new MyContainerBuilder(imageOverride ?? "my-image:latest").Build();
+///
+///         protected override string ResolveManagedEndpoint(MyContainer container) =&gt;
+///             container.GetConnectionString();
+///
+///         protected override ValueTask&lt;FixtureLease&lt;string&gt;&gt; AcquireLeaseAsync(
+///             string endpoint,
+///             IsolationMode isolation,
+///             CancellationToken cancellationToken) =&gt;
+///             ValueTask.FromResult(new FixtureLease&lt;string&gt;(
+///                 endpoint,
+///                 isolation,
+///                 static () =&gt; ValueTask.CompletedTask));
+///     }
+///     </code>
+/// </example>
 /// <typeparam name="TContainer">The concrete Testcontainers <see cref="IContainer" /> type.</typeparam>
 /// <typeparam name="TState">The typed lease state exposed inside each <see cref="FixtureLease{TState}" />.</typeparam>
 public abstract class ContainerFixture<TContainer, TState> : ITestFixture<TState>, IFixtureAvailability
@@ -43,7 +86,8 @@ public abstract class ContainerFixture<TContainer, TState> : ITestFixture<TState
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="ContainerFixture{TContainer, TState}" /> class.
+    ///     Creates a new container fixture using the given Docker availability probe or
+    ///     <see cref="DockerAvailabilityProbe.Default" /> when omitted.
     /// </summary>
     /// <param name="availabilityProbe">
     ///     Optional availability probe override (defaults to <see cref="DockerAvailabilityProbe.Default" />).
@@ -93,6 +137,9 @@ public abstract class ContainerFixture<TContainer, TState> : ITestFixture<TState
         ?? throw new InvalidOperationException($"{GetType().Name} has not been initialized.");
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this fixture has already been disposed.
+    /// </exception>
     public async ValueTask<FixtureAvailability> CheckAvailabilityAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -112,6 +159,15 @@ public abstract class ContainerFixture<TContainer, TState> : ITestFixture<TState
     }
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this fixture has already been disposed.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when <see cref="BuildContainer" /> returns <see langword="null" />.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <see cref="ResolveManagedEndpoint" /> returns <see langword="null" />, empty, or whitespace.
+    /// </exception>
     public async ValueTask InitializeAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -171,6 +227,12 @@ public abstract class ContainerFixture<TContainer, TState> : ITestFixture<TState
     }
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this fixture has already been disposed.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when <see cref="InitializeAsync" /> has not completed yet.
+    /// </exception>
     public async ValueTask<FixtureLease<TState>> LeaseAsync(
         IsolationMode isolation,
         CancellationToken cancellationToken)
@@ -242,7 +304,7 @@ public abstract class ContainerFixture<TContainer, TState> : ITestFixture<TState
     /// <summary>
     ///     Checks fixture-specific prerequisites (such as required local config files) before probing Docker.
     /// </summary>
-    /// <param name="cancellationToken">Cancels checking.</param>
+    /// <param name="cancellationToken">Cancels prerequisite evaluation before Docker is probed.</param>
     /// <returns><see cref="FixtureAvailability.Available" /> when prerequisites are met.</returns>
     protected virtual ValueTask<FixtureAvailability> CheckPrerequisitesAsync(CancellationToken cancellationToken)
     {
@@ -270,8 +332,8 @@ public abstract class ContainerFixture<TContainer, TState> : ITestFixture<TState
     ///     Runs optional readiness warmup checks against <paramref name="endpoint" /> once before serving leases.
     /// </summary>
     /// <param name="endpoint">The resolved service endpoint.</param>
-    /// <param name="cancellationToken">Cancels warmup.</param>
-    /// <returns>A task representing warmup completion.</returns>
+    /// <param name="cancellationToken">Cancels warmup; if canceled during managed startup, the container is disposed.</param>
+    /// <returns>Completes when the service is ready to serve leases.</returns>
     protected virtual ValueTask WarmupAsync(string endpoint, CancellationToken cancellationToken)
     {
         return ValueTask.CompletedTask;
@@ -282,7 +344,7 @@ public abstract class ContainerFixture<TContainer, TState> : ITestFixture<TState
     /// </summary>
     /// <param name="endpoint">The resolved service endpoint.</param>
     /// <param name="isolation">The requested isolation mode.</param>
-    /// <param name="cancellationToken">Cancels lease acquisition.</param>
+    /// <param name="cancellationToken">Cancels lease acquisition; releases the lease gate if <see cref="SerializeLeases" /> is enabled.</param>
     /// <returns>A disposable <see cref="FixtureLease{TState}" />.</returns>
     protected abstract ValueTask<FixtureLease<TState>> AcquireLeaseAsync(
         string endpoint,

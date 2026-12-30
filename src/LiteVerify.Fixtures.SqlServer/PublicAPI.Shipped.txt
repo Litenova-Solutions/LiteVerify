@@ -1,0 +1,55 @@
+#nullable enable
+LiteVerify.Fixtures.SqlServer.Host.SqlServerHostOptions
+LiteVerify.Fixtures.SqlServer.Host.SqlServerHostOptions.DefaultImage.get -> string!
+LiteVerify.Fixtures.SqlServer.Host.SqlServerHostOptions.DefaultImage.init -> void
+LiteVerify.Fixtures.SqlServer.Host.SqlServerHostOptions.ExternalEndpointEnvironmentVariable.get -> string!
+LiteVerify.Fixtures.SqlServer.Host.SqlServerHostOptions.ExternalEndpointEnvironmentVariable.init -> void
+LiteVerify.Fixtures.SqlServer.Host.SqlServerHostOptions.Mode.get -> LiteVerify.Fixtures.Containers.Host.ContainerHostMode!
+LiteVerify.Fixtures.SqlServer.Host.SqlServerHostOptions.Mode.init -> void
+LiteVerify.Fixtures.SqlServer.Host.SqlServerHostOptions.SqlServerHostOptions() -> void
+LiteVerify.Fixtures.SqlServer.Host.SqlServerHostOptions.StartupTimeout.get -> System.TimeSpan
+LiteVerify.Fixtures.SqlServer.Host.SqlServerHostOptions.StartupTimeout.init -> void
+LiteVerify.Fixtures.SqlServer.Host.SqlServerHostOptions.TrustServerCertificate.get -> bool
+LiteVerify.Fixtures.SqlServer.Host.SqlServerHostOptions.TrustServerCertificate.init -> void
+LiteVerify.Fixtures.SqlServer.Host.SqlServerServer
+LiteVerify.Fixtures.SqlServer.Host.SqlServerServer.BuildConnectionString(string! databaseName) -> string!
+LiteVerify.Fixtures.SqlServer.Host.SqlServerServer.CheckAvailabilityAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureAvailability>
+LiteVerify.Fixtures.SqlServer.Host.SqlServerServer.DisposeAsync() -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.SqlServer.Host.SqlServerServer.EnsureStartedAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.SqlServer.Host.SqlServerServer.IsExternalServer.get -> bool
+LiteVerify.Fixtures.SqlServer.Host.SqlServerServer.MaintenanceConnectionString.get -> string!
+LiteVerify.Fixtures.SqlServer.Host.SqlServerServer.Options.get -> LiteVerify.Fixtures.SqlServer.Host.SqlServerHostOptions!
+LiteVerify.Fixtures.SqlServer.Host.SqlServerServer.SqlServerServer(LiteVerify.Fixtures.SqlServer.Host.SqlServerHostOptions! options) -> void
+LiteVerify.Fixtures.SqlServer.LiteVerifySqlServerExtensions
+LiteVerify.Fixtures.SqlServer.LiteVerifySqlServerExtensions.SqlServerRegistration
+LiteVerify.Fixtures.SqlServer.LiteVerifySqlServerExtensions.SqlServerRegistration.RegisterDatabaseFixture() -> LiteVerify.Fixtures.SqlServer.LiteVerifySqlServerExtensions.SqlServerRegistration!
+LiteVerify.Fixtures.SqlServer.LiteVerifySqlServerExtensions.SqlServerRegistration.RegisterTemplate<TTemplate, TState>(System.Func<LiteVerify.Fixtures.SqlServer.Host.SqlServerServer!, TTemplate!>! factory) -> LiteVerify.Fixtures.SqlServer.LiteVerifySqlServerExtensions.SqlServerRegistration!
+LiteVerify.Fixtures.SqlServer.LiteVerifySqlServerExtensions.SqlServerRegistration.Server.get -> LiteVerify.Fixtures.SqlServer.Host.SqlServerServer!
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerDatabaseFixture
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerDatabaseFixture.SqlServerDatabaseFixture(LiteVerify.Fixtures.SqlServer.Host.SqlServerServer! server) -> void
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerLeaseContext
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerLeaseContext.ConnectionString.get -> string!
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerLeaseContext.DatabaseName.get -> string!
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerLeaseContext.Isolation.get -> LiteVerify.Abstractions.Fixtures.IsolationMode
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerLeaseContext.MaintenanceConnectionString.get -> string!
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerLeaseContext.SavepointConnection.get -> Microsoft.Data.SqlClient.SqlConnection?
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerLeaseContext.SavepointTransaction.get -> Microsoft.Data.SqlClient.SqlTransaction?
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerLeaseContext.SqlServerLeaseContext(string! databaseName, string! connectionString, string! maintenanceConnectionString, LiteVerify.Abstractions.Fixtures.IsolationMode isolation, Microsoft.Data.SqlClient.SqlConnection? savepointConnection = null, Microsoft.Data.SqlClient.SqlTransaction? savepointTransaction = null) -> void
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerSeedContext
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerSeedContext.ConnectionString.get -> string!
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerSeedContext.DatabaseName.get -> string!
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerSeedContext.OpenConnectionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Microsoft.Data.SqlClient.SqlConnection!>
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerSeedContext.SqlServerSeedContext(string! databaseName, string! connectionString) -> void
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerTemplate<TState>
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerTemplate<TState>.CheckAvailabilityAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureAvailability>
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerTemplate<TState>.DisposeAsync() -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerTemplate<TState>.InitializeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerTemplate<TState>.LeaseAsync(LiteVerify.Abstractions.Fixtures.IsolationMode isolation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<LiteVerify.Abstractions.Fixtures.FixtureLease<TState>!>
+LiteVerify.Fixtures.SqlServer.Templates.SqlServerTemplate<TState>.SqlServerTemplate(LiteVerify.Fixtures.SqlServer.Host.SqlServerServer! server) -> void
+abstract LiteVerify.Fixtures.SqlServer.Templates.SqlServerTemplate<TState>.CreateLeaseStateAsync(LiteVerify.Fixtures.SqlServer.Templates.SqlServerLeaseContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TState>
+abstract LiteVerify.Fixtures.SqlServer.Templates.SqlServerTemplate<TState>.SeedTemplateAsync(LiteVerify.Fixtures.SqlServer.Templates.SqlServerSeedContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+const LiteVerify.Fixtures.SqlServer.Host.SqlServerServer.DefaultExternalEndpointEnvironmentVariable = "LITEVERIFY_SQLSERVER_URL" -> string!
+static LiteVerify.Fixtures.SqlServer.LiteVerifySqlServerExtensions.UseSqlServer(this LiteVerify.LiteVerifyBuilder! builder, LiteVerify.Fixtures.SqlServer.Host.SqlServerHostOptions? options = null) -> LiteVerify.LiteVerifyBuilder!
+static LiteVerify.Fixtures.SqlServer.LiteVerifySqlServerExtensions.UseSqlServer(this LiteVerify.LiteVerifyBuilder! builder, LiteVerify.Fixtures.SqlServer.Host.SqlServerHostOptions? options, System.Action<LiteVerify.Fixtures.SqlServer.LiteVerifySqlServerExtensions.SqlServerRegistration!>! configure) -> LiteVerify.LiteVerifyBuilder!
+virtual LiteVerify.Fixtures.SqlServer.Templates.SqlServerTemplate<TState>.DatabasePrefix.get -> string!
+virtual LiteVerify.Fixtures.SqlServer.Templates.SqlServerTemplate<TState>.MaxSavepointPoolSize.get -> int

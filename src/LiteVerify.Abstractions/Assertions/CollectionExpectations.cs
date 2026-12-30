@@ -57,6 +57,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="expectedCount">The expected element count.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     Thrown when <paramref name="expectedCount" /> is negative.
+    /// </exception>
     [AssertionMethod]
     public static void HasCount<TCollection>(
         this Expectation<TCollection> expectation,
@@ -219,6 +222,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="because">An optional diagnostic reason.</param>
     /// <returns>The sole element in the sequence.</returns>
+    /// <exception cref="AssertionException">
+    ///     Thrown when the sequence is <see langword="null" /> or does not contain exactly one element.
+    /// </exception>
     [AssertionMethod]
     public static TItem ContainsSingle<TItem>(
         this Expectation<IEnumerable<TItem>> expectation,
@@ -234,6 +240,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="because">An optional diagnostic reason.</param>
     /// <returns>The sole element in the list.</returns>
+    /// <exception cref="AssertionException">
+    ///     Thrown when the list is <see langword="null" /> or does not contain exactly one element.
+    /// </exception>
     [AssertionMethod]
     public static TItem ContainsSingle<TItem>(
         this Expectation<IReadOnlyList<TItem>> expectation,
@@ -249,6 +258,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="because">An optional diagnostic reason.</param>
     /// <returns>The sole element in the list.</returns>
+    /// <exception cref="AssertionException">
+    ///     Thrown when the list is <see langword="null" /> or does not contain exactly one element.
+    /// </exception>
     [AssertionMethod]
     public static TItem ContainsSingle<TItem>(
         this Expectation<List<TItem>> expectation,
@@ -264,6 +276,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="because">An optional diagnostic reason.</param>
     /// <returns>The sole element in the array.</returns>
+    /// <exception cref="AssertionException">
+    ///     Thrown when the array is <see langword="null" /> or does not contain exactly one element.
+    /// </exception>
     [AssertionMethod]
     public static TItem ContainsSingle<TItem>(
         this Expectation<TItem[]> expectation,
@@ -279,6 +294,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="expected">The expected elements in order.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="expected" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void SequenceEqual<TItem>(
         this Expectation<IEnumerable<TItem>> expectation,
@@ -295,6 +313,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="expected">The expected elements in order.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="expected" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void SequenceEqual<TItem>(
         this Expectation<IReadOnlyList<TItem>> expectation,
@@ -311,6 +332,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="expected">The expected elements in order.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="expected" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void SequenceEqual<TItem>(
         this Expectation<List<TItem>> expectation,
@@ -327,6 +351,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="expected">The expected elements in order.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="expected" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void SequenceEqual<TItem>(
         this Expectation<TItem[]> expectation,
@@ -343,6 +370,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="predicate">The predicate that every element must satisfy.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="predicate" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void All<TItem>(
         this Expectation<IEnumerable<TItem>> expectation,
@@ -359,6 +389,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="predicate">The predicate that every element must satisfy.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="predicate" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void All<TItem>(
         this Expectation<IReadOnlyList<TItem>> expectation,
@@ -375,6 +408,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="predicate">The predicate that every element must satisfy.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="predicate" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void All<TItem>(
         this Expectation<List<TItem>> expectation,
@@ -391,6 +427,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="predicate">The predicate that every element must satisfy.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="predicate" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void All<TItem>(
         this Expectation<TItem[]> expectation,
@@ -407,6 +446,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="predicate">The predicate at least one element must satisfy.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="predicate" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void Any<TItem>(
         this Expectation<IEnumerable<TItem>> expectation,
@@ -423,6 +465,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="predicate">The predicate at least one element must satisfy.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="predicate" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void Any<TItem>(
         this Expectation<IReadOnlyList<TItem>> expectation,
@@ -439,6 +484,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="predicate">The predicate at least one element must satisfy.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="predicate" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void Any<TItem>(
         this Expectation<List<TItem>> expectation,
@@ -455,6 +503,9 @@ public static class CollectionExpectations
     /// <param name="expectation">The expectation wrapper.</param>
     /// <param name="predicate">The predicate at least one element must satisfy.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="predicate" /> is <see langword="null" />.
+    /// </exception>
     [AssertionMethod]
     public static void Any<TItem>(
         this Expectation<TItem[]> expectation,

@@ -8,7 +8,7 @@ namespace LiteVerify.Fixtures.MySql.Templates;
 public sealed class MySqlSeedContext
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="MySqlSeedContext" /> class.
+    ///     Creates a seed context targeting the database being seeded.
     /// </summary>
     /// <param name="databaseName">The database name being seeded.</param>
     /// <param name="connectionString">The connection string targeting the database.</param>

@@ -1,7 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>Kafka-compatible broker test fixture (Redpanda and Confluent Kafka) and per-lease topic and consumer group isolation for LiteVerify.</Description>
-    <PackageTags>liteverify;testing;fixtures;kafka;redpanda;messaging;isolation;nativeaot</PackageTags>
+    <PackageTags>liteverify;testing;fixtures;kafka;redpanda;messaging;isolation</PackageTags>
+    <!-- LiteVerify code is reflection-free, but Testcontainers and Confluent.Kafka emit IL2104/IL3053 warnings. -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
   </PropertyGroup>
 
   <ItemGroup>

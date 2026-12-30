@@ -5,7 +5,7 @@ using LiteVerify.Abstractions.Fixtures;
 namespace LiteVerify.Fixtures.Containers.Host;
 
 /// <summary>
-///     Provides a fast, process-cached Docker daemon availability probe shared across container-backed LiteVerify fixtures.
+///     Fast, process-cached Docker daemon availability probe shared across container-backed LiteVerify fixtures.
 /// </summary>
 /// <remarks>
 ///     On Linux hosts where <c>/var/run/docker.sock</c> exists, a stale <c>tcp://</c> <c>DOCKER_HOST</c> override is
@@ -50,7 +50,7 @@ public sealed class DockerAvailabilityProbe : IDisposable
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="DockerAvailabilityProbe" /> class.
+    ///     Creates a probe that executes <c>docker info</c> with the specified timeout.
     /// </summary>
     /// <param name="timeout">Maximum duration allowed for the <c>docker info</c> probe.</param>
     /// <exception cref="ArgumentOutOfRangeException">
@@ -63,7 +63,7 @@ public sealed class DockerAvailabilityProbe : IDisposable
     }
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="DockerAvailabilityProbe" /> class using a custom probe delegate.
+    ///     Creates a probe backed by a custom delegate evaluated once and memoized for subsequent calls.
     /// </summary>
     /// <param name="probeDelegate">The asynchronous probe delegate evaluated once and cached.</param>
     /// <exception cref="ArgumentNullException">
@@ -78,8 +78,11 @@ public sealed class DockerAvailabilityProbe : IDisposable
     /// <summary>
     ///     Checks whether Docker is reachable and memoizes the result for subsequent calls on this probe instance.
     /// </summary>
-    /// <param name="cancellationToken">Cancels probing.</param>
+    /// <param name="cancellationToken">Cancels probing while waiting for the gate or <c>docker info</c> process.</param>
     /// <returns>The cached or newly probed <see cref="FixtureAvailability" />.</returns>
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this probe has already been disposed.
+    /// </exception>
     public async ValueTask<FixtureAvailability> CheckAsync(CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);

@@ -10,7 +10,7 @@ namespace LiteVerify.Fixtures.SqlServer.Templates;
 public sealed class SqlServerLeaseContext
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="SqlServerLeaseContext" /> class.
+    ///     Creates a lease context describing the leased database and optional savepoint transaction.
     /// </summary>
     /// <param name="databaseName">The isolated database name serving this lease.</param>
     /// <param name="connectionString">The connection string targeting the lease database.</param>

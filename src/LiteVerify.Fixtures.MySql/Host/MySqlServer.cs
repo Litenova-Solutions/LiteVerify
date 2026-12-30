@@ -10,10 +10,22 @@ namespace LiteVerify.Fixtures.MySql.Host;
 ///     Thread-safe single shared MySQL server reused across every template and lease in a verification session.
 /// </summary>
 /// <remarks>
-///     In <see cref="ContainerHostMode.Auto" /> mode, startup connects to
-///     <see cref="MySqlHostOptions.ExternalEndpointEnvironmentVariable" /> when set; otherwise it launches one
-///     managed <c>mysql:8.4</c> container. Disposing the server stops and removes any container it started while
-///     leaving external servers untouched.
+///     <para>
+///         In <see cref="ContainerHostMode.Auto" /> mode, startup connects to
+///         <see cref="MySqlHostOptions.ExternalEndpointEnvironmentVariable" /> when set; otherwise it launches one
+///         managed <c>mysql:8.4</c> container. Disposing the server stops and removes any container it started while
+///         leaving external servers untouched.
+///     </para>
+///     <para>
+///         Managed containers raise <c>max_connections</c> to <see cref="MySqlHostOptions.MaxConnections" /> (500 by
+///         default) so parallel leases do not exhaust MySQL's default 151-connection limit, and generated connection
+///         strings set <c>SslMode=Disabled</c> with <c>AllowPublicKeyRetrieval=True</c> for loopback containers unless
+///         <see cref="MySqlHostOptions.UseSsl" /> is enabled.
+///     </para>
+///     <para>
+///         Managed container mode depends on Testcontainers, so this package targets JIT execution hosts rather than
+///         NativeAOT.
+///     </para>
 /// </remarks>
 public sealed class MySqlServer : IAsyncDisposable
 {
@@ -58,7 +70,7 @@ public sealed class MySqlServer : IAsyncDisposable
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="MySqlServer" /> class.
+    ///     Creates a shared MySQL server configured by <paramref name="options" />.
     /// </summary>
     /// <param name="options">The server options.</param>
     /// <exception cref="ArgumentNullException">
@@ -94,7 +106,7 @@ public sealed class MySqlServer : IAsyncDisposable
     /// <remarks>
     ///     The probe result is memoized once per <see cref="MySqlServer" /> instance.
     /// </remarks>
-    /// <param name="cancellationToken">Cancels probing.</param>
+    /// <param name="cancellationToken">Cancels probing while waiting for the availability gate or Docker probe.</param>
     /// <returns>The availability result.</returns>
     /// <exception cref="ObjectDisposedException">
     ///     Thrown when the server has already been disposed.
@@ -134,8 +146,8 @@ public sealed class MySqlServer : IAsyncDisposable
     /// <summary>
     ///     Ensures the shared MySQL server is running and ready to accept connections.
     /// </summary>
-    /// <param name="cancellationToken">Cancels server startup.</param>
-    /// <returns>A task completing when the server is ready.</returns>
+    /// <param name="cancellationToken">Cancels server startup; any partially started container is disposed before rethrowing.</param>
+    /// <returns>Completes when the server is ready to accept connections.</returns>
     /// <exception cref="ObjectDisposedException">
     ///     Thrown when the server has already been disposed.
     /// </exception>
@@ -244,7 +256,7 @@ public sealed class MySqlServer : IAsyncDisposable
     /// <summary>
     ///     Stops and disposes any managed container owned by this server.
     /// </summary>
-    /// <returns>A task representing cleanup completion.</returns>
+    /// <returns>Completes when any managed container has stopped and been disposed.</returns>
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
@@ -269,8 +281,8 @@ public sealed class MySqlServer : IAsyncDisposable
     /// </summary>
     /// <param name="connectionString">The administrative connection string.</param>
     /// <param name="maxConnections">The target maximum connection count.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
-    /// <returns>A task representing completion.</returns>
+    /// <param name="cancellationToken">Cancels configuring <c>max_connections</c>.</param>
+    /// <returns>Completes when the server variable is updated.</returns>
     private static async ValueTask ConfigureMaxConnectionsAsync(
         string connectionString,
         int maxConnections,

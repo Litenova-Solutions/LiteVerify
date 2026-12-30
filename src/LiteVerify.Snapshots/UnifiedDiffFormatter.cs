@@ -19,6 +19,9 @@ internal static class UnifiedDiffFormatter
     /// <param name="expected">The stored snapshot content.</param>
     /// <param name="actual">The observed output content.</param>
     /// <returns>The formatted diff text.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="expected" /> or <paramref name="actual" /> is <see langword="null" />.
+    /// </exception>
     public static string Format(string expected, string actual)
     {
         ArgumentNullException.ThrowIfNull(expected);

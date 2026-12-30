@@ -1,0 +1,4 @@
+#nullable enable
+LiteVerify.TestingPlatform.LiteVerifyApplication
+static LiteVerify.TestingPlatform.LiteVerifyApplication.RunAsync(string![]! args, System.Action<LiteVerify.LiteVerifyBuilder!>! configure) -> System.Threading.Tasks.Task<int>!
+static LiteVerify.TestingPlatform.LiteVerifyApplication.RunAsync(string![]! args, System.Action<LiteVerify.LiteVerifyBuilder!>! configure, System.Action<Microsoft.Testing.Platform.Builder.ITestApplicationBuilder!>? configurePlatform) -> System.Threading.Tasks.Task<int>!

@@ -31,12 +31,17 @@ public sealed class FaultInjectingOutboxDispatcher : IOutboxDispatcher
     private readonly ITraceSink? _trace;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="FaultInjectingOutboxDispatcher" /> class.
+    ///     Wraps <paramref name="inner" /> with deterministic fault injection governed by <paramref name="random" />
+    ///     and <paramref name="faults" />.
     /// </summary>
     /// <param name="inner">The underlying outbox dispatcher.</param>
     /// <param name="random">The deterministic PRNG.</param>
     /// <param name="faults">The per-seed fault profile.</param>
     /// <param name="trace">Optional trace sink.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="inner" />, <paramref name="random" />, or <paramref name="faults" /> is
+    ///     <see langword="null" />.
+    /// </exception>
     public FaultInjectingOutboxDispatcher(
         IOutboxDispatcher inner,
         IRandomGenerator random,
@@ -60,12 +65,24 @@ public sealed class FaultInjectingOutboxDispatcher : IOutboxDispatcher
     public int InjectedDuplicateCount { get; private set; }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="message" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when a simulated transient failure is injected for <paramref name="message" />.
+    /// </exception>
     public Task DispatchAsync(OutboxEnvelope message, CancellationToken cancellationToken = default)
     {
         return DispatchCoreAsync(message, kind: null, cancellationToken);
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="message" /> is <see langword="null" />.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when a simulated transient failure is injected for <paramref name="message" />.
+    /// </exception>
     public Task DispatchAsync(OutboxEnvelope message, OutboxDispatchKind kind, CancellationToken cancellationToken = default)
     {
         return DispatchCoreAsync(message, kind, cancellationToken);
@@ -76,8 +93,8 @@ public sealed class FaultInjectingOutboxDispatcher : IOutboxDispatcher
     /// </summary>
     /// <param name="message">The leased envelope.</param>
     /// <param name="kind">Optional dispatch kind.</param>
-    /// <param name="cancellationToken">Cancels dispatch.</param>
-    /// <returns>A task representing dispatch completion.</returns>
+    /// <param name="cancellationToken">Token observed while invoking the inner dispatcher.</param>
+    /// <returns>Completes when dispatch (and any injected duplicate delivery) finishes.</returns>
     private async Task DispatchCoreAsync(
         OutboxEnvelope message,
         OutboxDispatchKind? kind,

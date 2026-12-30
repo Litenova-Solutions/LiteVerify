@@ -10,6 +10,39 @@ namespace LiteVerify.Snapshots;
 ///     NativeAOT-compatible golden snapshot assertions with line-ending normalization, canonical JSON formatting,
 ///     unified ASCII diffs, and atomic update mode.
 /// </summary>
+/// <remarks>
+///     <para>
+///         Snapshot files are stored under a <c>__snapshots__</c> directory beside the caller source file (resolved
+///         from <see cref="CallerFilePathAttribute" />), unless <see cref="SnapshotOptions.SnapshotDirectory" /> or
+///         <see cref="SnapshotOptions.DirectoryName" /> overrides it.
+///     </para>
+///     <para>
+///         When update mode is enabled via <c>LITEVERIFY_UPDATE_SNAPSHOTS=1</c>, the <c>--update-snapshots</c> CLI
+///         flag, <see cref="SnapshotSettings.UpdateOverride" />, or <see cref="SnapshotOptions.UpdateSnapshots" />,
+///         snapshots are written atomically as UTF-8 without a byte-order mark and any stale <c>.received</c> file is
+///         removed. When comparison fails outside update mode, the observed output is written to
+///         <c>&lt;snapshot&gt;.received</c> alongside a bounded unified ASCII diff in the assertion message.
+///     </para>
+///     <para>
+///         When <see cref="SnapshotOptions.NormalizeLineEndings" /> is <see langword="true" /> (the default), CRLF and
+///         CR line endings are normalized to LF before comparison and persistence.
+///         <see cref="MatchesJson" /> additionally parses the payload with <see cref="JsonDocument" /> and emits
+///         indented UTF-8 JSON with object properties sorted in ordinal order.
+///     </para>
+///     <para>
+///         All snapshot operations are reflection-free and fully compatible with NativeAOT publishing.
+///     </para>
+/// </remarks>
+/// <example>
+///     <code>
+/// ExpectSnapshot.Matches("line 1\nline 2", name: "basic");
+///
+/// ExpectSnapshot.MatchesJson(
+///     "{\"b\":2,\"a\":1}",
+///     name: "payload",
+///     options: new SnapshotOptions { Extension = ".json" });
+///     </code>
+/// </example>
 public static class ExpectSnapshot
 {
     /// <summary>

@@ -40,15 +40,27 @@ internal sealed class FixtureRegistry : IFixtureRegistry
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="FixtureRegistry" /> class.
+    ///     Creates a registry backed by the supplied fixture factory map.
     /// </summary>
     /// <param name="factories">Registered fixture factories.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="factories" /> is <see langword="null" />.
+    /// </exception>
     public FixtureRegistry(IReadOnlyDictionary<Type, Func<IFixtureRegistry, IAsyncDisposable>> factories)
     {
         _factories = factories ?? throw new ArgumentNullException(nameof(factories));
     }
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when the registry has already been disposed.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when no factory is registered for <typeparamref name="TFixture" />.
+    /// </exception>
+    /// <exception cref="TestSkippedException">
+    ///     Thrown when the fixture implements <see cref="IFixtureAvailability" /> and reports itself unavailable.
+    /// </exception>
     public async ValueTask<FixtureLease<TState>> LeaseAsync<TFixture, TState>(
         IsolationMode isolation,
         CancellationToken cancellationToken)
@@ -62,7 +74,7 @@ internal sealed class FixtureRegistry : IFixtureRegistry
     /// <summary>
     ///     Disposes every initialized fixture instance created during this session in reverse creation order.
     /// </summary>
-    /// <returns>A task representing cleanup completion.</returns>
+    /// <returns>Completes once every initialized fixture created during this session has been disposed.</returns>
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)

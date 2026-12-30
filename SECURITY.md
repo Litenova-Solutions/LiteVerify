@@ -6,7 +6,8 @@ LiteVerify is maintained by [LiteNova Solutions](https://www.litenova.solutions)
 
 | Version | Supported |
 | :--- | :--- |
-| 0.1.x | Yes |
+| 0.2.x | Yes |
+| 0.1.x | No |
 
 ## Reporting a Vulnerability
 
@@ -24,4 +25,4 @@ Coordinate public disclosure with the maintainers. The default disclosure window
 
 ## Scope
 
-This policy covers all published NuGet packages built from `src/`: `LiteVerify.Abstractions`, `LiteVerify`, `LiteVerify.SourceGen`, `LiteVerify.TestingPlatform`, `LiteVerify.Extensions.Microsoft.DependencyInjection`, `LiteVerify.Fixtures.PostgreSql`, `LiteVerify.Fixtures.Sqlite`, `LiteVerify.Theorems.Z3`, and `LiteVerify.Harnesses.LiteBus`. Smoke executables under `smoke/` and verification suites under `tests/` are out of scope unless they expose a defect in a shipped package.
+This policy covers all 17 published NuGet packages built from `src/`: `LiteVerify.Abstractions`, `LiteVerify`, `LiteVerify.SourceGen`, `LiteVerify.TestingPlatform`, `LiteVerify.Extensions.Microsoft.DependencyInjection`, `LiteVerify.Fixtures.Containers`, `LiteVerify.Fixtures.PostgreSql`, `LiteVerify.Fixtures.SqlServer`, `LiteVerify.Fixtures.MySql`, `LiteVerify.Fixtures.Sqlite`, `LiteVerify.Fixtures.RabbitMq`, `LiteVerify.Fixtures.Kafka`, `LiteVerify.Fixtures.Workspace`, `LiteVerify.Fixtures.Roslyn`, `LiteVerify.Snapshots`, `LiteVerify.Theorems.Z3`, and `LiteVerify.Harnesses.LiteBus`. Smoke executables under `smoke/` and verification suites under `tests/` are out of scope unless they expose a defect in a shipped package.

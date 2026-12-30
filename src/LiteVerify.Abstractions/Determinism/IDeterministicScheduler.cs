@@ -21,14 +21,14 @@ public interface IDeterministicScheduler
     /// <summary>
     ///     Executes the next due work item, advancing the simulated clock to its timestamp when needed.
     /// </summary>
-    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <param name="cancellationToken">Stops waiting or cancels the scheduled work item if signaled before completion.</param>
     /// <returns><see langword="true" /> when an item executed; <see langword="false" /> when the queue was empty.</returns>
     ValueTask<bool> StepNextAsync(CancellationToken cancellationToken);
 
     /// <summary>
     ///     Executes every work item whose scheduled instant is less than or equal to the current virtual clock.
     /// </summary>
-    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <param name="cancellationToken">Stops running remaining due items when signaled; completed items remain committed.</param>
     /// <returns>The number of work items executed.</returns>
     ValueTask<int> RunDueAsync(CancellationToken cancellationToken);
 
@@ -36,7 +36,7 @@ public interface IDeterministicScheduler
     ///     Drains the queue until empty or <paramref name="maxSteps" /> items have executed.
     /// </summary>
     /// <param name="maxSteps">Upper bound preventing unbounded re-scheduling loops.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
+    /// <param name="cancellationToken">Stops draining the queue when signaled; previously executed items remain committed.</param>
     /// <returns>The number of work items executed.</returns>
     ValueTask<int> RunUntilIdleAsync(int maxSteps, CancellationToken cancellationToken);
 }

@@ -7,7 +7,7 @@ namespace LiteVerify.Abstractions.Execution;
 public sealed class TestSkippedException : Exception
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="TestSkippedException" /> class.
+    ///     Creates a skip exception carrying a trimmed diagnostic reason.
     /// </summary>
     /// <param name="reason">The human-readable skip reason.</param>
     /// <exception cref="ArgumentException">

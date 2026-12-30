@@ -10,7 +10,7 @@ namespace LiteVerify.Fixtures.PostgreSql.Templates;
 public sealed class PostgresLeaseContext
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="PostgresLeaseContext" /> class.
+    ///     Creates a lease context describing the leased database and optional savepoint transaction.
     /// </summary>
     /// <param name="databaseName">The isolated database name.</param>
     /// <param name="connectionString">The database connection string.</param>

@@ -17,6 +17,34 @@ namespace LiteVerify.Fixtures.MySql.Templates;
 ///     <see cref="CreateLeaseStateAsync" /> to build the typed handle exposed inside each test's
 ///     <see cref="FixtureLease{TState}" />. All isolation modes are safe for concurrent test execution.
 /// </remarks>
+/// <example>
+///     <code>
+///     public sealed class AppMySqlFixture : MySqlTemplate&lt;string&gt;
+///     {
+///         public AppMySqlFixture(MySqlServer server) : base(server) { }
+///
+///         protected override async ValueTask SeedTemplateAsync(
+///             MySqlSeedContext context,
+///             CancellationToken cancellationToken)
+///         {
+///             await using var connection = await context.OpenConnectionAsync(cancellationToken);
+///             await using var cmd = connection.CreateCommand();
+///             cmd.CommandText = "CREATE TABLE items (id INT PRIMARY KEY);";
+///             await cmd.ExecuteNonQueryAsync(cancellationToken);
+///         }
+///
+///         protected override ValueTask&lt;string&gt; CreateLeaseStateAsync(
+///             MySqlLeaseContext context,
+///             CancellationToken cancellationToken) =&gt;
+///             ValueTask.FromResult(context.ConnectionString);
+///     }
+///
+///     builder.UseMySql(
+///         options: null,
+///         static mysql =&gt; mysql.RegisterTemplate&lt;AppMySqlFixture, string&gt;(
+///             static server =&gt; new AppMySqlFixture(server)));
+///     </code>
+/// </example>
 /// <typeparam name="TState">The typed test state exposed inside each <see cref="FixtureLease{TState}" />.</typeparam>
 public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvailability
 {
@@ -61,7 +89,7 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="MySqlTemplate{TState}" /> class.
+    ///     Creates a template fixture backed by the shared <paramref name="server" />.
     /// </summary>
     /// <param name="server">The shared MySQL server.</param>
     /// <exception cref="ArgumentNullException">
@@ -83,6 +111,9 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
     protected virtual int MaxSavepointPoolSize => Math.Clamp(Environment.ProcessorCount, 2, 8);
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this template has already been disposed.
+    /// </exception>
     public ValueTask<FixtureAvailability> CheckAvailabilityAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -90,6 +121,9 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
     }
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this template has already been disposed.
+    /// </exception>
     public ValueTask InitializeAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -97,6 +131,9 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
     }
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this template has already been disposed.
+    /// </exception>
     public async ValueTask<FixtureLease<TState>> LeaseAsync(IsolationMode isolation, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -145,8 +182,8 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
     ///     Runs migrations and baseline state seeding on a newly created database.
     /// </summary>
     /// <param name="context">The seed context for the database.</param>
-    /// <param name="cancellationToken">Cancels seeding.</param>
-    /// <returns>A task representing seeding completion.</returns>
+    /// <param name="cancellationToken">Cancels seeding; a failed seed drops the partially created database.</param>
+    /// <returns>Completes when schema migration and baseline seeding finish.</returns>
     protected abstract ValueTask SeedTemplateAsync(MySqlSeedContext context, CancellationToken cancellationToken);
 
     /// <summary>
@@ -360,7 +397,7 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
     ///     that database (including sessions held by third-party MySQL drivers), and drops the database.
     /// </summary>
     /// <param name="databaseName">The database name to clean up.</param>
-    /// <returns>A task representing completion.</returns>
+    /// <returns>Completes when pooled connections are cleared, active sessions are terminated, and the database is dropped.</returns>
     private async ValueTask ClearPoolAndDropDatabaseAsync(string databaseName)
     {
         var connStr = _server.BuildConnectionString(databaseName);
@@ -380,8 +417,8 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
     ///     immediately across all client drivers.
     /// </summary>
     /// <param name="databaseName">The database name whose sessions should be terminated.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
-    /// <returns>A task representing completion.</returns>
+    /// <param name="cancellationToken">Cancels querying or terminating sessions.</param>
+    /// <returns>Completes when active sessions targeting the database have been signaled to terminate.</returns>
     private async ValueTask TerminateSessionsAsync(string databaseName, CancellationToken cancellationToken)
     {
         var connection = new MySqlConnection(_server.MaintenanceConnectionString);
@@ -428,8 +465,8 @@ public abstract class MySqlTemplate<TState> : ITestFixture<TState>, IFixtureAvai
     ///     Executes a DDL statement against the shared server maintenance connection.
     /// </summary>
     /// <param name="sql">The SQL DDL statement.</param>
-    /// <param name="cancellationToken">Cancels execution.</param>
-    /// <returns>A task representing completion.</returns>
+    /// <param name="cancellationToken">Cancels executing the DDL statement.</param>
+    /// <returns>Completes when the DDL statement finishes.</returns>
     private async ValueTask ExecuteOnMaintenanceAsync(string sql, CancellationToken cancellationToken)
     {
         var connection = new MySqlConnection(_server.MaintenanceConnectionString);

@@ -61,7 +61,7 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="SqliteTemplate{TState}" /> class.
+    ///     Creates a SQLite template fixture configured by <paramref name="options" />.
     /// </summary>
     /// <param name="options">Optional SQLite template options.</param>
     protected SqliteTemplate(SqliteTemplateOptions? options = null)
@@ -80,6 +80,9 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
     protected virtual int MaxSavepointPoolSize => Math.Clamp(Environment.ProcessorCount, 2, 8);
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this template has already been disposed.
+    /// </exception>
     public async ValueTask InitializeAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -96,6 +99,12 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
     }
 
     /// <inheritdoc />
+    /// <exception cref="ObjectDisposedException">
+    ///     Thrown when this template has already been disposed.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when <see cref="InitializeAsync" /> has not completed yet.
+    /// </exception>
     public async ValueTask<FixtureLease<TState>> LeaseAsync(IsolationMode isolation, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -151,8 +160,8 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
     ///     Creates schema and seeds baseline data once on the template database.
     /// </summary>
     /// <param name="context">The template seed context.</param>
-    /// <param name="cancellationToken">Cancels seeding.</param>
-    /// <returns>A task representing seeding completion.</returns>
+    /// <param name="cancellationToken">Cancels seeding during template creation.</param>
+    /// <returns>Completes when schema creation and baseline seeding finish.</returns>
     protected abstract ValueTask SeedTemplateAsync(SqliteSeedContext context, CancellationToken cancellationToken);
 
     /// <summary>
@@ -169,7 +178,7 @@ public abstract class SqliteTemplate<TState> : ITestFixture<TState>
     /// </summary>
     /// <param name="connectionString">The template connection string.</param>
     /// <param name="cancellationToken">Cancels quiescing.</param>
-    /// <returns>A task representing quiescing completion.</returns>
+    /// <returns>Completes when WAL frames are checkpointed and the template is switched back to DELETE mode.</returns>
     private static async ValueTask QuiesceTemplateAsync(string connectionString, CancellationToken cancellationToken)
     {
         var conn = new SqliteConnection(connectionString);

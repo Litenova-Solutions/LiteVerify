@@ -6,6 +6,12 @@ namespace LiteVerify.Diagnostics;
 ///     Captures typed <see cref="Meter" /> measurements filtered by meter name and optional tag or ambient
 ///     async-local scope tag so parallel verification tests remain isolated.
 /// </summary>
+/// <remarks>
+///     Dispose the capture scope when the test finishes to detach the underlying <see cref="MeterListener" />.
+///     <see cref="Dispose" /> is idempotent and <see cref="Measurements" /> returns a thread-safe snapshot.
+///     When isolating concurrent async tests against a shared meter, pair this capture with
+///     <see cref="EnterScope" /> to apply an async-local tag filter.
+/// </remarks>
 public sealed class ScopedMetricCapture : IDisposable
 {
     /// <summary>
@@ -49,18 +55,21 @@ public sealed class ScopedMetricCapture : IDisposable
     private int _disposed;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="ScopedMetricCapture" /> class listening to a single meter.
+    ///     Creates a metric capture scope listening to a single meter.
     /// </summary>
     /// <param name="meterName">The meter name to observe.</param>
     /// <param name="filterTagKey">Optional tag key that measurements must contain.</param>
     /// <param name="filterTagValue">Optional tag value that measurements must match for <paramref name="filterTagKey" />.</param>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="meterName" /> is <see langword="null" />, empty, or whitespace.
+    /// </exception>
     public ScopedMetricCapture(string meterName, string? filterTagKey = null, object? filterTagValue = null)
         : this([ValidateMeterName(meterName)], filterTagKey, filterTagValue)
     {
     }
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="ScopedMetricCapture" /> class listening to the given meters.
+    ///     Creates a metric capture scope listening to the specified meters.
     /// </summary>
     /// <param name="meterNames">The meter names to observe.</param>
     /// <param name="filterTagKey">Optional tag key that measurements must contain.</param>
@@ -121,6 +130,9 @@ public sealed class ScopedMetricCapture : IDisposable
     /// <param name="tagKey">The required tag key.</param>
     /// <param name="tagValue">The required tag value.</param>
     /// <returns>A disposable scope restoring the previous ambient filter.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="tagKey" /> is <see langword="null" />, empty, or whitespace.
+    /// </exception>
     public static IDisposable EnterScope(string tagKey, object? tagValue)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tagKey);
@@ -304,7 +316,7 @@ public sealed class ScopedMetricCapture : IDisposable
         private readonly ScopeFilter? _previous;
 
         /// <summary>
-        ///     Initializes a new instance of the <see cref="ScopeRestore" /> class.
+        ///     Captures the prior ambient filter to restore on disposal.
         /// </summary>
         /// <param name="previous">The prior ambient filter.</param>
         public ScopeRestore(ScopeFilter? previous)

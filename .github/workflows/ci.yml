@@ -38,6 +38,9 @@ jobs:
       - name: Restore solution
         run: dotnet restore LiteVerify.slnx
 
+      - name: Verify formatting
+        run: dotnet format LiteVerify.slnx --verify-no-changes --no-restore
+
       - name: Audit NuGet packages for vulnerabilities
         run: |
           OUTPUT="$(dotnet list LiteVerify.slnx package --vulnerable --include-transitive)"
@@ -50,7 +53,9 @@ jobs:
       - name: Build, pack, and verify packages
         env:
           CI_VERSION: 0.2.0-ci.${{ github.run_number }}
-        run: bash scripts/verify-packages.sh --version "${CI_VERSION}" --output artifacts/packages
+        run: |
+          dotnet build LiteVerify.slnx -c Release "/p:Version=${CI_VERSION}" /p:ContinuousIntegrationBuild=true
+          bash scripts/verify-packages.sh --version "${CI_VERSION}" --output artifacts/packages --skip-build
 
       - name: Upload packed packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -133,6 +138,47 @@ jobs:
       - name: Run LiteBus harness smoke suite
         run: dotnet run --project smoke/LiteVerify.Smoke.LiteBus/LiteVerify.Smoke.LiteBus.csproj -c Release --no-build
 
+  verify-macos:
+    name: Verify Managed Suites (macOS, Z3, SQLite, LiteBus)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install native libz3
+        run: brew install z3
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'src/**/*.csproj', 'smoke/**/*.csproj', 'tests/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Build solution
+        run: dotnet build LiteVerify.slnx -c Release
+
+      - name: Run Roslyn analyzer verification suite
+        run: dotnet run --project tests/LiteVerify.Analyzers.Verify/LiteVerify.Analyzers.Verify.csproj -c Release --no-build
+
+      - name: Run LiteVerify verification test suite
+        run: dotnet run --project tests/LiteVerify.Verification/LiteVerify.Verification.csproj -c Release --no-build
+
+      - name: Run core and Z3 theorem smoke suite
+        run: dotnet run --project smoke/LiteVerify.Smoke/LiteVerify.Smoke.csproj -c Release --no-build
+
+      - name: Run SQLite fixture smoke suite
+        run: dotnet run --project smoke/LiteVerify.Smoke.Sqlite/LiteVerify.Smoke.Sqlite.csproj -c Release --no-build
+
+      - name: Run LiteBus harness smoke suite
+        run: dotnet run --project smoke/LiteVerify.Smoke.LiteBus/LiteVerify.Smoke.LiteBus.csproj -c Release --no-build
+
   verify-nativeaot:
     name: Verify NativeAOT Publish and Run (linux-x64)
     runs-on: ubuntu-latest
@@ -170,6 +216,62 @@ jobs:
           dotnet publish smoke/LiteVerify.Smoke.Sqlite/LiteVerify.Smoke.Sqlite.csproj -c Release -r linux-x64 -p:SmokeAot=true -o publish/smoke-sqlite
           ./publish/smoke-sqlite/LiteVerify.Smoke.Sqlite --report-json TestResults/aot-sqlite.json
           test -s TestResults/aot-sqlite.json
+
+      - name: Publish and execute NativeAOT DI, Workspace, and Snapshots verification
+        run: |
+          bash scripts/verify-packages.sh --version 0.2.0-aot.1 --output artifacts/aot-packages --skip-consumer
+          WORK_DIR="$(mktemp -d)"
+          trap 'rm -rf "${WORK_DIR}"' EXIT
+          cat > "${WORK_DIR}/NuGet.Config" <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="local-liteverify" value="$(pwd)/artifacts/aot-packages" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            </packageSources>
+          </configuration>
+          EOF
+          cat > "${WORK_DIR}/AotPackages.csproj" <<'EOF'
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <OutputType>Exe</OutputType>
+              <TargetFramework>net11.0</TargetFramework>
+              <PublishAot>true</PublishAot>
+              <Nullable>enable</Nullable>
+              <ImplicitUsings>enable</ImplicitUsings>
+              <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+            </PropertyGroup>
+            <ItemGroup>
+              <PackageReference Include="LiteVerify.Abstractions" Version="0.2.0-aot.1" />
+              <PackageReference Include="LiteVerify" Version="0.2.0-aot.1" />
+              <PackageReference Include="LiteVerify.Extensions.Microsoft.DependencyInjection" Version="0.2.0-aot.1" />
+              <PackageReference Include="LiteVerify.Fixtures.Workspace" Version="0.2.0-aot.1" />
+              <PackageReference Include="LiteVerify.Snapshots" Version="0.2.0-aot.1" />
+              <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+            </ItemGroup>
+          </Project>
+          EOF
+          cat > "${WORK_DIR}/Program.cs" <<'EOF'
+          using LiteVerify.Abstractions.Assertions;
+          using LiteVerify.Extensions.Microsoft.DependencyInjection;
+          using LiteVerify.Fixtures.Workspace.Directories;
+          using LiteVerify.Simulation;
+          using LiteVerify.Snapshots;
+          using Microsoft.Extensions.DependencyInjection;
+
+          var services = new ServiceCollection();
+          services.AddLiteVerifyClock();
+          using var provider = services.BuildServiceProvider();
+          var clock = provider.GetRequiredService<SimulatedClock>();
+          Expect.That(provider.GetRequiredService<TimeProvider>().GetUtcNow()).IsEqualTo(clock.GetUtcNow());
+
+          using var workspace = WorkspaceDirectory.Create("aot-ci");
+          ExpectSnapshot.Matches("ok\n", "ci", new SnapshotOptions { SnapshotDirectory = workspace.RootPath, UpdateSnapshots = true });
+          ExpectSnapshot.Matches("ok\n", "ci", new SnapshotOptions { SnapshotDirectory = workspace.RootPath, UpdateSnapshots = false });
+          EOF
+          dotnet publish "${WORK_DIR}/AotPackages.csproj" -c Release -r linux-x64 -o "${WORK_DIR}/out"
+          "${WORK_DIR}/out/AotPackages"
 
       - name: Write NativeAOT size summary
         run: |

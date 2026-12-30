@@ -34,7 +34,7 @@ public sealed class DeterministicClock : SimulatedClock
     private TimeZoneInfo _localTimeZone;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="DeterministicClock" /> class.
+    ///     Creates a deterministic clock starting at <paramref name="startUtc" />.
     /// </summary>
     /// <param name="startUtc">The initial virtual UTC time.</param>
     /// <param name="localTimeZone">Optional local timezone; defaults to <see cref="TimeZoneInfo.Utc" />.</param>
@@ -187,6 +187,9 @@ public sealed class DeterministicClock : SimulatedClock
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="callback" /> is <see langword="null" />.
+    /// </exception>
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         ArgumentNullException.ThrowIfNull(callback);
@@ -258,7 +261,7 @@ public sealed class DeterministicClock : SimulatedClock
         private TimeSpan _period = Timeout.InfiniteTimeSpan;
 
         /// <summary>
-        ///     Initializes a new instance of the <see cref="SimulatedTimer" /> class.
+        ///     Creates a simulated timer bound to <paramref name="clock" />.
         /// </summary>
         /// <param name="clock">The owning clock.</param>
         /// <param name="callback">The callback to invoke.</param>

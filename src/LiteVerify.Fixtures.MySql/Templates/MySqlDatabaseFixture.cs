@@ -8,9 +8,12 @@ namespace LiteVerify.Fixtures.MySql.Templates;
 public sealed class MySqlDatabaseFixture : MySqlTemplate<MySqlLeaseContext>
 {
     /// <summary>
-    ///     Initializes a new instance of the <see cref="MySqlDatabaseFixture" /> class.
+    ///     Creates a database fixture bound to the shared <paramref name="server" />.
     /// </summary>
     /// <param name="server">The shared MySQL server.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="server" /> is <see langword="null" />.
+    /// </exception>
     public MySqlDatabaseFixture(MySqlServer server)
         : base(server)
     {
