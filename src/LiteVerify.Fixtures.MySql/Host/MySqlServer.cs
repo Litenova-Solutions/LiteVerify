@@ -1,3 +1,4 @@
+using System.Data.Common;
 using LiteVerify.Abstractions.Fixtures;
 using LiteVerify.Fixtures.Containers.Host;
 using MySqlConnector;
@@ -223,15 +224,18 @@ public sealed class MySqlServer : IAsyncDisposable
         var raw = _baseConnectionString
             ?? throw new InvalidOperationException("MySqlServer has not been started yet.");
 
-        var builder = new MySqlConnectionStringBuilder(raw)
+        var builder = new DbConnectionStringBuilder
         {
-            Database = databaseName,
+            ConnectionString = raw,
         };
+        builder.Remove("Initial Catalog");
+        builder["Database"] = databaseName;
 
         if (!IsExternalServer && !Options.UseSsl)
         {
-            builder.SslMode = MySqlSslMode.None;
-            builder.AllowPublicKeyRetrieval = true;
+            builder.Remove("Ssl Mode");
+            builder["SslMode"] = "Disabled";
+            builder["AllowPublicKeyRetrieval"] = true;
         }
 
         return builder.ConnectionString;
