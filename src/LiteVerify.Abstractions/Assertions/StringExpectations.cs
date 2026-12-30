@@ -21,7 +21,7 @@ public static class StringExpectations
         string substring,
         StringComparison comparison = StringComparison.Ordinal,
         string? because = null)
-        where TString : class?, IComparable<string>, IEnumerable<char>
+        where TString : class?, IComparable<string>?, IEnumerable<char>?
     {
         ArgumentNullException.ThrowIfNull(substring);
         if (expectation.Actual is not string text || !text.Contains(substring, comparison))
@@ -47,7 +47,7 @@ public static class StringExpectations
         string prefix,
         StringComparison comparison = StringComparison.Ordinal,
         string? because = null)
-        where TString : class?, IComparable<string>, IEnumerable<char>
+        where TString : class?, IComparable<string>?, IEnumerable<char>?
     {
         ArgumentNullException.ThrowIfNull(prefix);
         if (expectation.Actual is not string text || !text.StartsWith(prefix, comparison))
@@ -73,7 +73,7 @@ public static class StringExpectations
         string suffix,
         StringComparison comparison = StringComparison.Ordinal,
         string? because = null)
-        where TString : class?, IComparable<string>, IEnumerable<char>
+        where TString : class?, IComparable<string>?, IEnumerable<char>?
     {
         ArgumentNullException.ThrowIfNull(suffix);
         if (expectation.Actual is not string text || !text.EndsWith(suffix, comparison))
@@ -99,7 +99,7 @@ public static class StringExpectations
         string substring,
         StringComparison comparison = StringComparison.Ordinal,
         string? because = null)
-        where TString : class?, IComparable<string>, IEnumerable<char>
+        where TString : class?, IComparable<string>?, IEnumerable<char>?
     {
         ArgumentNullException.ThrowIfNull(substring);
         if (expectation.Actual is string text && text.Contains(substring, comparison))
@@ -121,7 +121,7 @@ public static class StringExpectations
     public static void IsNullOrWhiteSpace<TString>(
         this Expectation<TString> expectation,
         string? because = null)
-        where TString : class?, IComparable<string>, IEnumerable<char>
+        where TString : class?, IComparable<string>?, IEnumerable<char>?
     {
         var text = expectation.Actual as string;
         if (!string.IsNullOrWhiteSpace(text))
@@ -143,7 +143,7 @@ public static class StringExpectations
     public static void IsNotNullOrWhiteSpace<TString>(
         this Expectation<TString> expectation,
         string? because = null)
-        where TString : class?, IComparable<string>, IEnumerable<char>
+        where TString : class?, IComparable<string>?, IEnumerable<char>?
     {
         var text = expectation.Actual as string;
         if (string.IsNullOrWhiteSpace(text))
@@ -167,7 +167,7 @@ public static class StringExpectations
         this Expectation<TString> expectation,
         Regex regex,
         string? because = null)
-        where TString : class?, IComparable<string>, IEnumerable<char>
+        where TString : class?, IComparable<string>?, IEnumerable<char>?
     {
         ArgumentNullException.ThrowIfNull(regex);
         if (expectation.Actual is not string text || !regex.IsMatch(text))

@@ -180,10 +180,13 @@ public sealed class AssertionsVerification
     {
         string? text = "LiteVerify-v0.2.0";
         string? blank = "   \t";
+        string? maybeText = Environment.ProcessorCount > 0 ? "LiteVerify-v0.2.0" : null;
         byte[] actualBytes = [0xDE, 0xAD, 0xBE, 0xEF];
         byte[] expectedBytes = [0xDE, 0xAD, 0xBE, 0xEF];
 
         Expect.That(text).StartsWith("Lite");
+        Expect.That(maybeText).StartsWith("Lite");
+        Expect.That(maybeText).Contains("Verify");
         Expect.That(text).EndsWith("0.2.0");
         Expect.That(text).DoesNotContain("legacy");
         Expect.That(text).IsNotNullOrWhiteSpace();
