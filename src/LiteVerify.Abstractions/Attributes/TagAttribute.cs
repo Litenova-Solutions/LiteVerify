@@ -3,7 +3,7 @@ namespace LiteVerify.Abstractions.Attributes;
 /// <summary>
 ///     Attaches a consumer-agnostic classification tag to a verification class or method for CLI filtering (<c>--tag</c>).
 /// </summary>
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true, Inherited = false)]
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true, Inherited = true)]
 public sealed class TagAttribute : Attribute
 {
     /// <summary>

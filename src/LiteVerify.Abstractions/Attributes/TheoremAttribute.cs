@@ -20,4 +20,9 @@ public sealed class TheoremAttribute : Attribute
     ///     Optional skip reason.
     /// </summary>
     public string? Skip { get; init; }
+
+    /// <summary>
+    ///     Optional timeout in milliseconds for solving the theorem; zero disables timeouts.
+    /// </summary>
+    public int TimeoutMilliseconds { get; init; }
 }

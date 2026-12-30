@@ -29,6 +29,11 @@ public sealed class TestDescriptor
     public required string AssemblyFullName { get; init; }
 
     /// <summary>
+    ///     Simple assembly name containing the test method, used for tree-node filtering.
+    /// </summary>
+    public string AssemblyName { get; init; } = string.Empty;
+
+    /// <summary>
     ///     Namespace declaring the test type.
     /// </summary>
     public required string Namespace { get; init; }
@@ -102,4 +107,14 @@ public sealed class TestDescriptor
     ///     Classification tags attached via <c>[Tag("...")]</c>.
     /// </summary>
     public IReadOnlyList<string> Tags { get; init; } = [];
+
+    /// <summary>
+    ///     All fixture bindings declared for this verification item.
+    /// </summary>
+    public IReadOnlyList<FixtureBinding> Fixtures { get; init; } = [];
+
+    /// <summary>
+    ///     Named resource locks acquired exclusively during execution via <c>[Exclusive("...")]</c>.
+    /// </summary>
+    public IReadOnlyList<string> ExclusiveResources { get; init; } = [];
 }

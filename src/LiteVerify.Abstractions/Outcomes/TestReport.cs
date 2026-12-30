@@ -1,5 +1,6 @@
 using LiteVerify.Abstractions.Determinism;
 using LiteVerify.Abstractions.Discovery;
+using LiteVerify.Abstractions.Execution;
 
 namespace LiteVerify.Abstractions.Outcomes;
 
@@ -37,4 +38,14 @@ public sealed class TestReport
     ///     Optional diagnostic output lines captured during execution.
     /// </summary>
     public string? StandardOutput { get; init; }
+
+    /// <summary>
+    ///     Diagnostic log lines emitted through <see cref="TestExecutionContext.Log" />.
+    /// </summary>
+    public IReadOnlyList<string> Logs { get; init; } = [];
+
+    /// <summary>
+    ///     Diagnostic artifacts attached through <see cref="TestExecutionContext" />.
+    /// </summary>
+    public IReadOnlyList<TestArtifact> Artifacts { get; init; } = [];
 }

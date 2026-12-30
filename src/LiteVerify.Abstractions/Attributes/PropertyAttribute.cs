@@ -39,4 +39,9 @@ public sealed class PropertyAttribute : Attribute
     ///     Optional skip reason.
     /// </summary>
     public string? Skip { get; init; }
+
+    /// <summary>
+    ///     Optional timeout in milliseconds for the full property sweep; zero disables timeouts.
+    /// </summary>
+    public int TimeoutMilliseconds { get; init; }
 }

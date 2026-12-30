@@ -27,4 +27,27 @@ public abstract class SimulatedClock : TimeProvider
     ///     Thrown when <paramref name="targetUtc" /> is earlier than the current virtual time.
     /// </exception>
     public abstract void AdvanceTo(DateTimeOffset targetUtc);
+
+    /// <summary>
+    ///     Advances virtual time directly to the next armed timer and fires it, returning <see langword="false" />
+    ///     when no active timers are registered.
+    /// </summary>
+    /// <returns><see langword="true" /> when an armed timer existed and was fired; otherwise <see langword="false" />.</returns>
+    public virtual bool AdvanceToNextTimer()
+    {
+        return false;
+    }
+
+    /// <summary>
+    ///     Configures the local <see cref="TimeZoneInfo" /> reported by <see cref="TimeProvider.LocalTimeZone" />.
+    /// </summary>
+    /// <param name="timeZone">The timezone to use for local-time conversions.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="timeZone" /> is <see langword="null" />.
+    /// </exception>
+    public virtual void SetLocalTimeZone(TimeZoneInfo timeZone)
+    {
+        ArgumentNullException.ThrowIfNull(timeZone);
+        throw new NotSupportedException($"Clock type '{GetType().FullName}' does not support changing local timezone.");
+    }
 }

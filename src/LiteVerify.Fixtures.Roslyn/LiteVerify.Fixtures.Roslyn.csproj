@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Zero-xUnit Roslyn compilation, diagnostic analyzer, and incremental source generator verification fixture for LiteVerify.</Description>
+    <PackageTags>liteverify;testing;fixtures;roslyn;analyzers;source-generators</PackageTags>
+    <!-- Roslyn compilation and analyzer execution require JIT metadata loading rather than NativeAOT trimming. -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LiteVerify.Abstractions\LiteVerify.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
+</Project>

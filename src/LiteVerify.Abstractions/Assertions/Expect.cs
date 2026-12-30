@@ -10,16 +10,6 @@ namespace LiteVerify.Abstractions.Assertions;
 ///     <see cref="CallerArgumentExpressionAttribute" /> and throws <see cref="AssertionException" /> on failure
 ///     unless evaluated inside <see cref="All(Action{AssertionGroup})" />.
 /// </remarks>
-/// <example>
-///     <code>
-/// Expect.That(totalCents).IsEqualTo(1250L);
-/// Expect.All(all =>
-/// {
-///     all.That(subtotal).IsAtLeast(0L);
-///     all.That(total).IsEqualTo(subtotal + tax);
-/// });
-///     </code>
-/// </example>
 public static class Expect
 {
     /// <summary>
@@ -37,12 +27,22 @@ public static class Expect
     }
 
     /// <summary>
+    ///     Starts a sequence expectation over any <see cref="IEnumerable{T}" /> regardless of concrete collection type.
+    /// </summary>
+    /// <typeparam name="TItem">The sequence element type.</typeparam>
+    /// <param name="actual">The observed sequence.</param>
+    /// <param name="expression">The caller-captured C# expression.</param>
+    /// <returns>An expectation typed over <see cref="IEnumerable{T}" />.</returns>
+    public static Expectation<IEnumerable<TItem>> Sequence<TItem>(
+        IEnumerable<TItem> actual,
+        [CallerArgumentExpression(nameof(actual))] string expression = "")
+    {
+        return new Expectation<IEnumerable<TItem>>(actual, expression, null);
+    }
+
+    /// <summary>
     ///     Evaluates a group of expectations and reports every failure together.
     /// </summary>
-    /// <remarks>
-    ///     Failures recorded through the supplied <see cref="AssertionGroup" /> are collected and thrown together
-    ///     in a single <see cref="AssertionException" /> when <paramref name="checks" /> returns.
-    /// </remarks>
     /// <param name="checks">The delegate performing grouped expectations.</param>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="checks" /> is <see langword="null" />.
@@ -50,6 +50,7 @@ public static class Expect
     /// <exception cref="AssertionException">
     ///     Thrown when one or more expectations recorded in the group fail.
     /// </exception>
+    [AssertionMethod]
     public static void All(Action<AssertionGroup> checks)
     {
         ArgumentNullException.ThrowIfNull(checks);
@@ -65,12 +66,7 @@ public static class Expect
     /// <param name="action">The delegate expected to throw.</param>
     /// <param name="expression">The caller-captured C# expression.</param>
     /// <returns>The thrown exception instance.</returns>
-    /// <exception cref="ArgumentNullException">
-    ///     Thrown when <paramref name="action" /> is <see langword="null" />.
-    /// </exception>
-    /// <exception cref="AssertionException">
-    ///     Thrown when <paramref name="action" /> completes without throwing or throws an incompatible exception type.
-    /// </exception>
+    [AssertionMethod]
     public static TException Throws<TException>(
         Action action,
         [CallerArgumentExpression(nameof(action))] string expression = "")
@@ -107,18 +103,59 @@ public static class Expect
     }
 
     /// <summary>
-    ///     Asserts that an asynchronous <paramref name="action" /> throws <typeparamref name="TException" />.
+    ///     Asserts that an asynchronous <see cref="Task" />-returning <paramref name="action" /> throws
+    ///     <typeparamref name="TException" />.
     /// </summary>
     /// <typeparam name="TException">The expected exception type.</typeparam>
     /// <param name="action">The asynchronous delegate expected to throw.</param>
     /// <param name="expression">The caller-captured C# expression.</param>
     /// <returns>The thrown exception instance.</returns>
-    /// <exception cref="ArgumentNullException">
-    ///     Thrown when <paramref name="action" /> is <see langword="null" />.
-    /// </exception>
-    /// <exception cref="AssertionException">
-    ///     Thrown when <paramref name="action" /> completes without throwing or throws an incompatible exception type.
-    /// </exception>
+    [AssertionMethod]
+    [OverloadResolutionPriority(1)]
+    public static async ValueTask<TException> ThrowsAsync<TException>(
+        Func<Task> action,
+        [CallerArgumentExpression(nameof(action))] string expression = "")
+        where TException : Exception
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        try
+        {
+            await action().ConfigureAwait(false);
+        }
+        catch (TException expected)
+        {
+            return expected;
+        }
+        catch (Exception actual)
+        {
+            throw new AssertionException(new AssertionFailure
+            {
+                Expression = expression,
+                Message = "Expected a different exception type.",
+                Actual = actual.GetType().FullName,
+                Expected = typeof(TException).FullName,
+            });
+        }
+
+        throw new AssertionException(new AssertionFailure
+        {
+            Expression = expression,
+            Message = "Expected an exception to be thrown.",
+            Actual = "<none>",
+            Expected = typeof(TException).FullName,
+        });
+    }
+
+    /// <summary>
+    ///     Asserts that an asynchronous <see cref="ValueTask" />-returning <paramref name="action" /> throws
+    ///     <typeparamref name="TException" />.
+    /// </summary>
+    /// <typeparam name="TException">The expected exception type.</typeparam>
+    /// <param name="action">The asynchronous delegate expected to throw.</param>
+    /// <param name="expression">The caller-captured C# expression.</param>
+    /// <returns>The thrown exception instance.</returns>
+    [AssertionMethod]
     public static async ValueTask<TException> ThrowsAsync<TException>(
         Func<ValueTask> action,
         [CallerArgumentExpression(nameof(action))] string expression = "")
@@ -155,15 +192,140 @@ public static class Expect
     }
 
     /// <summary>
+    ///     Asserts that <paramref name="action" /> completes without throwing an exception.
+    /// </summary>
+    /// <param name="action">The delegate expected to succeed.</param>
+    /// <param name="expression">The caller-captured C# expression.</param>
+    [AssertionMethod]
+    public static void DoesNotThrow(
+        Action action,
+        [CallerArgumentExpression(nameof(action))] string expression = "")
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        try
+        {
+            action();
+        }
+        catch (Exception actual)
+        {
+            throw new AssertionException(new AssertionFailure
+            {
+                Expression = expression,
+                Message = $"Expected no exception, but {actual.GetType().Name} was thrown: {actual.Message}",
+                Actual = actual.GetType().FullName,
+                Expected = "<no exception>",
+            });
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that an asynchronous <see cref="Task" />-returning <paramref name="action" /> completes without throwing.
+    /// </summary>
+    /// <param name="action">The asynchronous delegate expected to succeed.</param>
+    /// <param name="expression">The caller-captured C# expression.</param>
+    /// <returns>A task representing completion.</returns>
+    [AssertionMethod]
+    [OverloadResolutionPriority(1)]
+    public static async ValueTask DoesNotThrowAsync(
+        Func<Task> action,
+        [CallerArgumentExpression(nameof(action))] string expression = "")
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        try
+        {
+            await action().ConfigureAwait(false);
+        }
+        catch (Exception actual)
+        {
+            throw new AssertionException(new AssertionFailure
+            {
+                Expression = expression,
+                Message = $"Expected no exception, but {actual.GetType().Name} was thrown: {actual.Message}",
+                Actual = actual.GetType().FullName,
+                Expected = "<no exception>",
+            });
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that an asynchronous <see cref="ValueTask" />-returning <paramref name="action" /> completes without throwing.
+    /// </summary>
+    /// <param name="action">The asynchronous delegate expected to succeed.</param>
+    /// <param name="expression">The caller-captured C# expression.</param>
+    /// <returns>A task representing completion.</returns>
+    [AssertionMethod]
+    public static async ValueTask DoesNotThrowAsync(
+        Func<ValueTask> action,
+        [CallerArgumentExpression(nameof(action))] string expression = "")
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        try
+        {
+            await action().ConfigureAwait(false);
+        }
+        catch (Exception actual)
+        {
+            throw new AssertionException(new AssertionFailure
+            {
+                Expression = expression,
+                Message = $"Expected no exception, but {actual.GetType().Name} was thrown: {actual.Message}",
+                Actual = actual.GetType().FullName,
+                Expected = "<no exception>",
+            });
+        }
+    }
+
+    /// <summary>
+    ///     Drains an <see cref="IAsyncEnumerable{T}" /> into an immutable list for sequence assertions.
+    /// </summary>
+    /// <typeparam name="TItem">The streamed item type.</typeparam>
+    /// <param name="stream">The async stream to enumerate.</param>
+    /// <param name="cancellationToken">Cancels enumeration.</param>
+    /// <returns>All enumerated items in order.</returns>
+    public static async ValueTask<IReadOnlyList<TItem>> CollectAsync<TItem>(
+        IAsyncEnumerable<TItem> stream,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        var items = new List<TItem>();
+        await foreach (var item in stream.WithCancellation(cancellationToken).ConfigureAwait(false))
+        {
+            items.Add(item);
+        }
+
+        return items;
+    }
+
+    /// <summary>
+    ///     Asserts that an <see cref="IAsyncEnumerable{T}" /> yields exactly <paramref name="expected" /> in order.
+    /// </summary>
+    /// <typeparam name="TItem">The streamed item type.</typeparam>
+    /// <param name="stream">The async stream to verify.</param>
+    /// <param name="expected">The expected ordered elements.</param>
+    /// <param name="because">Optional diagnostic reason.</param>
+    /// <param name="cancellationToken">Cancels enumeration.</param>
+    /// <returns>A task representing assertion completion.</returns>
+    [AssertionMethod]
+    public static async ValueTask StreamEqualsAsync<TItem>(
+        IAsyncEnumerable<TItem> stream,
+        IReadOnlyList<TItem> expected,
+        string? because = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(expected);
+        var actual = await CollectAsync(stream, cancellationToken).ConfigureAwait(false);
+        new Expectation<IReadOnlyList<TItem>>(actual, "Expect.StreamEqualsAsync", null).SequenceEqual(expected, because);
+    }
+
+    /// <summary>
     ///     Fails immediately with an explicit diagnostic message.
     /// </summary>
     /// <param name="message">The non-empty failure explanation.</param>
-    /// <exception cref="ArgumentException">
-    ///     Thrown when <paramref name="message" /> is <see langword="null" />, empty, or whitespace.
-    /// </exception>
-    /// <exception cref="AssertionException">
-    ///     Always thrown with <paramref name="message" />.
-    /// </exception>
+    [AssertionMethod]
     public static void Fail(string message)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);

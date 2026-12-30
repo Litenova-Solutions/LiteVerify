@@ -6,7 +6,10 @@
     <Project Path="src/LiteVerify.TestingPlatform/LiteVerify.TestingPlatform.csproj" />
     <Project Path="src/LiteVerify.Extensions.Microsoft.DependencyInjection/LiteVerify.Extensions.Microsoft.DependencyInjection.csproj" />
     <Project Path="src/LiteVerify.Fixtures.PostgreSql/LiteVerify.Fixtures.PostgreSql.csproj" />
+    <Project Path="src/LiteVerify.Fixtures.Roslyn/LiteVerify.Fixtures.Roslyn.csproj" />
     <Project Path="src/LiteVerify.Fixtures.Sqlite/LiteVerify.Fixtures.Sqlite.csproj" />
+    <Project Path="src/LiteVerify.Fixtures.Workspace/LiteVerify.Fixtures.Workspace.csproj" />
+    <Project Path="src/LiteVerify.Snapshots/LiteVerify.Snapshots.csproj" />
     <Project Path="src/LiteVerify.Theorems.Z3/LiteVerify.Theorems.Z3.csproj" />
     <Project Path="src/LiteVerify.Harnesses.LiteBus/LiteVerify.Harnesses.LiteBus.csproj" />
   </Folder>

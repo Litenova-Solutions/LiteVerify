@@ -42,13 +42,40 @@ public readonly ref struct Expectation<TValue>
     }
 
     /// <summary>
+    ///     Observed value held by this expectation.
+    /// </summary>
+    internal TValue Actual => _actual;
+
+    /// <summary>
+    ///     Captured caller expression text.
+    /// </summary>
+    internal string Expression => _expression;
+
+    /// <summary>
     ///     Asserts that the observed value equals <paramref name="expected" />.
     /// </summary>
     /// <param name="expected">The expected value.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
     public void IsEqualTo(TValue expected, string? because = null)
     {
         if (!EqualityComparer<TValue>.Default.Equals(_actual, expected))
+        {
+            Fail(because ?? "Expected values to be equal.", FormatValue(_actual), FormatValue(expected));
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that the observed value equals <paramref name="expected" /> using <paramref name="comparer" />.
+    /// </summary>
+    /// <param name="expected">The expected value.</param>
+    /// <param name="comparer">The equality comparer.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
+    public void IsEqualTo(TValue expected, IEqualityComparer<TValue> comparer, string? because = null)
+    {
+        ArgumentNullException.ThrowIfNull(comparer);
+        if (!comparer.Equals(_actual, expected))
         {
             Fail(because ?? "Expected values to be equal.", FormatValue(_actual), FormatValue(expected));
         }
@@ -59,6 +86,7 @@ public readonly ref struct Expectation<TValue>
     /// </summary>
     /// <param name="unexpected">The disallowed value.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
     public void IsNotEqualTo(TValue unexpected, string? because = null)
     {
         if (EqualityComparer<TValue>.Default.Equals(_actual, unexpected))
@@ -68,9 +96,38 @@ public readonly ref struct Expectation<TValue>
     }
 
     /// <summary>
+    ///     Asserts that the observed reference is identical to <paramref name="expected" />.
+    /// </summary>
+    /// <param name="expected">The expected object instance.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
+    public void IsSameAs(object? expected, string? because = null)
+    {
+        if (!ReferenceEquals(_actual, expected))
+        {
+            Fail(because ?? "Expected identical object reference.", FormatValue(_actual), FormatObject(expected));
+        }
+    }
+
+    /// <summary>
+    ///     Asserts that the observed reference is not identical to <paramref name="unexpected" />.
+    /// </summary>
+    /// <param name="unexpected">The disallowed object instance.</param>
+    /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
+    public void IsNotSameAs(object? unexpected, string? because = null)
+    {
+        if (ReferenceEquals(_actual, unexpected))
+        {
+            Fail(because ?? "Expected distinct object references.", FormatValue(_actual), "distinct instance");
+        }
+    }
+
+    /// <summary>
     ///     Asserts that the observed value is <see langword="null" />.
     /// </summary>
     /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
     public void IsNull(string? because = null)
     {
         if (_actual is not null)
@@ -83,6 +140,7 @@ public readonly ref struct Expectation<TValue>
     ///     Asserts that the observed value is not <see langword="null" />.
     /// </summary>
     /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
     public void IsNotNull(string? because = null)
     {
         if (_actual is null)
@@ -92,10 +150,71 @@ public readonly ref struct Expectation<TValue>
     }
 
     /// <summary>
+    ///     Asserts that the observed value has exact runtime type <typeparamref name="TExpected" /> and returns it.
+    /// </summary>
+    /// <typeparam name="TExpected">The expected exact runtime type.</typeparam>
+    /// <param name="because">An optional diagnostic reason.</param>
+    /// <returns>The observed value typed as <typeparamref name="TExpected" />.</returns>
+    [AssertionMethod]
+    public TExpected IsTypeOf<TExpected>(string? because = null)
+    {
+        if (_actual is TExpected matched && _actual.GetType() == typeof(TExpected))
+        {
+            return matched;
+        }
+
+        var actualType = _actual is null ? "<null>" : _actual.GetType().FullName;
+        var failure = new AssertionFailure
+        {
+            Expression = _expression,
+            Message = because ?? "Expected exact runtime type.",
+            Actual = actualType,
+            Expected = typeof(TExpected).FullName,
+        };
+        if (_group is not null)
+        {
+            _group.Record(failure);
+        }
+
+        throw new AssertionException(failure);
+    }
+
+    /// <summary>
+    ///     Asserts that the observed value is assignable to <typeparamref name="TExpected" /> and returns it.
+    /// </summary>
+    /// <typeparam name="TExpected">The expected assignable type.</typeparam>
+    /// <param name="because">An optional diagnostic reason.</param>
+    /// <returns>The observed value typed as <typeparamref name="TExpected" />.</returns>
+    [AssertionMethod]
+    public TExpected IsAssignableTo<TExpected>(string? because = null)
+    {
+        if (_actual is TExpected matched)
+        {
+            return matched;
+        }
+
+        var actualType = _actual is null ? "<null>" : _actual.GetType().FullName;
+        var failure = new AssertionFailure
+        {
+            Expression = _expression,
+            Message = because ?? "Expected value to be assignable to target type.",
+            Actual = actualType,
+            Expected = typeof(TExpected).FullName,
+        };
+        if (_group is not null)
+        {
+            _group.Record(failure);
+        }
+
+        throw new AssertionException(failure);
+    }
+
+    /// <summary>
     ///     Asserts that the observed value satisfies <paramref name="predicate" />.
     /// </summary>
     /// <param name="predicate">The predicate that must return <see langword="true" />.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
     public void Satisfies(Func<TValue, bool> predicate, string? because = null)
     {
         ArgumentNullException.ThrowIfNull(predicate);
@@ -109,6 +228,7 @@ public readonly ref struct Expectation<TValue>
     ///     Asserts that a boolean observed value is <see langword="true" />.
     /// </summary>
     /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
     public void IsTrue(string? because = null)
     {
         if (_actual is not bool flag || !flag)
@@ -121,6 +241,7 @@ public readonly ref struct Expectation<TValue>
     ///     Asserts that a boolean observed value is <see langword="false" />.
     /// </summary>
     /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
     public void IsFalse(string? because = null)
     {
         if (_actual is not bool flag || flag)
@@ -134,6 +255,7 @@ public readonly ref struct Expectation<TValue>
     /// </summary>
     /// <param name="bound">The exclusive lower bound.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
     public void IsGreaterThan(TValue bound, string? because = null)
     {
         if (Comparer<TValue>.Default.Compare(_actual, bound) <= 0)
@@ -147,6 +269,7 @@ public readonly ref struct Expectation<TValue>
     /// </summary>
     /// <param name="bound">The inclusive lower bound.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
     public void IsAtLeast(TValue bound, string? because = null)
     {
         if (Comparer<TValue>.Default.Compare(_actual, bound) < 0)
@@ -160,6 +283,7 @@ public readonly ref struct Expectation<TValue>
     /// </summary>
     /// <param name="bound">The exclusive upper bound.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
     public void IsLessThan(TValue bound, string? because = null)
     {
         if (Comparer<TValue>.Default.Compare(_actual, bound) >= 0)
@@ -173,6 +297,7 @@ public readonly ref struct Expectation<TValue>
     /// </summary>
     /// <param name="bound">The inclusive upper bound.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
     public void IsAtMost(TValue bound, string? because = null)
     {
         if (Comparer<TValue>.Default.Compare(_actual, bound) > 0)
@@ -187,6 +312,7 @@ public readonly ref struct Expectation<TValue>
     /// <param name="substring">The expected substring.</param>
     /// <param name="comparison">The string comparison mode.</param>
     /// <param name="because">An optional diagnostic reason.</param>
+    [AssertionMethod]
     public void Contains(string substring, StringComparison comparison = StringComparison.Ordinal, string? because = null)
     {
         ArgumentNullException.ThrowIfNull(substring);
@@ -202,7 +328,7 @@ public readonly ref struct Expectation<TValue>
     /// <param name="message">The diagnostic message.</param>
     /// <param name="actual">The formatted actual value.</param>
     /// <param name="expected">The formatted expected value.</param>
-    private void Fail(string message, string? actual, string? expected)
+    internal void Fail(string message, string? actual, string? expected)
     {
         var failure = new AssertionFailure
         {
@@ -222,11 +348,21 @@ public readonly ref struct Expectation<TValue>
     }
 
     /// <summary>
-    ///     Formats a value safely using invariant culture.
+    ///     Formats a typed value safely using invariant culture.
     /// </summary>
     /// <param name="value">The value to format.</param>
     /// <returns>The formatted representation.</returns>
-    private static string FormatValue(TValue? value)
+    internal static string FormatValue(TValue? value)
+    {
+        return FormatObject(value);
+    }
+
+    /// <summary>
+    ///     Formats any object value safely using invariant culture.
+    /// </summary>
+    /// <param name="value">The object to format.</param>
+    /// <returns>The formatted representation.</returns>
+    internal static string FormatObject(object? value)
     {
         if (value is null)
         {
