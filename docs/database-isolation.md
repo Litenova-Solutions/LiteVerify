@@ -1,10 +1,10 @@
-# Database Isolation
+# Database and Container Isolation
 
-LiteVerify isolates real database tests in milliseconds by building a migrated and seeded template database once per session and leasing isolated copies to each test through `[UseFixture<TFixture>]`. Always test against the same database engine your application runs in production rather than substituting SQLite for PostgreSQL.
+Instead of starting a fresh container per test class, re-running migrations before every suite, or deleting rows across tables with a reset tool like `Respawn`, LiteVerify uses session-shared hosts and pre-baked template databases. Your schema and baseline seed data run once per test session, and each test receives an isolated lease through `[UseFixture<TFixture>]` backed by a rolled-back savepoint transaction or a template clone. Test against the same database engine your application runs in production rather than substituting SQLite for PostgreSQL.
 
 ## PostgreSQL 18 (`LiteVerify.Fixtures.PostgreSql`)
 
-`LiteVerify.Fixtures.PostgreSql` pairs a single shared `PostgresHost` with subclassable `PostgresTemplate<TState>` fixtures.
+`LiteVerify.Fixtures.PostgreSql` pairs one shared `PostgresHost` with subclassable `PostgresTemplate<TState>` fixtures.
 
 ### Server Provisioning (`PostgresHost`)
 
@@ -26,7 +26,7 @@ Subclass `PostgresTemplate<TState>`, override `SeedTemplateAsync` to run schema 
 | `ClonedDatabase` | Creates an independent database from the template using PostgreSQL 18 `CREATE DATABASE ... TEMPLATE ... STRATEGY = FILE_COPY` (with lock-contention retry on SQLSTATE `55006`) and drops it on disposal. | Multi-connection concurrency, `Verify.RaceAsync`, `SKIP LOCKED`, RLS, and outbox tests. |
 | `ReadOnly` | Lazily clones one shared read-only database per template for the session (preventing read connections from blocking concurrent `FILE_COPY` clones on the template) and drops it when the template is disposed. | Pure read and query-plan checks. |
 
-Other `IsolationMode` values passed to `PostgresTemplate<TState>` fall back to `ClonedDatabase`.
+Any other `IsolationMode` value passed to `PostgresTemplate<TState>` falls back to `ClonedDatabase`.
 
 Register the host and template in `Program.cs`:
 
@@ -46,11 +46,11 @@ builder
 
 ## SQLite (`LiteVerify.Fixtures.Sqlite`)
 
-For applications whose real runtime database is SQLite, `LiteVerify.Fixtures.Sqlite` builds one template database once per session, checkpoints and truncates its WAL journal (`PRAGMA wal_checkpoint(TRUNCATE)`), switches to `DELETE` journal mode, and closes all pooled connections to produce a clean binary snapshot.
+When your application's runtime database is SQLite, `LiteVerify.Fixtures.Sqlite` builds one template database once per session. It checkpoints and truncates the WAL journal (`PRAGMA wal_checkpoint(TRUNCATE)`), switches to `DELETE` journal mode, and closes all pooled connections to produce a clean binary snapshot.
 
 ### Storage Modes (`SqliteTemplateOptions`)
 
-- `SqliteStorageMode.AutoTmpfs` (default): Places session templates and clones under `/dev/shm/liteverify-sqlite` on Linux when `/dev/shm` exists, falling back to `Path.GetTempPath()` on other operating systems.
+- `SqliteStorageMode.AutoTmpfs` (default): Stores session templates and clones under `/dev/shm/liteverify-sqlite` on Linux when `/dev/shm` exists, falling back to `Path.GetTempPath()` on other operating systems.
 - `SqliteStorageMode.DiskFile`: Stores templates and clones under `RootDirectory` or `Path.GetTempPath()`.
 - `CacheMode` (default `SqliteCacheMode.Private`): Controls the SQLite connection cache mode applied to template and lease connections.
 - `MaxSavepointPoolSize` (default `Math.Clamp(Environment.ProcessorCount, 2, 8)`): Bounds the warm savepoint clone pool size for `IsolationMode.Savepoint`.
@@ -83,22 +83,22 @@ builder
 
 All container-backed LiteVerify fixtures share `LiteVerify.Fixtures.Containers`:
 
-- **`DockerAvailabilityProbe`:** Caches a fast `docker info` check per process and clears stale Linux `tcp://DOCKER_HOST` overrides when `/var/run/docker.sock` exists so local runs skip cleanly when Docker is stopped while CI enforces `--fail-on-skip`.
-- **`ContainerHostMode`:** Closed hierarchy (`Auto`, `External(endpoint)`, `Container(image)`) in `LiteVerify.Fixtures.Containers.Host` shared by PostgreSQL, SQL Server, MySQL, RabbitMQ, Kafka, and custom `ContainerFixture<TContainer, TState>` subclasses so every fixture supports zero-startup external server reuse.
+- **`DockerAvailabilityProbe`:** Caches a `docker info` check per process and clears stale Linux `tcp://DOCKER_HOST` overrides when `/var/run/docker.sock` exists. Local runs skip when Docker is stopped; CI enforces `--fail-on-skip`.
+- **`ContainerHostMode`:** Closed hierarchy (`Auto`, `External(endpoint)`, `Container(image)`) in `LiteVerify.Fixtures.Containers.Host` shared by PostgreSQL, SQL Server, MySQL, RabbitMQ, Kafka, and custom `ContainerFixture<TContainer, TState>` subclasses so every fixture supports reusing an already-running external server.
 - **`SharedContainerHost<TContainer>`:** Thread-safe lazy session-shared container host backing `PostgresHost`, `SqlServerHost`, and `MySqlHost`.
 - **`SavepointDatabasePool`:** Bounded channel pool holding pre-cloned warm databases for `IsolationMode.Savepoint` leases across relational database fixtures.
-- **`BackgroundDatabaseDropper`:** Enqueues non-blocking asynchronous database drops on lease disposal and drains all pending drops in parallel during session teardown.
-- **`ContainerFixture<TContainer, TState>`:** Thread-safe lazy session-shared container template handling startup timeouts, disposal on failed start/warmup, optional `SerializeLeases = true` for fixed-topology emulators, and idempotent teardown.
-- **`LeaseIdentifier`:** Generates short lowercase identifiers safe for SQL, AMQP, Kafka, S3, and Azure container naming rules.
+- **`BackgroundDatabaseDropper`:** Enqueues non-blocking asynchronous database drops on lease disposal and drains pending drops in parallel during session teardown.
+- **`ContainerFixture<TContainer, TState>`:** Thread-safe lazy session-shared container template handling startup timeouts, disposal on failed start or warmup, optional `SerializeLeases = true` for fixed-topology emulators, and idempotent teardown.
+- **`LeaseIdentifier`:** Generates short lowercase identifiers that satisfy SQL, AMQP, Kafka, S3, and Azure container naming rules.
 
 ## SQL Server 2022 (`LiteVerify.Fixtures.SqlServer`) and MySQL 8.4 (`LiteVerify.Fixtures.MySql`)
 
 Both packages follow the same host-and-template architecture as `LiteVerify.Fixtures.PostgreSql`:
 
-- **Server provisioning:** `SqlServerHost` checks `LITEVERIFY_SQLSERVER_URL` (default container `mcr.microsoft.com/mssql/server:2022-latest`), and `MySqlHost` checks `LITEVERIFY_MYSQL_URL` (default container `mysql:8.4` with administrative `root` privileges for DDL isolation).
+- **Server provisioning:** `SqlServerHost` checks `LITEVERIFY_SQLSERVER_URL` (default container `mcr.microsoft.com/mssql/server:2022-latest`). `MySqlHost` checks `LITEVERIFY_MYSQL_URL` (default container `mysql:8.4` with administrative `root` privileges for DDL isolation).
 - **SQL Server cloning and drop retries:** On managed containers, `SqlServerTemplate<TState>` clones leases from a single seeded compressed `BACKUP DATABASE` archive using `RESTORE DATABASE ... WITH MOVE`, falling back to direct seeding on external servers or backup/restore failure. Database drops retry transient SQL Server errors `3702`, `1205`, and `5064`.
-- **MySQL cloning and connection defaults:** On managed containers, `MySqlHost` configures `max_connections = 500` and `MySqlTemplate<TState>` clones leases from a single seeded template using `SHOW CREATE TABLE` plus non-generated column row copying (falling back to direct seeding when views, triggers, or routines exist). Loopback connections default to `SslMode=Disabled;AllowPublicKeyRetrieval=True` unless `UseSsl = true`.
-- **Isolation modes:** Subclass `SqlServerTemplate<TState>` or `MySqlTemplate<TState>` for seeded schemas, or use the ready-to-use `SqlServerDatabaseFixture` / `MySqlDatabaseFixture` for clean empty databases per test. `Savepoint` leases a warm pooled database inside a rolled-back transaction, `ClonedDatabase` creates and forcefully drops an isolated database per lease, and `ReadOnly` shares one lazily seeded database for the session.
+- **MySQL cloning and connection defaults:** On managed containers, `MySqlHost` sets `max_connections = 500`, and `MySqlTemplate<TState>` clones leases from one seeded template using `SHOW CREATE TABLE` plus non-generated column row copying (falling back to direct seeding when views, triggers, or routines exist). Loopback connections default to `SslMode=Disabled;AllowPublicKeyRetrieval=True` unless `UseSsl = true`.
+- **Isolation modes:** Subclass `SqlServerTemplate<TState>` or `MySqlTemplate<TState>` for seeded schemas, or use `SqlServerDatabaseFixture` / `MySqlDatabaseFixture` for clean empty databases per test. `Savepoint` leases a warm pooled database inside a rolled-back transaction, `ClonedDatabase` creates and forcefully drops an isolated database per lease, and `ReadOnly` shares one lazily seeded database for the session.
 
 ```csharp
 builder
@@ -109,10 +109,10 @@ builder
 
 ## RabbitMQ 4 (`LiteVerify.Fixtures.RabbitMq`) and Kafka / Redpanda (`LiteVerify.Fixtures.Kafka`)
 
-Both broker fixtures extend `ContainerFixture<TContainer, TState>` so a single broker container serves the entire test session:
+Both broker fixtures extend `ContainerFixture<TContainer, TState>` so one broker container serves the entire test session:
 
-- **RabbitMQ (`UseRabbitMq`):** Reuses `LITEVERIFY_RABBITMQ_URL` or launches `rabbitmq:4-management` with a 2-minute startup timeout. Each `RabbitMqLease` allocates a unique prefix, helpers (`QueueName`, `ExchangeName`, `RoutingKey`, `CreateConnectionAsync`), and deletes tracked queues and exchanges on lease disposal.
-- **Kafka (`UseKafka`):** Reuses `LITEVERIFY_KAFKA_BOOTSTRAP_SERVERS` or launches Redpanda by default (`KafkaBrokerKind.Redpanda`, image `docker.redpanda.com/redpandadata/redpanda:v24.3.7`) or Confluent Kafka (`KafkaBrokerKind.Confluent`, image `confluentinc/cp-kafka:7.5.12`), warms up broker metadata with a 30-second timeout (throwing `TimeoutException` on expiry) before serving leases, and exposes `KafkaLease` (`TopicName`, `ConsumerGroupId`, `CreateTopicAsync`, `NextTopicName`) with best-effort topic deletion on disposal.
+- **RabbitMQ (`UseRabbitMq`):** Reuses `LITEVERIFY_RABBITMQ_URL` or launches `rabbitmq:4-management` with a 2-minute startup timeout. Each `RabbitMqLease` allocates a unique prefix and provides `QueueName`, `ExchangeName`, `RoutingKey`, and `CreateConnectionAsync`. Disposal deletes tracked queues and exchanges.
+- **Kafka (`UseKafka`):** Reuses `LITEVERIFY_KAFKA_BOOTSTRAP_SERVERS` or launches Redpanda by default (`KafkaBrokerKind.Redpanda`, image `docker.redpanda.com/redpandadata/redpanda:v24.3.7`) or Confluent Kafka (`KafkaBrokerKind.Confluent`, image `confluentinc/cp-kafka:7.5.12`). It warms up broker metadata with a 30-second timeout (throwing `TimeoutException` on expiry) before serving leases. `KafkaLease` exposes `TopicName`, `ConsumerGroupId`, `CreateTopicAsync`, and `NextTopicName`, with best-effort topic deletion on disposal.
 
 ```csharp
 builder

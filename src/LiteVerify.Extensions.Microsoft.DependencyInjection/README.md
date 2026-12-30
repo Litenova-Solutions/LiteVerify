@@ -1,14 +1,18 @@
 # LiteVerify.Extensions.Microsoft.DependencyInjection
 
-`IServiceCollection` extensions that replace `TimeProvider` with a LiteVerify `SimulatedClock` so application services resolved from Microsoft DI observe deterministic virtual time during verification without pulling in framework-specific harnesses.
+`LiteVerify.Extensions.Microsoft.DependencyInjection` adds `IServiceCollection` extension methods that replace `TimeProvider` with a LiteVerify `SimulatedClock`. Install this package when application services resolved from Microsoft dependency injection need deterministic virtual time during verification without framework-specific harnesses. The package targets `.NET 11` (`net11.0`) and supports NativeAOT.
 
 ## Installation
+
+Install the package from NuGet:
 
 ```bash
 dotnet add package LiteVerify.Extensions.Microsoft.DependencyInjection
 ```
 
 ## Quick Start
+
+Register a deterministic clock on your `ServiceCollection`, resolve `SimulatedClock`, and advance virtual time inside a test:
 
 ```csharp
 using LiteVerify.Abstractions.Determinism;
@@ -23,7 +27,7 @@ var clock = provider.GetRequiredService<SimulatedClock>();
 clock.Advance(TimeSpan.FromMinutes(5));
 ```
 
-Or bind an existing `SimulationContext.Clock`:
+To reuse an existing `SimulationContext.Clock` instance instead of creating a new clock, call `UseLiteVerifyClock`:
 
 ```csharp
 services.UseLiteVerifyClock(context.Clock);
@@ -31,7 +35,7 @@ services.UseLiteVerifyClock(context.Clock);
 
 ## Key APIs
 
-- `LiteVerifyServiceCollectionExtensions.UseLiteVerifyClock(this IServiceCollection, SimulatedClock)`: Removes existing `TimeProvider` and `SimulatedClock` registrations and adds the supplied clock as a singleton for both types.
+- `LiteVerifyServiceCollectionExtensions.UseLiteVerifyClock(this IServiceCollection, SimulatedClock)`: Removes existing `TimeProvider` and `SimulatedClock` registrations and registers the supplied clock as a singleton for both types.
 - `LiteVerifyServiceCollectionExtensions.AddLiteVerifyClock(this IServiceCollection, DateTimeOffset? startUtc = null)`: Creates a `DeterministicClock` (defaulting to `2026-01-01T00:00:00Z`) and registers it as both `TimeProvider` and `SimulatedClock`.
 
 ## Compatibility

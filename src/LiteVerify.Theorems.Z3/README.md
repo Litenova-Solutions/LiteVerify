@@ -1,18 +1,20 @@
 # LiteVerify.Theorems.Z3
 
-NativeAOT-compatible SMT theorem solver for LiteVerify using direct `[LibraryImport("libz3")]` P/Invoke bindings. Prove arithmetic, rounding, quota, and policy invariants mathematically inside `[Theorem]` methods with counterexample reporting when a property can fail.
+`LiteVerify.Theorems.Z3` integrates the Z3 SMT (Satisfiability Modulo Theories) solver into LiteVerify through direct `[LibraryImport("libz3")]` P/Invoke bindings. Install this package when you want to prove arithmetic, rounding, quota, and policy invariants inside `[Theorem]` methods and receive counterexamples when a property can fail. The package targets `.NET 11` (`net11.0`), supports NativeAOT, and loads the native `libz3` library installed on your operating system at runtime.
 
 ## Installation
+
+Install the package from NuGet:
 
 ```bash
 dotnet add package LiteVerify.Theorems.Z3
 ```
 
-Install the native `libz3` runtime library on your OS (for example `apt install libz3-4` on Debian/Ubuntu, `brew install z3` on macOS, or `z3.dll` on Windows).
+You also need the native `libz3` runtime library on your OS (for example `apt install libz3-4` on Debian/Ubuntu, `brew install z3` on macOS, or `z3.dll` on Windows).
 
 ## Quick Start
 
-Enable Z3 in `Program.cs`:
+Enable Z3 registration in `Program.cs`:
 
 ```csharp
 using LiteVerify.Generated;
@@ -27,7 +29,7 @@ return await LiteVerifyApplication.RunAsync(args, builder =>
 });
 ```
 
-Write a `[Theorem]` method accepting an injected `SmtSolver`:
+Write a `[Theorem]` method that accepts an injected `SmtSolver`:
 
 ```csharp
 using LiteVerify.Abstractions.Attributes;
@@ -49,8 +51,8 @@ public sealed class PricingTheorems
 
 ## Key APIs
 
-- `LiteVerifyZ3Extensions.UseZ3`: Registers a fresh `SmtSolver` per `[Theorem]` execution.
-- `SmtSolver`: Single-use solver exposing `SmtSolver(TimeSpan? timeout)`, `Interrupt()`, `Variable`, `Const`, `IfThenElse`, `Assume`, `Prove`, and `Check` (isolated via push/pop scoping so repeated checks do not leak assertions).
+- `LiteVerifyZ3Extensions.UseZ3`: Registers a new `SmtSolver` instance for each `[Theorem]` execution.
+- `SmtSolver`: Single-use solver exposing `SmtSolver(TimeSpan? timeout)`, `Interrupt()`, `Variable`, `Const`, `IfThenElse`, `Assume`, `Prove`, and `Check`. Push/pop scoping isolates repeated checks so assertions do not leak between them.
 - `IntTerm` and `BoolTerm`: Typed symbolic integer and boolean expression structs with overloaded arithmetic and logical operators.
 - `ProofOutcome`: Closed result hierarchy describing proven invariants, counterexamples, or unknown results.
 

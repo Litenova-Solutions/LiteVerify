@@ -2,7 +2,7 @@
 
 LiteVerify is maintained by [LiteNova Solutions](https://www.litenova.solutions). Read [README.md](README.md) and [docs/README.md](docs/README.md) before opening a request, and search existing issues to avoid duplicates.
 
-## Where to Go
+## Channels
 
 | Need | Channel |
 | :--- | :--- |
@@ -11,7 +11,9 @@ LiteVerify is maintained by [LiteNova Solutions](https://www.litenova.solutions)
 | Feature proposals and API improvements | [Feature Request form](https://github.com/Litenova-Solutions/LiteVerify/issues/new?template=feature_request.yml) |
 | Undisclosed security vulnerabilities | [SECURITY.md](SECURITY.md) (private reporting only) |
 
-## What to Include
+## Required Details
+
+Include these details with bug reports and troubleshooting requests:
 
 - Affected LiteVerify package names and versions.
 - `.NET` SDK version (`dotnet --version`), operating system, and whether the issue occurs under JIT, `PublishAot=true`, or both.

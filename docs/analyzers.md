@@ -1,6 +1,6 @@
 # Compile-Time Analyzers
 
-`LiteVerify.SourceGen` ships seven Roslyn analyzers (`LV1001` through `LV1007`) enabled by default. Six report compile-time errors to enforce deterministic simulations, assertion integrity, valid return types, and fixture bindings; `LV1006` reports a warning for verification declarations that cannot be discovered.
+`LiteVerify.SourceGen` ships seven Roslyn analyzers (`LV1001` through `LV1007`), all enabled by default. Six report compile-time errors to enforce deterministic simulations, assertion integrity, valid return types, and fixture bindings; `LV1006` reports a warning for verification declarations that cannot be discovered.
 
 ## Diagnostic Summary
 
@@ -18,7 +18,7 @@
 
 **Title:** Non-deterministic API used inside `[Simulation]`
 
-Triggered when a method decorated with `[Simulation]` accesses any of the following non-deterministic APIs (including inside lambdas, local functions, and `using static` imports):
+This diagnostic fires when a method decorated with `[Simulation]` accesses any of these non-deterministic APIs (including inside lambdas, local functions, and `using static` imports):
 
 - `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`
 - `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `DateTimeOffset.Today`
@@ -36,16 +36,16 @@ Triggered when a method decorated with `[Simulation]` accesses any of the follow
 
 **Title:** Verification method contains no expectation
 
-Triggered when a method decorated with `[Test]`, `[Case]`, `[Property]`, `[Simulation]`, or `[Theorem]` completes without calling a terminal assertion or proof primitive. Calling `Expect.That(value)` alone without a terminal check (such as `.IsEqualTo(...)`) still triggers `LV1002`.
+This diagnostic fires when a method decorated with `[Test]`, `[Case]`, `[Property]`, `[Simulation]`, or `[Theorem]` completes without calling a terminal assertion or proof primitive. Calling `Expect.That(value)` alone without a terminal check (such as `.IsEqualTo(...)`) still triggers `LV1002`.
 
-Recognized proof primitives:
+The analyzer recognizes these proof primitives:
 
 - Any terminal method on `Expect`, `Expectation<TValue>`, or `AssertionGroup` (excluding `Expect.That`, `Expect.Sequence`, and `Expect.CollectAsync`)
 - Any method decorated with `[AssertionMethod]` (`LiteVerify.Abstractions.Assertions`), including the stepping and assertion methods on `OutboxDriver` (`LiteVerify.Harnesses.LiteBus`)
 - `SmtSolver.Prove` or `SmtSolver.Check` (`LiteVerify.Theorems.Z3`)
 - `StateMachine<TState>.RunAsync` (`LiteVerify`)
 
-`LV1002` skips uninvoked lambdas and local functions so only assertions executed along the verification method body satisfy the rule.
+`LV1002` ignores uninvoked lambdas and local functions so only assertions that execute in the verification method body satisfy the rule.
 
 **How to fix:** Add an explicit `Expect.That(...)` terminal assertion, `[AssertionMethod]` helper call, `StateMachine<TState>.RunAsync(...)` call, or `SmtSolver.Prove(...)` / `Check(...)` call. Annotate custom assertion helpers with `[AssertionMethod]` so `LV1002` recognizes them without hardcoding library-specific method names.
 
@@ -53,17 +53,17 @@ Recognized proof primitives:
 
 **Title:** Proof assembly references no production assembly
 
-Opt-in compilation-end diagnostic for projects that set `<LiteVerifyRequireProductionReference>true</LiteVerifyRequireProductionReference>` in their `.csproj` file. `LiteVerify.SourceGen` exposes this MSBuild property automatically via `buildTransitive/LiteVerify.SourceGen.props`.
+`LV1003` is an opt-in compilation-end diagnostic for projects that set `<LiteVerifyRequireProductionReference>true</LiteVerifyRequireProductionReference>` in their `.csproj` file. `LiteVerify.SourceGen` exposes this MSBuild property automatically via `buildTransitive/LiteVerify.SourceGen.props`.
 
-Triggered when the verification project references only `System*`, `Microsoft.*`, `LiteVerify*`, `netstandard`, or `mscorlib` assemblies and no production project or package assembly.
+It fires when the verification project references only `System*`, `Microsoft.*`, `LiteVerify*`, `netstandard`, or `mscorlib` assemblies and no production project or package assembly.
 
-**How to fix:** Add a `<ProjectReference>` or `<PackageReference>` to the production library under verification so proofs exercise real production code rather than duplicated local formulas.
+**How to fix:** Add a `<ProjectReference>` or `<PackageReference>` to the production library under verification so proofs exercise production code rather than duplicated local formulas.
 
 ## LV1004
 
 **Title:** Verification method contains a tautological expectation
 
-Triggered when an `Expect.That(...)` check can never fail regardless of production behavior:
+This diagnostic fires when an `Expect.That(...)` check can never fail regardless of production behavior:
 
 - `Expect.That(true).IsTrue()` or constant literal expressions evaluating to `true`
 - `Expect.That(false).IsFalse()` or constant literal expressions evaluating to `false`
@@ -76,7 +76,7 @@ Triggered when an `Expect.That(...)` check can never fail regardless of producti
 
 **Title:** Verification method has unsupported return type
 
-Triggered when a method decorated with `[Test]`, `[Case]`, `[Property]`, `[Simulation]`, or `[Theorem]` uses any return type outside the strict allowlist of non-async `void`, `Task`, or `ValueTask`. This rejects `async void` and all other return types (including `Task<T>`, `ValueTask<T>`, `int`, and custom awaitables).
+This diagnostic fires when a method decorated with `[Test]`, `[Case]`, `[Property]`, `[Simulation]`, or `[Theorem]` uses any return type outside the strict allowlist of non-async `void`, `Task`, or `ValueTask`. It rejects `async void` and all other return types (including `Task<T>`, `ValueTask<T>`, `int`, and custom awaitables).
 
 **How to fix:** Change the method return type to non-async `void`, `Task`, or `ValueTask`.
 
@@ -84,7 +84,7 @@ Triggered when a method decorated with `[Test]`, `[Case]`, `[Property]`, `[Simul
 
 **Title:** Verification method cannot be discovered
 
-Default severity is Warning. Triggered when a verification attribute is applied to a non-public method, a generic method, or a method inside an open-generic, `file`-local, or inaccessible containing type that `LiteVerify.SourceGen` cannot emit into a zero-reflection manifest. Containing types may be `public`, `internal`, or `protected internal`.
+Default severity is Warning. This diagnostic fires when a verification attribute is applied to a non-public method, a generic method, or a method inside an open-generic, `file`-local, or inaccessible containing type that `LiteVerify.SourceGen` cannot emit into a zero-reflection manifest. Containing types may be `public`, `internal`, or `protected internal`.
 
 **How to fix:** Make the verification method `public` and non-generic, and place it inside a non-generic `public`, `internal`, or `protected internal` containing type (or bind open-generic contract suites with `[ContractSuite<TContract>]`).
 
@@ -92,6 +92,6 @@ Default severity is Warning. Triggered when a verification attribute is applied 
 
 **Title:** FixtureLease parameter has no matching `[UseFixture]`
 
-Triggered when a concrete verification method requests a `FixtureLease<TState>` parameter and neither the method nor its containing type hierarchy declares a matching `[UseFixture<TFixture>]` providing `TState`.
+This diagnostic fires when a concrete verification method requests a `FixtureLease<TState>` parameter and neither the method nor its containing type hierarchy declares a matching `[UseFixture<TFixture>]` providing `TState`.
 
-**How to fix:** Add `[UseFixture<TFixture>]` for a fixture implementing `ITestFixture<TState>` to the verification method or its class (or a base class).
+**How to fix:** Add `[UseFixture<TFixture>]` for a fixture implementing `ITestFixture<TState>` to the verification method, its class, or a base class.

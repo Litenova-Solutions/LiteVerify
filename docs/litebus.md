@@ -1,6 +1,6 @@
 # LiteBus Verification Harness
 
-`LiteVerify.Harnesses.LiteBus` drives real LiteBus 8.3 commands, queries, events, transactional outbox envelopes, and recurring commands deterministically in-process with zero background polling loops and zero `Task.Delay` waits. Pair it with `LiteVerify.Extensions.Microsoft.DependencyInjection` to replace the host's `TimeProvider` with `SimulatedClock`.
+`LiteVerify.Harnesses.LiteBus` runs real LiteBus 8.3 commands, queries, events, transactional outbox envelopes, and recurring commands deterministically in-process, with no background polling loops and no `Task.Delay` waits. Pair it with `LiteVerify.Extensions.Microsoft.DependencyInjection` to replace the host's `TimeProvider` with `SimulatedClock`.
 
 ## Installation
 
@@ -11,7 +11,7 @@ dotnet add package LiteVerify.Harnesses.LiteBus
 
 ## Wiring Virtual Time and Fault Injection
 
-Register your application services and LiteBus modules as in production, then swap `TimeProvider` using `UseLiteVerifyClock` (from `LiteVerify.Extensions.Microsoft.DependencyInjection`) and optionally decorate your outbox dispatcher with `UseLiteVerifyOutboxFaults` (from `LiteVerify.Harnesses.LiteBus`):
+Register your application services and LiteBus modules as in production. Then replace `TimeProvider` with `UseLiteVerifyClock` (from `LiteVerify.Extensions.Microsoft.DependencyInjection`) and optionally decorate your outbox dispatcher with `UseLiteVerifyOutboxFaults` (from `LiteVerify.Harnesses.LiteBus`):
 
 ```csharp
 var services = new ServiceCollection();
@@ -36,7 +36,7 @@ services.UseLiteVerifyOutboxFaults<EventOutboxDispatcher>(sim.Random, sim.Faults
 await using var host = new LiteBusVerificationHost(services.BuildServiceProvider(), sim.Clock);
 ```
 
-If you only need a deterministic `TimeProvider` in a non-LiteBus .NET DI container (for example ASP.NET Core or a background worker), install `LiteVerify.Extensions.Microsoft.DependencyInjection` on its own and call `services.UseLiteVerifyClock(clock)` or `services.AddLiteVerifyClock(startUtc)`.
+If you need a deterministic `TimeProvider` in a non-LiteBus .NET DI container (such as ASP.NET Core or a background worker), install `LiteVerify.Extensions.Microsoft.DependencyInjection` on its own and call `services.UseLiteVerifyClock(clock)` or `services.AddLiteVerifyClock(startUtc)`.
 
 ## Mediation, Outbox, and Recurring Drivers
 
@@ -49,12 +49,12 @@ Every call to `host.SendAsync`, `host.QueryAsync`, and `host.PublishAsync` creat
 `host.Outbox` exposes explicit, deterministic outbox stepping:
 
 - `GetCountsAsync()`: Reads `Pending`, `Publishing`, `Published`, `Failed`, and `DeadLettered` envelope counts without mutating storage.
-- `ReadEnvelopesAsync(status, contractName, tenantId)`: Queries stored `OutboxEnvelope` entries, paginating automatically across all pages beyond 200 rows.
+- `ReadEnvelopesAsync(status, contractName, tenantId)`: Queries stored `OutboxEnvelope` entries and paginates automatically across all pages beyond 200 rows.
 - `DeliverOneHopAsync()`: Executes one synchronous outbox processor pass.
-- `DrainToSettledAsync(maxPasses = 50, allowDeadLetters = false, cancellationToken = default)`: Loops synchronous delivery passes without advancing time until no deliverable envelopes remain.
+- `DrainToSettledAsync(maxPasses = 50, allowDeadLetters = false, cancellationToken = default)`: Runs synchronous delivery passes without advancing time until no deliverable envelopes remain.
 - `AdvanceAndExhaustRetriesAsync(stepAdvance, maxSteps = 20, cancellationToken = default)`: Advances `SimulatedClock` by `stepAdvance` between retry passes until retries settle or `maxSteps` is reached.
-- `RedeliverAsync(envelopeId)`: Re-dispatches a real captured envelope to prove consumer idempotency.
-- `RequeueDeadLetterAsync(envelopeId)` and `AssertNoDeadLettersAsync()`: Requeues dead-lettered envelopes or fails immediately when unexpected dead letters exist (paginating across all pages beyond 200 rows).
+- `RedeliverAsync(envelopeId)`: Re-dispatches a real captured envelope to test consumer idempotency.
+- `RequeueDeadLetterAsync(envelopeId)` and `AssertNoDeadLettersAsync()`: Requeues dead-lettered envelopes or fails when unexpected dead letters exist (paginating across all pages beyond 200 rows).
 
 ### Virtual-Clock Recurring Commands (`RecurringJobDriver`)
 

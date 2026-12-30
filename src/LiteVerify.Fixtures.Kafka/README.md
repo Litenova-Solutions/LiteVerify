@@ -1,6 +1,8 @@
 # LiteVerify.Fixtures.Kafka
 
-Kafka-compatible broker test fixture for LiteVerify supporting Redpanda (default) and Confluent Kafka. Shares one broker per session (`LITEVERIFY_KAFKA_BOOTSTRAP_SERVERS` or managed container), warms metadata, and isolates tests with unique topic and consumer group names plus best-effort topic cleanup.
+`LiteVerify.Fixtures.Kafka` provides a Kafka-compatible broker test fixture for LiteVerify that supports Redpanda (default) and Confluent Kafka. It shares one broker per session using `LITEVERIFY_KAFKA_BOOTSTRAP_SERVERS` or a managed container, warms metadata on startup, and isolates each test with unique topic and consumer group names. On lease disposal, it runs best-effort topic cleanup.
+
+This package targets `.NET 11` (`net11.0`) and runs on the JIT runtime because it uses Testcontainers and `Confluent.Kafka`. It does not support NativeAOT. Docker is required when `LITEVERIFY_KAFKA_BOOTSTRAP_SERVERS` is not set.
 
 ## Installation
 
@@ -58,7 +60,7 @@ public sealed class StreamVerification
 
 - Target framework: `.NET 11` (`net11.0`).
 - Runtime: JIT (backed by Testcontainers and `Confluent.Kafka`).
-- Requires Docker when `LITEVERIFY_KAFKA_BOOTSTRAP_SERVERS` is not set.
+- Docker: Required when `LITEVERIFY_KAFKA_BOOTSTRAP_SERVERS` is not set.
 
 ## Documentation
 

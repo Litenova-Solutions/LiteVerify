@@ -1,14 +1,18 @@
 # LiteVerify
 
-Zero-reflection, NativeAOT verification runner for .NET 11 providing bounded parallel execution, PCG64 property generation, `StateMachine<TState>` shrinking with `ddmin`, deterministic virtual time and cooperative scheduling, fixture lifecycle management, and structured JSON reporting.
+`LiteVerify` is the reflection-free verification runner for `.NET 11`. It executes tests with bounded parallelism, generates property inputs with PCG64 (a deterministic pseudo-random number generator), shrinks failing `StateMachine<TState>` traces with `ddmin` (delta debugging minimization), controls virtual time and cooperative scheduling, manages fixture lifecycles, and writes structured JSON reports. Install this package in test hosts or applications that configure and run verification directly through `LiteVerifyBuilder` and `VerificationRunner`; it targets `.NET 11` (`net11.0`) and supports NativeAOT.
 
 ## Installation
+
+Install the package from NuGet:
 
 ```bash
 dotnet add package LiteVerify
 ```
 
 ## Quick Start
+
+Register a generated manifest and any shared services on `LiteVerifyBuilder`, then call `Build()` to create the runner:
 
 ```csharp
 using LiteVerify;
@@ -21,7 +25,7 @@ var builder = new LiteVerifyBuilder()
 var runner = builder.Build();
 ```
 
-Use `StateMachine<TState>` inside a `[Simulation]` method to drive randomized command sequences and automatically shrink failing traces with `ddmin`:
+Use `StateMachine<TState>` inside a `[Simulation]` method to run randomized command sequences and shrink failing traces with `ddmin`:
 
 ```csharp
 using LiteVerify.Abstractions.Assertions;

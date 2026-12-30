@@ -1,13 +1,13 @@
 # Contributing to LiteVerify
 
-Thank you for helping improve LiteVerify. Read [AGENTS.md](AGENTS.md) and [docs/architecture.md](docs/architecture.md) before changing a public contract or adding a package dependency.
+Read [AGENTS.md](AGENTS.md) and [docs/architecture.md](docs/architecture.md) before changing a public contract or adding a package dependency.
 
 ## Development Workflow
 
 1. Fork the repository and create a focused branch from `main`.
 2. Make the smallest coherent change that implements and verifies the behavior.
 3. Keep package boundaries intact (`LiteVerify.Abstractions` carries zero NuGet dependencies, and optional fixtures, solvers, and harnesses stay decoupled from core packages).
-4. Add or update tests, public API tracking (`PublicAPI.Unshipped.txt`), and XML documentation for every changed exposed type and member under `src/`, following the rules in [AGENTS.md](AGENTS.md).
+4. Add or update tests, public API tracking (`PublicAPI.Unshipped.txt`), and XML documentation for every changed exposed type and member under `src/`, following [AGENTS.md](AGENTS.md).
 5. Update relevant documentation under `docs/` and record user-visible changes in [CHANGELOG.md](CHANGELOG.md) when preparing a release.
 6. Run the verification suite before opening a pull request.
 
@@ -36,7 +36,7 @@ Keep one cohesive change per pull request. Do not include secrets, credentials, 
 
 Contributions that use generative AI tools must follow [AI_POLICY.md](AI_POLICY.md).
 
-Report bugs or propose enhancements using the issue forms in [.github/ISSUE_TEMPLATE/](.github/ISSUE_TEMPLATE/).
+Report bugs or propose enhancements through the issue forms in [.github/ISSUE_TEMPLATE/](.github/ISSUE_TEMPLATE/).
 
 ## Releases
 

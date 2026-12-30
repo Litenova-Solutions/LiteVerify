@@ -22,11 +22,11 @@ Pass LiteVerify options directly to the executable or after `--` with `dotnet ru
 | `--report-json` | File path (supports `--report-json=<path>`) | Writes an atomic, sorted JSON summary and per-test result report. |
 | `--update-snapshots` | Flag | Sets `LITEVERIFY_UPDATE_SNAPSHOTS=1` to update golden snapshot baselines during the run. |
 
-All options are registered with `Microsoft.Testing.Platform` via `ICommandLineOptionsProvider` so they appear in `--help` and participate in MTP argument validation. All remaining arguments are forwarded unchanged to `Microsoft.Testing.Platform`, including `--list-tests`, `--report-trx`, `--report-trx-filename`, `--results-directory`, and `--filter-uid`.
+All options register with `Microsoft.Testing.Platform` through `ICommandLineOptionsProvider`, so they appear in `--help` and participate in MTP argument validation. Remaining arguments pass unchanged to `Microsoft.Testing.Platform`, including `--list-tests`, `--report-trx`, `--report-trx-filename`, `--results-directory`, and `--filter-uid`.
 
 ## Extending Microsoft.Testing.Platform (`configurePlatform`)
 
-`LiteVerifyApplication.RunAsync` accepts an optional `configurePlatform` callback (`Action<ITestApplicationBuilder>?`) invoked after `AddTrxReportProvider()`. Use it to register additional `Microsoft.Testing.Platform` extensions such as hang dumps or code coverage without replacing the LiteVerify host:
+`LiteVerifyApplication.RunAsync` accepts an optional `configurePlatform` callback (`Action<ITestApplicationBuilder>?`) that runs after `AddTrxReportProvider()`. Use it to register additional `Microsoft.Testing.Platform` extensions such as hang dumps or code coverage without replacing the LiteVerify host:
 
 ```csharp
 using LiteVerify.Generated;
@@ -65,7 +65,7 @@ dotnet test -c Release -- --tag pricing --fail-fast
 
 ## JSON Report Schema (`--report-json`)
 
-`VerificationReportWriter` serializes reports using `Utf8JsonWriter` with zero reflection (fully compatible with `PublishAot=true`). Results are sorted deterministically by `id` and written atomically via a temporary sibling file.
+`VerificationReportWriter` serializes reports using `Utf8JsonWriter` with zero reflection (compatible with `PublishAot=true`). Results are sorted deterministically by `id` and written atomically via a temporary sibling file.
 
 ```json
 {

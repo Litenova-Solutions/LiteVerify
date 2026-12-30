@@ -4,18 +4,20 @@ LiteVerify is a zero-reflection, NativeAOT verification framework, deterministic
 
 ## Start Here
 
-- [Getting Started](getting-started.md): Install LiteVerify packages, write your first `[Test]`, `[Property]`, `[Simulation]`, and `[Theorem]` suite, and run it under JIT or NativeAOT.
-- [Writing and Organizing Tests](writing-and-organizing-tests.md): Choose verification primitives by defect class, structure stateless suites beyond legacy AAA, pick fixture isolation modes, and write shrink-friendly properties and simulations.
-- [How LiteVerify Works](internals.md): Understand LiteVerify's internals from Roslyn manifest generation and parallel shrinking to PostgreSQL 18 / SQLite isolation, `libz3` P/Invoke, and `Microsoft.Testing.Platform`.
-- [Vision and Design Philosophy](vision.md): Understand why LiteVerify separates deterministic protocol verification from boundary fidelity and enforces determinism and assertion integrity at compile time.
-- [Architecture and Canonical Vocabulary](architecture.md): Review the seventeen-package dependency graph, package roles, canonical types, and extensibility seams.
+- [Core Concepts](concepts.md): Plain-language definitions of `[Test]`, `[Property]`, `[Simulation]`, `[Theorem]`, shrinking, virtual clocks, seeds, template database isolation, and a glossary of terms.
+- [Coming From xUnit, NUnit, and MSTest](from-legacy-testing.md): API translation table from xUnit, NUnit, MSTest, FluentAssertions, Moq, and Respawn, five changes in how tests are structured, and a four-stage adoption path.
+- [Getting Started](getting-started.md): Step-by-step project setup starting with `[Test]` and `[Case]` (no Z3 or Docker required), then adding `[Property]`, `[Simulation]`, and optional `[Theorem]` proofs.
+- [Writing and Organizing Tests](writing-and-organizing-tests.md): Rules for picking verification primitives by defect class, laying out stateless suites, choosing fixture isolation modes, and writing shrink-friendly properties and simulations.
+- [Vision and Design Philosophy](vision.md): Design goals explaining why LiteVerify separates deterministic protocol verification from boundary fidelity and checks determinism and assertion integrity at compile time.
+- [How LiteVerify Works](internals.md): Implementation walkthrough covering Roslyn manifest generation, parallel shrinking, PostgreSQL 18 and SQLite isolation, `libz3` P/Invoke, and `Microsoft.Testing.Platform`.
+- [Architecture and Canonical Vocabulary](architecture.md): Seventeen-package dependency graph, package roles, canonical types, and extensibility seams.
 
 ## Core Capabilities
 
-- [Determinism and Simulation](determinism.md): Work with `Seed`, `SimulatedClock`, `DeterministicClock`, `DeterministicScheduler`, `FaultProfile`, `StateMachine<TState>` shrinking, and `Verify.RaceAsync`.
-- [Database and Container Isolation](database-isolation.md): Configure session-shared PostgreSQL 18, SQL Server 2022, MySQL 8.4, SQLite, RabbitMQ 4, Kafka/Redpanda, and custom Testcontainers fixtures.
-- [Formal Verification](formal-verification.md): Install `libz3` and write NativeAOT SMT mathematical proofs with `LiteVerify.Theorems.Z3`.
-- [LiteBus Verification Harness](litebus.md): Drive LiteBus 8.3 commands, queries, events, outbox delivery, recurring jobs, and fault injection synchronously with `LiteVerify.Harnesses.LiteBus` and `LiteVerify.Extensions.Microsoft.DependencyInjection`.
+- [Determinism and Simulation](determinism.md): Usage guide for `Seed`, `SimulatedClock`, `DeterministicClock`, `DeterministicScheduler`, `FaultProfile`, `StateMachine<TState>` shrinking, and `Verify.RaceAsync`.
+- [Database and Container Isolation](database-isolation.md): Configuration for session-shared PostgreSQL 18, SQL Server 2022, MySQL 8.4, SQLite, RabbitMQ 4, Kafka/Redpanda, and custom Testcontainers fixtures.
+- [Formal Verification](formal-verification.md): Steps to install `libz3` and write NativeAOT SMT mathematical proofs with `LiteVerify.Theorems.Z3`.
+- [LiteBus Verification Harness](litebus.md): Guide to running LiteBus 8.3 commands, queries, events, outbox delivery, recurring jobs, and fault injection synchronously with `LiteVerify.Harnesses.LiteBus` and `LiteVerify.Extensions.Microsoft.DependencyInjection`.
 
 ## Reference
 

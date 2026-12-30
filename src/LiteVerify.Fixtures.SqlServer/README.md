@@ -1,6 +1,8 @@
 # LiteVerify.Fixtures.SqlServer
 
-SQL Server 2022 test fixture and database isolation for LiteVerify. Runs one shared container or external endpoint (`LITEVERIFY_SQLSERVER_URL`) and serves tests with warm savepoint pools, isolated per-lease databases, and shared read-only leases.
+`LiteVerify.Fixtures.SqlServer` provides a SQL Server 2022 test fixture and database isolation for LiteVerify. It starts one shared container per session, or connects to an external server specified by `LITEVERIFY_SQLSERVER_URL`, and clones databases from a single-seed backup and restore template. Tests receive isolated state through warm savepoint pools, isolated per-lease databases, or shared read-only leases, while a background queue drops cloned databases after use.
+
+This package targets `.NET 11` (`net11.0`) and runs on the JIT runtime because it uses Testcontainers and `Microsoft.Data.SqlClient`. It does not support NativeAOT. Docker is required when `LITEVERIFY_SQLSERVER_URL` is not set.
 
 ## Installation
 
@@ -25,7 +27,7 @@ return await LiteVerifyApplication.RunAsync(args, builder =>
 });
 ```
 
-Or register a custom `SqlServerTemplate<TState>` subclass:
+You can register a custom `SqlServerTemplate<TState>` subclass to build schema and seed data once per session:
 
 ```csharp
 builder.UseSqlServer(options: null, registration =>
@@ -35,21 +37,21 @@ builder.UseSqlServer(options: null, registration =>
 });
 ```
 
-Inject `FixtureLease<SqlServerLeaseContext>` (or your `TState`) into tests decorated with `[UseFixture<SqlServerDatabaseFixture>]`.
+Decorate tests with `[UseFixture<SqlServerDatabaseFixture>]` and inject `FixtureLease<SqlServerLeaseContext>` (or your `TState` type for a custom template).
 
 ## Key APIs
 
-- `LiteVerifySqlServerExtensions.UseSqlServer`: Wires a shared `SqlServerHost` and registers `SqlServerDatabaseFixture` or custom templates.
-- `SqlServerHost`: Manages the session-shared SQL Server 2022 host (`LITEVERIFY_SQLSERVER_URL` or managed container), inheriting from `SharedContainerHost<MsSqlContainer>`.
-- `SqlServerHostOptions`: Configures `ExternalEndpointEnvironmentVariable` (defaulting to `SqlServerHost.DefaultExternalEndpointEnvironmentVariable`), `Mode` (`ContainerHostMode`), container image, and `StartupTimeout`.
-- `SqlServerTemplate<TState>`: Abstract base for single-seed backup/restore cloning, `SavepointDatabasePool` pools, `BackgroundDatabaseDropper` cleanup, isolated per-lease databases, and read-only leases.
-- `SqlServerDatabaseFixture`: Ready-to-use fixture leasing empty isolated databases.
+- `LiteVerifySqlServerExtensions.UseSqlServer`: Configures a shared `SqlServerHost` and registers `SqlServerDatabaseFixture` or custom templates.
+- `SqlServerHost`: Inherits from `SharedContainerHost<MsSqlContainer>` and manages the session-shared SQL Server 2022 host (`LITEVERIFY_SQLSERVER_URL` or a managed container).
+- `SqlServerHostOptions`: Configures `ExternalEndpointEnvironmentVariable` (defaulting to `SqlServerHost.DefaultExternalEndpointEnvironmentVariable`), `Mode` (`ContainerHostMode`), the container image, and `StartupTimeout`.
+- `SqlServerTemplate<TState>`: Abstract base class for single-seed backup and restore cloning, `SavepointDatabasePool` pools, `BackgroundDatabaseDropper` cleanup, isolated per-lease databases, and read-only leases.
+- `SqlServerDatabaseFixture`: Ready-to-use fixture that leases empty isolated databases.
 
 ## Compatibility
 
 - Target framework: `.NET 11` (`net11.0`).
 - Runtime: JIT (backed by Testcontainers and `Microsoft.Data.SqlClient`).
-- Requires Docker when `LITEVERIFY_SQLSERVER_URL` is not set.
+- Docker: Required when `LITEVERIFY_SQLSERVER_URL` is not set.
 
 ## Documentation
 

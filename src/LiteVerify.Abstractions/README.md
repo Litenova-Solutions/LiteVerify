@@ -1,14 +1,18 @@
 # LiteVerify.Abstractions
 
-Zero-dependency contracts, attributes, caller-argument assertions, determinism primitives, and fixture abstractions for LiteVerify. Reference this package from verification libraries and custom fixture packages without pulling in runtime runners or third-party test frameworks.
+`LiteVerify.Abstractions` contains the contracts, attributes, caller-argument assertions, determinism primitives, and fixture abstractions for LiteVerify. Install this package in verification libraries and custom fixture packages when you want to avoid pulling in runtime runners or third-party test frameworks. The package targets `.NET 11` (`net11.0`), supports NativeAOT (ahead-of-time compilation), and has zero NuGet dependencies or project references.
 
 ## Installation
+
+Install the package from NuGet:
 
 ```bash
 dotnet add package LiteVerify.Abstractions
 ```
 
 ## Quick Start
+
+The following class defines a parameterized `[Test]` case and a `[Property]` check using only types from `LiteVerify.Abstractions`:
 
 ```csharp
 using LiteVerify.Abstractions.Assertions;

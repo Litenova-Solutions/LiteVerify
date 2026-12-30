@@ -1,6 +1,8 @@
 # LiteVerify.Fixtures.RabbitMq
 
-Session-shared RabbitMQ 4 test fixture for LiteVerify. Supports `Auto`, `External` (`LITEVERIFY_RABBITMQ_URL`), and managed `Container` host modes, allocating unique per-lease queue, exchange, and routing-key prefixes with best-effort topology cleanup on disposal.
+`LiteVerify.Fixtures.RabbitMq` provides a session-shared RabbitMQ 4 test fixture for LiteVerify. It supports `Auto`, `External` (`LITEVERIFY_RABBITMQ_URL`), and managed `Container` host modes so one broker serves the whole test session. Each lease allocates unique queue, exchange, and routing-key prefixes and runs best-effort topology cleanup on disposal.
+
+This package targets `.NET 11` (`net11.0`) and runs on the JIT runtime because it uses Testcontainers and `RabbitMQ.Client`. It does not support NativeAOT. Docker is required when `LITEVERIFY_RABBITMQ_URL` is not set.
 
 ## Installation
 
@@ -51,14 +53,14 @@ public sealed class MessagingVerification
 
 - `LiteVerifyRabbitMqExtensions.UseRabbitMq`: Registers the session-shared `RabbitMqFixture` on `LiteVerifyBuilder`.
 - `RabbitMqFixture`: Lazy shared RabbitMQ 4 broker built on `ContainerFixture<TContainer, TState>`.
-- `RabbitMqHostOptions`: Configures external endpoint (`LITEVERIFY_RABBITMQ_URL`), container image, and host mode.
-- `RabbitMqLease`: Exposes `ConnectionString`, `ConnectionUri`, unique `Prefix`, and tracked queue/exchange cleanup.
+- `RabbitMqHostOptions`: Configures the external endpoint (`LITEVERIFY_RABBITMQ_URL`), container image, and host mode.
+- `RabbitMqLease`: Exposes `ConnectionString`, `ConnectionUri`, unique `Prefix`, and tracked queue and exchange cleanup.
 
 ## Compatibility
 
 - Target framework: `.NET 11` (`net11.0`).
 - Runtime: JIT (backed by Testcontainers and `RabbitMQ.Client`).
-- Requires Docker when `LITEVERIFY_RABBITMQ_URL` is not set.
+- Docker: Required when `LITEVERIFY_RABBITMQ_URL` is not set.
 
 ## Documentation
 

@@ -1,23 +1,25 @@
 # Getting Started
 
-LiteVerify runs compiled verification suites on `Microsoft.Testing.Platform` with zero runtime reflection. The core runtime, TestingPlatform, DI, SQLite, Workspace, Snapshots, and Z3 packages are NativeAOT-verified; container, relational Docker database, broker, Roslyn, and LiteBus adapter packages target JIT hosts. This guide walks through creating a .NET 11 verification project that exercises `[Test]`, `[Case]`, `[Property]`, `[Simulation]`, and `[Theorem]`.
+LiteVerify runs compiled verification suites on `Microsoft.Testing.Platform` with zero runtime reflection. This guide walks through creating a `.NET 11` verification project starting with `[Test]` and `[Case]` checks (no Docker or `libz3` required), then optionally adding `[Property]`, `[Simulation]`, and `[Theorem]`.
+
+If property-based testing, deterministic simulation, or SMT proofs are new to you, read [Core Concepts](concepts.md) first. If you are migrating from xUnit, NUnit, MSTest, or Moq, read [Coming From xUnit, NUnit, and MSTest](from-legacy-testing.md).
 
 ## Prerequisites
 
 - `.NET 11` SDK (`11.0.101` or later).
-- Optional for `[Theorem]` proofs: native `libz3` installed on your system (see [Formal Verification](formal-verification.md#installing-libz3)).
-- Optional for NativeAOT compilation on Linux: `clang` and `zlib1g-dev`.
+- Optional, for `[Theorem]` proofs only: native `libz3` installed on your system (see [Formal Verification](formal-verification.md#installing-libz3)).
+- Optional, for NativeAOT compilation on Linux: `clang` and `zlib1g-dev`.
 
 ## Create the Verification Project
 
-1. Create a console executable project targeting `net11.0` and configure `global.json` so `dotnet test` uses `Microsoft.Testing.Platform`.
+1. Create a console executable project targeting `net11.0`:
 
 ```bash
 dotnet new console -n Ledger.Verification -f net11.0
 cd Ledger.Verification
 ```
 
-2. Add a `global.json` in your repository root selecting `Microsoft.Testing.Platform`:
+2. Add a `global.json` at the repository root so `dotnet test` uses `Microsoft.Testing.Platform`:
 
 ```json
 {
@@ -32,44 +34,36 @@ cd Ledger.Verification
 }
 ```
 
-3. Install the core LiteVerify packages (and optional `LiteVerify.Theorems.Z3` if you want SMT proofs):
+3. Install the four core LiteVerify packages:
 
 ```bash
 dotnet add package LiteVerify.Abstractions
 dotnet add package LiteVerify
 dotnet add package LiteVerify.SourceGen
 dotnet add package LiteVerify.TestingPlatform
-dotnet add package LiteVerify.Theorems.Z3
 ```
 
-`LiteVerify.TestingPlatform` ships transitive MSBuild properties that enable `IsTestProject` and `TestingPlatformDotnetTestSupport` automatically, and `LiteVerify.SourceGen` generates the zero-reflection `AddGeneratedManifest()` registration method at compile time.
+`LiteVerify.TestingPlatform` ships transitive MSBuild properties that enable `IsTestProject` and `TestingPlatformDotnetTestSupport` automatically. `LiteVerify.SourceGen` generates the zero-reflection `AddGeneratedManifest()` registration method during compilation.
 
-## Configure Program.cs
-
-Replace `Program.cs` with the LiteVerify `Microsoft.Testing.Platform` entry point:
+4. Replace `Program.cs` with the LiteVerify entry point:
 
 ```csharp
 using LiteVerify.Generated;
 using LiteVerify.TestingPlatform;
-using LiteVerify.Theorems.Z3;
 
 return await LiteVerifyApplication.RunAsync(args, builder =>
 {
-    builder
-        .AddGeneratedManifest()
-        .UseZ3();
+    builder.AddGeneratedManifest();
 });
 ```
 
-## Write Your First Verification Suite
+## Write Your First Example Tests
 
-Add `PricingVerification.cs` with one example of each verification primitive:
+Start with `[Test]` and `[Case]` methods (the equivalent of xUnit's `[Fact]` and `[Theory]` + `[InlineData]`). Create `PricingVerification.cs`:
 
 ```csharp
 using LiteVerify.Abstractions.Assertions;
 using LiteVerify.Abstractions.Attributes;
-using LiteVerify.Abstractions.Determinism;
-using LiteVerify.Theorems.Z3.Solving;
 
 namespace Ledger.Verification;
 
@@ -88,7 +82,33 @@ public sealed class PricingVerification
         var vatCents = ((netCents * vatRateBps) + 5000) / 10000;
         Expect.That(vatCents).IsEqualTo(expectedVatCents);
     }
+}
+```
 
+Run the suite with `dotnet test`, pass CLI flags directly with `dotnet run`, or publish a NativeAOT binary:
+
+```bash
+dotnet test -c Release
+dotnet run -c Release -- --tag pricing --slowest 5 --report-json report.json
+dotnet publish -c Release -p:PublishAot=true
+```
+
+This project builds with compile-time discovery and `LV1001`-`LV1007` analyzer checks enabled, and supports `PublishAot=true`.
+
+## Add Property and Simulation Checks
+
+When a rule must hold across many inputs or across virtual time and faults, add `[Property]` and `[Simulation]` methods to the same project with no extra packages:
+
+```csharp
+using LiteVerify.Abstractions.Assertions;
+using LiteVerify.Abstractions.Attributes;
+using LiteVerify.Abstractions.Determinism;
+
+namespace Ledger.Verification;
+
+[Tag("pricing")]
+public sealed class PricingBehaviorVerification
+{
     [Property(Cases = 250)]
     public void RefundSplit_NeverExceedsCapturedAmount(PropertyContext property)
     {
@@ -146,7 +166,45 @@ public sealed class PricingVerification
         await sim.Scheduler.RunUntilIdleAsync(sim.MaxSteps * 4, cancellationToken);
         Expect.That(totalApplied).IsEqualTo(expectedTotal);
     }
+}
+```
 
+When a `[Property]` or `[Simulation]` fails, LiteVerify shrinks the failing case and prints a 64-bit hexadecimal seed. Pass `--seed 0x...` to replay that exact failure deterministically.
+
+## Optional: Add Formal Proofs With Z3
+
+When you need a mathematical proof across an entire integer domain instead of sampled inputs, install `libz3` (see [Formal Verification](formal-verification.md#installing-libz3)) and add `LiteVerify.Theorems.Z3`:
+
+```bash
+dotnet add package LiteVerify.Theorems.Z3
+```
+
+Register `.UseZ3()` in `Program.cs`:
+
+```csharp
+using LiteVerify.Generated;
+using LiteVerify.TestingPlatform;
+using LiteVerify.Theorems.Z3;
+
+return await LiteVerifyApplication.RunAsync(args, builder =>
+{
+    builder
+        .AddGeneratedManifest()
+        .UseZ3();
+});
+```
+
+Add a `[Theorem]` method accepting `SmtSolver`:
+
+```csharp
+using LiteVerify.Abstractions.Attributes;
+using LiteVerify.Theorems.Z3.Solving;
+
+namespace Ledger.Verification;
+
+[Tag("pricing")]
+public sealed class PricingTheorems
+{
     [Theorem]
     public void CreditNoteVat_NeverExceedsInvoiceVat(SmtSolver solver)
     {
@@ -166,20 +224,10 @@ public sealed class PricingVerification
 }
 ```
 
-## Run and Publish
-
-Run the suite through `dotnet test`, direct execution, or NativeAOT (when using only the NativeAOT-verified core, TestingPlatform, DI, SQLite, Workspace, Snapshots, and Z3 packages):
-
-```bash
-dotnet test -c Release
-dotnet run -c Release -- --tag pricing --slowest 5 --report-json report.json
-dotnet publish -c Release -p:PublishAot=true
-```
-
-When a `[Property]` or `[Simulation]` fails, the output prints a 64-bit hexadecimal seed. Pass `--seed 0x...` to replay that exact failure deterministically.
-
 ## Next Steps
 
+- Read [Core Concepts](concepts.md) for definitions and a glossary of LiteVerify terms.
+- Read [Coming From xUnit, NUnit, and MSTest](from-legacy-testing.md) for legacy-to-LiteVerify mappings and before-and-after examples.
 - Read [Determinism and Simulation](determinism.md) to model stateful systems with `StateMachine<TState>`.
-- Read [Database Isolation](database-isolation.md) to add pre-baked PostgreSQL 18 or SQLite fixtures.
-- Read [CLI and Reporting](cli-and-reporting.md) for all filtering, replay, TRX, and JSON options.
+- Read [Database and Container Isolation](database-isolation.md) to add pre-baked PostgreSQL 18, SQL Server, MySQL, SQLite, RabbitMQ, or Kafka fixtures.
+- Read [CLI and Reporting](cli-and-reporting.md) for filtering, replay, TRX, and JSON options.

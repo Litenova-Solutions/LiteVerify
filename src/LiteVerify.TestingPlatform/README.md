@@ -1,14 +1,18 @@
 # LiteVerify.TestingPlatform
 
-Thin `Microsoft.Testing.Platform` `ITestFramework` adapter for LiteVerify. Wires `dotnet test`, IDE Test Explorers, TRX reporting, CLI filtering, deterministic seed replay, sharding, and NativeAOT execution into every LiteVerify test executable.
+`LiteVerify.TestingPlatform` adapts LiteVerify to `Microsoft.Testing.Platform` (MTP) through an `ITestFramework` implementation. Install this package in LiteVerify executable test projects to connect `dotnet test`, IDE Test Explorers, TRX reporting, CLI filtering, deterministic seed replay, and sharding. The package targets `.NET 11` (`net11.0`), supports NativeAOT, and uses `Microsoft.Testing.Platform` without any VSTest dependency.
 
 ## Installation
+
+Install the package from NuGet:
 
 ```bash
 dotnet add package LiteVerify.TestingPlatform
 ```
 
 ## Quick Start
+
+Start the test application from `Program.cs` and register your generated manifest:
 
 ```csharp
 using LiteVerify.Generated;
@@ -20,14 +24,14 @@ return await LiteVerifyApplication.RunAsync(args, builder =>
 });
 ```
 
-Run tests through `dotnet test` or directly from the compiled executable:
+Run tests with `dotnet test` or invoke the compiled executable directly with LiteVerify flags:
 
 ```bash
 dotnet test -c Release
 dotnet run -c Release -- --tag pricing --seed 42 --slowest 5 --report-json report.json
 ```
 
-Use the optional `configurePlatform` overload to register extra `Microsoft.Testing.Platform` extensions such as coverage or hang dumps.
+Use the `configurePlatform` overload when you need to register extra `Microsoft.Testing.Platform` extensions such as coverage or hang dumps.
 
 ## Key APIs
 

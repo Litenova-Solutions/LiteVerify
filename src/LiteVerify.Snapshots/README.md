@@ -1,14 +1,18 @@
 # LiteVerify.Snapshots
 
-NativeAOT-compatible golden snapshot verification for LiteVerify with line-ending normalization, canonical sorted-key JSON formatting, unified ASCII diffs, atomic writes, and update mode.
+`LiteVerify.Snapshots` provides golden snapshot verification (comparing actual output against stored reference files) for LiteVerify. It normalizes line endings, formats JSON with sorted keys, writes files atomically, prints unified ASCII diffs on mismatch, and supports update mode. Install this package in test projects that assert against committed `.snap` or `.json` files; it targets `.NET 11` (`net11.0`) and supports NativeAOT.
 
 ## Installation
+
+Install the package from NuGet:
 
 ```bash
 dotnet add package LiteVerify.Snapshots
 ```
 
 ## Quick Start
+
+Compare rendered text or JSON strings against snapshot files stored beside the test source file:
 
 ```csharp
 using LiteVerify.Abstractions.Attributes;
@@ -32,11 +36,11 @@ public sealed class InvoiceSnapshotVerification
 }
 ```
 
-Re-run with `--update-snapshots` (or set `LITEVERIFY_UPDATE_SNAPSHOTS=1`) to create or refresh snapshot files.
+Pass `--update-snapshots` (or set `LITEVERIFY_UPDATE_SNAPSHOTS=1`) to create or refresh stored snapshot files.
 
 ## Key APIs
 
-- `ExpectSnapshot.Matches(string, string?, SnapshotOptions?, ...)`: Compares normalized text against a stored `.snap` file beside the caller source file (`__snapshots__/` by default), writes `.received` on mismatch, and includes a unified diff in the failure message.
+- `ExpectSnapshot.Matches(string, string?, SnapshotOptions?, ...)`: Compares normalized text against a `.snap` file beside the caller source file (`__snapshots__/` by default), writes a `.received` file on mismatch, and includes a unified diff in the failure message.
 - `ExpectSnapshot.MatchesJson(string, string?, SnapshotOptions?, ...)`: Formats input JSON with indented, ordinal-sorted object keys and compares against a `.json` snapshot.
 - `SnapshotOptions`: Configures `DirectoryName`, `SnapshotDirectory`, `Extension`, `NormalizeLineEndings`, and per-call `UpdateSnapshots`.
 - `SnapshotSettings`: Exposes global `UpdateOverride` and `IsUpdateEnabled` (`LITEVERIFY_UPDATE_SNAPSHOTS`).

@@ -1,6 +1,8 @@
 # LiteVerify.Fixtures.Sqlite
 
-Pre-baked real SQLite test fixture and database isolation for LiteVerify. Builds and quiesces a WAL-checkpointed binary snapshot once per session, then serves tests via `/dev/shm` `tmpfs` file clones, pooled savepoint transactions, or shared read-only leases.
+`LiteVerify.Fixtures.Sqlite` provides a pre-baked SQLite test fixture and database isolation for LiteVerify using the real SQLite engine via `Microsoft.Data.Sqlite`. It builds and quiesces a WAL-checkpointed binary snapshot once per session, then serves tests via `/dev/shm` `tmpfs` file clones, pooled savepoint transactions, or shared read-only leases.
+
+This package targets `.NET 11` (`net11.0`) and supports NativeAOT (`IsAotCompatible` and `EnableTrimAnalyzer` are enabled). It does not require Docker or an external database server.
 
 ## Installation
 
@@ -30,12 +32,12 @@ return await LiteVerifyApplication.RunAsync(args, builder =>
 });
 ```
 
-Override `SeedTemplateAsync` on `SqliteTemplate<TState>` to create schema and seed data once per session, and `CreateLeaseStateAsync` to expose typed state inside `FixtureLease<TState>`.
+Override `SeedTemplateAsync` on `SqliteTemplate<TState>` to create schema and seed data once per session. Override `CreateLeaseStateAsync` to return typed state inside `FixtureLease<TState>`.
 
 ## Key APIs
 
 - `LiteVerifySqliteExtensions.UseSqlite`: Configures shared `SqliteTemplateOptions` and registers `SqliteTemplate<TState>` fixtures.
-- `SqliteTemplate<TState>`: Abstract base managing quiesced WAL snapshots, `/dev/shm` file clones, warm savepoint pools, and cleanup on disposal.
+- `SqliteTemplate<TState>`: Abstract base class that manages quiesced WAL snapshots, `/dev/shm` file clones, warm savepoint pools, and cleanup on disposal.
 - `SqliteTemplateOptions` and `SqliteStorageMode`: Configure clone storage mode and session directory settings.
 
 ## Compatibility

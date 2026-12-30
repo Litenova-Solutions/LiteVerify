@@ -1,6 +1,6 @@
 # Architecture and Canonical Vocabulary
 
-LiteVerify is structured as seventeen single-responsibility packages whose dependencies point strictly inward toward `LiteVerify.Abstractions`. Optional packages use a role-explicit naming grammar (`Fixtures.*`, `Theorems.*`, `Harnesses.*`, `Extensions.*`, and role packages such as `LiteVerify.Snapshots`) so each package's purpose is clear from its name alone.
+LiteVerify is divided into seventeen single-responsibility packages whose dependencies point strictly inward toward `LiteVerify.Abstractions`. Optional packages use role prefixes (`Fixtures.*`, `Theorems.*`, `Harnesses.*`, `Extensions.*`) or a direct role name (`LiteVerify.Snapshots`) so you can tell what a package does from its name.
 
 ## Package Graph
 
@@ -51,7 +51,7 @@ flowchart TB
 
 ## Package Inventory
 
-Eight runtime packages are NativeAOT-verified, eight adapter packages target JIT hosts, and `LiteVerify.SourceGen` targets `netstandard2.0` as a compile-time analyzer and source generator.
+Eight runtime packages pass NativeAOT verification, eight adapter packages target JIT hosts because their upstream SDKs require JIT, and `LiteVerify.SourceGen` targets `netstandard2.0` as a compile-time analyzer and source generator.
 
 | Package | Execution | Role | External NuGet Dependencies |
 | :--- | :--- | :--- | :--- |
@@ -75,11 +75,13 @@ Eight runtime packages are NativeAOT-verified, eight adapter packages target JIT
 
 ## Canonical Vocabulary
 
+Use these canonical type and attribute names across LiteVerify tests, fixtures, and adapters.
+
 | Concept | Canonical Name | Role |
 | :--- | :--- | :--- |
 | Deterministic check | `[Test]` and `[Case(...)]` | Verifies one scenario or explicit tabular row |
 | Randomized invariant | `[Property]` | Verifies an invariant across generated inputs with shrinking |
-| Deterministic simulation | `[Simulation]` | Runs code under virtual clock, cooperative scheduler, and fault profile |
+| Deterministic simulation | `[Simulation]` | Runs code under a virtual clock, cooperative scheduler, and fault profile |
 | Mathematical SMT proof | `[Theorem]` | Proves constraints hold for all inputs via Z3 (`UNSAT`) or returns a counterexample |
 | Assertion entry point | `Expect.That(value)` | Zero-allocation `readonly ref struct` capturing the caller expression |
 | Grouped assertions | `Expect.All(all => ...)` | Collects and reports every failed expectation in one group |
@@ -96,7 +98,9 @@ Eight runtime packages are NativeAOT-verified, eight adapter packages target JIT
 
 ## Extensibility Seams
 
-1. **`ITestFixture<TState>` and `IsolationMode`:** Any external dependency (databases, queues, offscreen surfaces, in-memory stores) integrates with the session fixture registry by implementing `ITestFixture<TState>`.
-2. **`SimulatedClock : TimeProvider` and `IDeterministicScheduler`:** Integrates directly with any .NET component that accepts `TimeProvider`, including `LiteBus` and `ASP.NET Core` services wired through `LiteVerify.Extensions.Microsoft.DependencyInjection`.
-3. **`ITraceSink`:** Records chronological `TraceEvent` entries during simulations for failure reproducers and external trace analysis.
-4. **`IVerificationManifest`:** Emitted by `LiteVerify.SourceGen` and composable across multiple test assemblies via `LiteVerifyBuilder.AddManifest(...)`.
+Four interfaces and base types let you extend LiteVerify without modifying the runner or host:
+
+1. **`ITestFixture<TState>` and `IsolationMode`:** External dependencies (databases, queues, offscreen surfaces, in-memory stores) integrate with the session fixture registry by implementing `ITestFixture<TState>`.
+2. **`SimulatedClock : TimeProvider` and `IDeterministicScheduler`:** Any .NET component that accepts `TimeProvider`, including `LiteBus` and `ASP.NET Core` services wired through `LiteVerify.Extensions.Microsoft.DependencyInjection`, runs directly against the virtual clock.
+3. **`ITraceSink`:** Simulations record chronological `TraceEvent` entries for failure reproducers and external trace analysis.
+4. **`IVerificationManifest`:** `LiteVerify.SourceGen` emits one manifest per assembly, and `LiteVerifyBuilder.AddManifest(...)` composes manifests across multiple test assemblies.

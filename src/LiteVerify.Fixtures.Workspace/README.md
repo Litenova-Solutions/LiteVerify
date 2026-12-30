@@ -1,14 +1,18 @@
 # LiteVerify.Fixtures.Workspace
 
-Isolated temporary workspace directories, pre-baked git repository templates, git worktree leases, and shell-free process execution utilities for LiteVerify.
+`LiteVerify.Fixtures.Workspace` provides isolated temporary workspace directories, pre-seeded git repository templates, git worktree leases, and shell-free process execution helpers for LiteVerify. Install this package in tests that write temporary files, clone or isolate git repositories, or invoke external CLI commands without shell interpolation. The package targets `.NET 11` (`net11.0`) and supports NativeAOT.
 
 ## Installation
+
+Install the package from NuGet:
 
 ```bash
 dotnet add package LiteVerify.Fixtures.Workspace
 ```
 
 ## Quick Start
+
+Create a temporary workspace, write a file, and run an external command with `ArgumentList` arguments:
 
 ```csharp
 using LiteVerify.Abstractions.Assertions;
@@ -26,14 +30,14 @@ var result = await ProcessRunner.RunAsync(
 Expect.That(result.ExitCode).IsEqualTo(0);
 ```
 
-Subclass `GitRepoTemplate<TState>` to seed a baseline git repository once per session and lease isolated copies or worktrees to concurrent tests.
+To share a baseline git repository across concurrent tests, subclass `GitRepoTemplate<TState>` so the fixture seeds the repository once per session and leases isolated copies or worktrees.
 
 ## Key APIs
 
 - `WorkspaceDirectory`: Temporary directory with UTF-8 file helpers (`WriteFile`, `WriteBytes`, `ReadFile`, `Combine`), `KeepOnDispose`, and retry-based recursive cleanup that clears read-only attributes.
-- `GitRepoTemplate<TState>`: Abstract `ITestFixture<TState>` seeding a template repository once per session and leasing isolated copies or read-only access.
+- `GitRepoTemplate<TState>`: Abstract `ITestFixture<TState>` that seeds a template repository once per session and leases isolated copies or read-only access.
 - `GitTemplateOptions`, `GitSeedContext`, `GitLeaseContext`, `GitWorktreeLease`: Configuration and lease types for git-backed tests.
-- `ProcessRunner` and `ProcessResult`: Executes external processes via `ArgumentList` without shell interpolation, with concurrent stdout/stderr capture, environment overrides, and timeout cancellation.
+- `ProcessRunner` and `ProcessResult`: Executes external processes through `ArgumentList` without shell interpolation, with concurrent stdout and stderr capture, environment overrides, and timeout cancellation.
 
 ## Compatibility
 

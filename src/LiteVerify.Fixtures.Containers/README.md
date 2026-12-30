@@ -1,6 +1,8 @@
 # LiteVerify.Fixtures.Containers
 
-Reusable Docker and Testcontainers fixture foundation for LiteVerify. Provides cached daemon availability probing, `Auto`/`External`/`Container` host modes, lazy session-shared container lifecycle management, optional lease serialization, and collision-resistant resource naming.
+`LiteVerify.Fixtures.Containers` provides the shared Docker and Testcontainers foundation that LiteVerify fixture packages build on. It caches Docker daemon availability checks, switches between `Auto`, `External`, and `Container` host modes, starts one container lazily per test session, and supports optional lease serialization. It also supplies warm savepoint database pools, background database dropping, and collision-resistant lowercase ASCII resource naming.
+
+This package targets `.NET 11` (`net11.0`) and runs on the JIT runtime because it uses Testcontainers for .NET. It does not support NativeAOT. Managed containers require a running Docker daemon unless you configure an external endpoint.
 
 ## Installation
 
@@ -9,6 +11,8 @@ dotnet add package LiteVerify.Fixtures.Containers
 ```
 
 ## Quick Start
+
+Subclass `ContainerFixture<TContainer, TState>` to build a session-shared fixture for a service that does not have a dedicated LiteVerify package. Override `BuildContainer`, `ResolveManagedEndpoint`, and `AcquireLeaseAsync`, and set `ExternalEndpointEnvironmentVariable` so CI or local developers can bypass Docker with an existing instance.
 
 ```csharp
 using DotNet.Testcontainers.Containers;
@@ -26,17 +30,17 @@ public sealed class CustomServiceFixture : ContainerFixture<IContainer, string>
 }
 ```
 
-Use `LeaseIdentifier.Next(prefix)` to generate short lowercase ASCII identifiers safe for SQL databases, AMQP queues, Kafka topics, and object storage buckets.
+Call `LeaseIdentifier.Next(prefix)` to generate short lowercase ASCII identifiers that work across SQL databases, AMQP queues, Kafka topics, and object storage buckets.
 
 ## Key APIs
 
-- `SharedContainerHost<TContainer>`: Shared base managing lazy session container startup, `ContainerHostMode` switching, external endpoint resolution, `StartupTimeout`, and disposal for database hosts (`PostgresHost`, `SqlServerHost`, `MySqlHost`).
-- `ContainerFixture<TContainer, TState>`: Abstract thread-safe `ITestFixture<TState>` and `IFixtureAvailability` base managing lazy startup, external endpoint overrides, optional serialized leasing (`SerializeLeases`), and container disposal.
+- `SharedContainerHost<TContainer>`: Shared base class that manages lazy session container startup, `ContainerHostMode` switching, external endpoint resolution, `StartupTimeout`, and disposal for database hosts (`PostgresHost`, `SqlServerHost`, and `MySqlHost`).
+- `ContainerFixture<TContainer, TState>`: Abstract thread-safe `ITestFixture<TState>` and `IFixtureAvailability` base class that manages lazy startup, external endpoint overrides, optional serialized leasing (`SerializeLeases`), and container disposal.
 - `ContainerHostMode`: Selects `Auto`, `External`, or `Container` provisioning behavior.
-- `DockerAvailabilityProbe`: Caches Docker daemon availability checks across fixtures in a session.
-- `SavepointDatabasePool`: Bounded pool of warm cloned databases reused across `IsolationMode.Savepoint` leases.
-- `BackgroundDatabaseDropper`: Asynchronous queue dropping per-lease cloned databases without stalling subsequent tests.
-- `LeaseIdentifier`: Generates bounded lowercase ASCII identifiers (`Next(prefix, separator, suffixLength, maxLength)`).
+- `DockerAvailabilityProbe`: Caches Docker daemon availability checks across fixtures within a test session.
+- `SavepointDatabasePool`: Bounded pool of warm cloned databases that tests reuse across `IsolationMode.Savepoint` leases.
+- `BackgroundDatabaseDropper`: Asynchronous queue that drops per-lease cloned databases without stalling subsequent tests.
+- `LeaseIdentifier`: Generates bounded lowercase ASCII identifiers via `Next(prefix, separator, suffixLength, maxLength)`.
 
 ## Compatibility
 
