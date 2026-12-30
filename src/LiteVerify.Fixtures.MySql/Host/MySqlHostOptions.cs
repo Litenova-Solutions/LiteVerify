@@ -46,4 +46,10 @@ public sealed class MySqlHostOptions
     ///     MySQL <c>max_connections</c> limit applied to managed containers for high-concurrency verification runs.
     /// </summary>
     public int MaxConnections { get; init; } = 500;
+
+    /// <summary>
+    ///     Whether managed local MySQL containers require TLS on generated lease connection strings (defaults to
+    ///     <see langword="false" /> for faster local loopback connections; external servers keep their configured URL).
+    /// </summary>
+    public bool UseSsl { get; init; }
 }

@@ -222,7 +222,19 @@ public sealed class MySqlServer : IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(databaseName);
         var raw = _baseConnectionString
             ?? throw new InvalidOperationException("MySqlServer has not been started yet.");
-        return new MySqlConnectionStringBuilder(raw) { Database = databaseName }.ConnectionString;
+
+        var builder = new MySqlConnectionStringBuilder(raw)
+        {
+            Database = databaseName,
+        };
+
+        if (!IsExternalServer && !Options.UseSsl)
+        {
+            builder.SslMode = MySqlSslMode.None;
+            builder.AllowPublicKeyRetrieval = true;
+        }
+
+        return builder.ConnectionString;
     }
 
     /// <summary>
